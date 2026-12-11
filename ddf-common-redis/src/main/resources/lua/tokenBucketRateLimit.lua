@@ -46,7 +46,8 @@
 ---------------------------------------------------------------------------------------------------------------
 
 -- 获取上次获取令牌的时间和当前剩余token， 这个剩余token只是目前redis中存的，并不是真实准确的，因为没有定时在获取之后实时去恢复令牌， 这个在后面会重新计算
-local ratelimit_info = redis.pcall('HMGET', KEYS[1], 'last_time', 'current_token')
+-- 注意必须用 redis.call 而非 pcall：HMGET 失败时应让错误直接抛给客户端，pcall 会把错误吞掉并导致后面误判为首次初始化、把令牌桶重置为满桶
+local ratelimit_info = redis.call('HMGET', KEYS[1], 'last_time', 'current_token')
 local last_time = ratelimit_info[1]
 local current_token = tonumber(ratelimit_info[2])
 

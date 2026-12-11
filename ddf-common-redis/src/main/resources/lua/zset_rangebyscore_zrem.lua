@@ -10,9 +10,10 @@ local min = ARGV[1]
 local max = ARGV[2]
 local tables = redis.call('ZRANGEBYSCORE', scanKey, min, max)
 
-for i, table in ipairs(tables) do
-    --
-    redis.call('ZREM', scanKey, table)
+-- 脚本内执行是原子的，查询之后没有其他命令插入，直接用一条 ZREMRANGEBYSCORE 删除整个区间即可，
+-- 比逐条 ZREM 少 M-1 次命令
+if #tables > 0 then
+    redis.call('ZREMRANGEBYSCORE', scanKey, min, max)
 end
 
 return cjson.encode(tables)

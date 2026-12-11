@@ -14,7 +14,6 @@ local expire = tonumber(ARGV[4])
 local function fastSplit(str, delimiter)
     local result = {}
     local start = 1
-    local delimLen = #delimiter
     local delimStart, delimEnd = string.find(str, delimiter, start)
     local i = 1
     while delimStart do
@@ -55,8 +54,16 @@ end
 
 -- 如果有任意一个超限，回滚所有操作
 if rollbackNeeded then
+    -- TTL < 0 判定只做一次：循环内只有 EXPIRE 会改变它，设置后置为 false，避免对同一个 key 重复调用 TTL
+    local needTtl = expire and expire > 0 and redis.call("TTL", KEYS[1]) < 0
     for i = 1, size do
         redis.call('HINCRBY', KEYS[1], fieldArr[i], -stepArr[i])
+        -- 回滚后同样需要处理首次过期时间：若某个field是本次新建的（原值为0），补设置TTL；
+        -- TTL < 0 守卫与非回滚路径保持一致，避免刷新已有key的过期时间
+        if needTtl and (results[i] - stepArr[i]) == 0 then
+            redis.call('EXPIRE', KEYS[1], expire)
+            needTtl = false
+        end
     end
     return cjson.encode({
         limited = 1,

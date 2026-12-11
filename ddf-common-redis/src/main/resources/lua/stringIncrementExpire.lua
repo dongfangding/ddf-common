@@ -19,5 +19,9 @@ end
 -- 做递增或递减操作
 redis.call("INCRBY", KEYS[1], step)
 
--- 返回最新结果，由于使用 stringRedisTemplate，返回值用string，否则值转换有问题
+-- 返回最新结果：INCRBY 的整数回复在 Lua 侧是 double，超过 2^53 会丢精度，
+-- 且靠近 Long.MAX_VALUE 时会舍入成 2^63 导致 Java 侧 Long.parseLong 抛 NumberFormatException；
+-- GET 返回的是 bulk string（整数十进制字符串），int64 全范围精确。
+-- 取值仍在同一个脚本内完成，不额外增加网络往返。
+-- 由于使用 stringRedisTemplate，返回值用string，否则值转换有问题
 return tostring(redis.call("GET", KEYS[1]))

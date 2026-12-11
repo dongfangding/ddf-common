@@ -202,6 +202,58 @@ public class SecureUtil {
         return getPublicRsa().decryptStr(data, KeyType.PublicKey, UTF_8);
     }
 
+
+    /**
+     * RSA私钥加密成BCD格式密文。注意 hutool 的 encryptBcd 输出实为密文字节的十六进制字符串（每字节两个字符），
+     * 并非真正的 BCD 编码，对端必须按同样格式处理
+     * <p>
+     * <b>密钥来源</b>：本类使用 {@code global-properties} 中的 rsaPrivateKey/rsaPublicKey；
+     * websocket 模块的 {@code WsSecureUtil} 使用其自身的 websocket 配置，密钥来源不同，
+     * 两者的密文不可互相解密，改动任一侧的密钥来源都会导致既有对端解密失败。
+     *
+     * @param data 待处理数据
+     * @return BCD(hex) 格式密文
+     */
+    public static String privateEncryptBcd(String data) {
+        return getPrivateRsa().encryptBcd(data, KeyType.PrivateKey, UTF_8);
+    }
+
+
+    /**
+     * RSA私钥解密BCD格式密文
+     *
+     * @param data 待处理数据
+     * @return 解密后的明文字符串
+     */
+    public static String privateDecryptFromBcd(String data) {
+        return getPrivateRsa().decryptStrFromBcd(data, KeyType.PrivateKey, UTF_8);
+    }
+
+
+    /**
+     * RSA公钥加密成BCD格式密文。注意 hutool 的 encryptBcd 输出实为密文字节的十六进制字符串（每字节两个字符），
+     * 并非真正的 BCD 编码，对端必须按同样格式处理
+     * <p>
+     * <b>密钥来源</b>：同 {@link #privateEncryptBcd(String)}，与 WsSecureUtil 的密钥不同，两者密文不可互换。
+     *
+     * @param data 待处理数据
+     * @return BCD(hex) 格式密文
+     */
+    public static String publicEncryptBcd(String data) {
+        return getPublicRsa().encryptBcd(data, KeyType.PublicKey, UTF_8);
+    }
+
+
+    /**
+     * RSA公钥解密BCD格式密文
+     *
+     * @param data 待处理数据
+     * @return 解密后的明文字符串
+     */
+    public static String publicDecryptFromBcd(String data) {
+        return getPublicRsa().decryptStrFromBcd(data, KeyType.PublicKey, UTF_8);
+    }
+
     /**
      * 生成摘要
      *

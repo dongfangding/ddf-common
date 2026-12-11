@@ -35,6 +35,26 @@ end
 
 -- 获取分页数据，降序
 local rawList = redis.call('ZREVRANGE', rankingKey, startIdx, endIdx, 'WITHSCORES')
+-- 批量获取业务数据：分批 HMGET 替代循环内的逐条 HGET，同时规避 unpack 的 Lua 栈上限（约 8000 元素），翻页大小不再受限
+local elements = {}
+for i = 1, #rawList, 2 do
+    elements[#elements + 1] = rawList[i]
+end
+local details = {}
+if detailKey and detailKey ~= '' and #elements > 0 then
+    local batchSize = 500
+    for s = 1, #elements, batchSize do
+        local e = math.min(s + batchSize - 1, #elements)
+        local batch = {}
+        for j = s, e do
+            batch[#batch + 1] = elements[j]
+        end
+        local part = redis.call('HMGET', detailKey, unpack(batch))
+        for j = 1, #part do
+            details[s + j - 1] = part[j]
+        end
+    end
+end
 local resultList = {}
 if cjson.empty_array_mt then
     setmetatable(resultList, cjson.empty_array_mt)
@@ -46,14 +66,7 @@ for i = 1, #rawList, 2 do
     local fs = tonumber(rawList[i + 1])
     -- 还原真实 score（整数部分）
     local realScore = math.floor(fs / scoreFactor)
-    -- 获取业务数据
-    local detail
-    if detailKey and detailKey ~= '' then
-        detail = redis.call('HGET', detailKey, element)
-    else
-        detail = nil
-    end
-    table.insert(resultList, { element = element, score = realScore, rank = (rank), detail = detail })
+    table.insert(resultList, { element = element, score = realScore, rank = (rank), detail = details[(i + 1) / 2] })
 end
 
 local result = {

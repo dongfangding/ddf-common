@@ -12,6 +12,11 @@ The format is based on Keep a Changelog principles, adapted for this repository.
 
 ### Changed
 
+- **Breaking**: `expireSeconds` in `RedisTemplateHelper#hashDecreaseCheck` and `#hashIncrPersistLimitValue` was previously a no-op and now takes effect (TTL is set on first write when the key has no TTL), so existing keys will start to expire.
+- **Breaking**: The language keys returned by `MessageSourceUtil#getAllMessages` / `getAllMessagesJson` changed from `zh-Hans` / `zh-Hant` to `zh_CN` / `zh_HK`, and the supported languages expanded from 15 to 31.
+- **Breaking**: `ComparatorUtil#removeSplitValueIfMatch` now compares elements after URL path normalization, so relative paths and absolute URLs are treated as the same element (scheme, host and query parameters are ignored).
+- `AbstractExceptionHandler` now resolves the request language through `SupportedLanguage.resolveLocale`, consistent with `MessageSourceUtil`.
+
 ## [boot3.5-2026.1-SNAPSHOT] - 2026-03-12
 
 ### Added

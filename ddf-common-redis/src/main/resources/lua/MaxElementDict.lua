@@ -58,8 +58,13 @@ if (currMaxValue >= maxValue) then
     end
 end
 
-local str = ""
+-- 拼接结果：先收集再排序，保证输出顺序稳定，同时避免循环内 .. 拼接造成的 O(n^2) 复制
+local parts = {}
 for key, value in pairs(result) do
-    str = str .. key .. ":" .. value .. ";"
+    parts[#parts + 1] = key .. ":" .. value
 end
-return str
+if (#parts == 0) then
+    return ""
+end
+table.sort(parts)
+return table.concat(parts, ";") .. ";"

@@ -12,9 +12,11 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
@@ -93,6 +95,8 @@ public class TableScan {
         final String currentMonthSuffix = "_" + DateUtils.formatYearMonth(now);
         // 下个月分表结尾形式
         final String nextMonthSuffix = "_" + DateUtils.formatYearMonth(now.plusMonths(1));
+        // 校验当月与下月同名分表的结构一致性（表都存在时也可能结构漂移）
+        scanExistingTableSchemas(url, databaseName, new HashSet<>(tables), currentMonthSuffix, nextMonthSuffix);
         // 下个月不存在的表
         final List<String> nextMonthNotExistTables = findNextMonthNotExistTables(tables, currentMonthSuffix,
                 nextMonthSuffix);
@@ -203,5 +207,89 @@ public class TableScan {
         if (tableNotify != null) {
             tableNotify.notifyAuthCreateTable(info);
         }
+    }
+
+    /**
+     * 扫描当月与下月同名分表的结构一致性，存在差异时触发告警
+     *
+     * @param url 数据库连接
+     * @param databaseName 数据库名
+     * @param tables 表名集合
+     * @param currentMonthSuffix 当月分表后缀
+     * @param nextMonthSuffix 下月分表后缀
+     */
+    void scanExistingTableSchemas(String url, String databaseName, Set<String> tables,
+            String currentMonthSuffix, String nextMonthSuffix) {
+        if (tableNotify == null) {
+            return;
+        }
+        // 整个扫描共用一条连接，避免每张表都向连接池借还连接；通知在连接释放后再发送，阻塞的 HTTP 调用不占用数据库连接
+        List<TableSchemaMismatchNotifyInfo> alerts = new ArrayList<>();
+        try (Connection connection = dataSource.getConnection()) {
+            DatabaseMetaData metaData = connection.getMetaData();
+            for (String currentMonthTable : tables) {
+                if (!currentMonthTable.endsWith(currentMonthSuffix)) {
+                    continue;
+                }
+                String baseTableName = currentMonthTable.substring(
+                        0, currentMonthTable.length() - currentMonthSuffix.length());
+                String nextMonthTable = baseTableName + nextMonthSuffix;
+                if (!tables.contains(nextMonthTable)) {
+                    continue;
+                }
+                try {
+                    TableSchemaDifference difference = TableSchemaDifference.compare(
+                            readColumns(metaData, databaseName, currentMonthTable),
+                            readColumns(metaData, databaseName, nextMonthTable));
+                    if (difference.hasDifference()) {
+                        TableSchemaMismatchNotifyInfo info = new TableSchemaMismatchNotifyInfo();
+                        info.setUrl(url);
+                        info.setDatabase(databaseName);
+                        info.setCurrentMonthTableName(currentMonthTable);
+                        info.setNextMonthTableName(nextMonthTable);
+                        info.setDifference(difference);
+                        alerts.add(info);
+                    }
+                } catch (SQLException | RuntimeException e) {
+                    log.error("分表扫描告警-读取表结构失败, url = {}, database = {}, currentTable = {}, nextTable = {}",
+                            url, databaseName, currentMonthTable, nextMonthTable, e);
+                }
+            }
+        } catch (SQLException | RuntimeException e) {
+            log.error("分表扫描告警-获取数据库连接失败, url = {}, database = {}", url, databaseName, e);
+        }
+        // 全部差异表合并为一条通知下发：逐表发送会撞上机器人限流，
+        // 反而在最需要告警的大面积漂移场景把消息丢掉
+        tableNotify.notifySchemaMismatch(alerts);
+    }
+
+    static List<TableColumnDefinition> readColumns(DatabaseMetaData metaData, String databaseName, String tableName)
+            throws SQLException {
+        List<TableColumnDefinition> columns = new ArrayList<>();
+        try (ResultSet rs = metaData.getColumns(databaseName, null, tableName, null)) {
+            while (rs.next()) {
+                // '_' 在 JDBC 的 tableNamePattern 中是单字符通配符，分表名必含 '_'，
+                // 需按 TABLE_NAME 精确过滤，避免把同名前缀的其它表的列合并进来造成误报
+                if (!tableName.equalsIgnoreCase(rs.getString("TABLE_NAME"))) {
+                    continue;
+                }
+                // 部分驱动（如 PostgreSQL）下 catalog 参数不会真正限制结果集，可能混入其它 schema 的同名列，
+                // 导致字段重复、结构比较报错。这里同时校验 TABLE_CAT，驱动不返回该列时按 null 跳过校验
+                final String catalog = rs.getString("TABLE_CAT");
+                if (catalog != null && !catalog.equalsIgnoreCase(databaseName)) {
+                    continue;
+                }
+                columns.add(new TableColumnDefinition(
+                        rs.getString("COLUMN_NAME"),
+                        rs.getInt("DATA_TYPE"),
+                        rs.getString("TYPE_NAME"),
+                        rs.getInt("COLUMN_SIZE"),
+                        rs.getInt("DECIMAL_DIGITS"),
+                        rs.getInt("NULLABLE") != DatabaseMetaData.columnNoNulls,
+                        rs.getString("COLUMN_DEF"),
+                        "YES".equalsIgnoreCase(rs.getString("IS_AUTOINCREMENT"))));
+            }
+        }
+        return columns;
     }
 }

@@ -12,6 +12,11 @@
 
 ### Changed
 
+- **破坏性**：`RedisTemplateHelper#hashDecreaseCheck`、`#hashIncrPersistLimitValue` 的 `expireSeconds` 由历史上的空操作修正为真实生效（首次写入且 key 无 TTL 时设置过期时间），存量 key 将开始过期。
+- **破坏性**：`MessageSourceUtil#getAllMessages` / `getAllMessagesJson` 返回的语言 key 由 `zh-Hans` / `zh-Hant` 改为 `zh_CN` / `zh_HK`，支持语言由 15 种扩展到 31 种。
+- **破坏性**：`ComparatorUtil#removeSplitValueIfMatch` 的匹配规则改为 URL path 归一化后比较，相对路径与绝对 URL 视为同一元素（协议、域名、查询参数忽略）。
+- `AbstractExceptionHandler` 的请求语言解析统一走 `SupportedLanguage.resolveLocale`，与 `MessageSourceUtil` 保持一致。
+
 ## [boot3.5-2026.1-SNAPSHOT] - 2026-03-12
 
 ### Added

@@ -118,4 +118,49 @@ public class StringExtUtilTest {
         Assertions.assertFalse(StringExtUtil.parseBoolean("false"));
         Assertions.assertFalse(StringExtUtil.parseBoolean(null));
     }
+
+    @Test
+    @DisplayName("测试 join 应拼接 Long 列表")
+    public void testJoin() {
+        Assertions.assertEquals("1,2,3", StringExtUtil.join(java.util.List.of(1L, 2L, 3L)));
+        Assertions.assertEquals("1|2|3", StringExtUtil.join(java.util.List.of(1L, 2L, 3L), "|"));
+    }
+
+    @Test
+    @DisplayName("测试 parseLongOrZero 应在解析失败时返回 0")
+    public void testParseLongOrZero() {
+        Assertions.assertEquals(5L, StringExtUtil.parseLongOrZero("5"));
+        Assertions.assertEquals(0L, StringExtUtil.parseLongOrZero("abc"));
+        Assertions.assertEquals(0L, StringExtUtil.parseLongOrZero(null));
+    }
+
+    @Test
+    @DisplayName("测试 parseLongOrNull 应在解析失败时返回 null")
+    public void testParseLongOrNull() {
+        Assertions.assertEquals(Long.valueOf(5), StringExtUtil.parseLongOrNull("5"));
+        Assertions.assertNull(StringExtUtil.parseLongOrNull("abc"));
+        Assertions.assertNull(StringExtUtil.parseLongOrNull(null));
+    }
+
+    @Test
+    @DisplayName("测试 randomSplitElement 应从逗号分隔串随机取一")
+    public void testRandomSplitElement() {
+        Assertions.assertEquals("a", StringExtUtil.randomSplitElement("a"));
+        Assertions.assertTrue(java.util.List.of("a", "b", "c").contains(StringExtUtil.randomSplitElement("a,b,c")));
+    }
+
+    @Test
+    @DisplayName("测试 randomSplitElement 应去掉分段首尾空白并跳过空分段")
+    public void testRandomSplitElementShouldTrimAndSkipBlanks() {
+        Assertions.assertEquals("b", StringExtUtil.randomSplitElement(" b "));
+        Assertions.assertEquals("a", StringExtUtil.randomSplitElement(" ,a"));
+        Assertions.assertEquals("a", StringExtUtil.randomSplitElement("a, "));
+        Assertions.assertEquals("", StringExtUtil.randomSplitElement(" , "));
+    }
+
+    @Test
+    @DisplayName("测试 join 分隔符为 null 时应按空串处理，不抛 NPE")
+    public void testJoinShouldTolerateNullSeparator() {
+        Assertions.assertEquals("123", StringExtUtil.join(java.util.List.of(1L, 2L, 3L), null));
+    }
 }

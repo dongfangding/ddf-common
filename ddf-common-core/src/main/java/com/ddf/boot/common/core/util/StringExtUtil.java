@@ -2,11 +2,15 @@ package com.ddf.boot.common.core.util;
 
 
 import cn.hutool.core.exceptions.ExceptionUtil;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
@@ -191,5 +195,87 @@ public class StringExtUtil {
      */
     public static Boolean parseBoolean(String value) {
         return Objects.equals(value, "1") || "true".equalsIgnoreCase(value);
+    }
+
+    /**
+     * 逗号分隔字符串随机取一个元素，null 或空白输入返回空串。
+     * <p>
+     * 每个分段都会去掉首尾空白并跳过空分段，避免从宽松格式的配置（如 {@code "a, b"}、{@code ",a"}）
+     * 中取到带空格或空串的值。
+     *
+     * @param str 逗号分隔字符串
+     */
+    public static String randomSplitElement(String str) {
+        if (StringUtils.isBlank(str)) {
+            return "";
+        }
+        final List<String> candidates = Arrays.stream(str.split(","))
+                .map(String::trim)
+                .filter(StringUtils::isNotEmpty)
+                .collect(Collectors.toList());
+        if (candidates.isEmpty()) {
+            return "";
+        }
+        if (candidates.size() == 1) {
+            return candidates.get(0);
+        }
+        final int randomIndex = ThreadLocalRandom.current().nextInt(0, candidates.size());
+        return candidates.get(randomIndex);
+    }
+
+    /**
+     * Long 列表拼接为分隔符分隔的字符串，null 列表或空列表返回空串，null 元素按空串处理，
+     * null 分隔符按空串处理（与本方法其余部分的 null 宽容策略一致）
+     *
+     * @param list 列表
+     * @param separator 分隔符
+     */
+    public static String join(List<Long> list, String separator) {
+        if (list == null || list.isEmpty()) {
+            return "";
+        }
+        return list.stream().map(v -> v == null ? "" : String.valueOf(v))
+                .collect(Collectors.joining(StringUtils.defaultString(separator)));
+    }
+
+    /**
+     * Long 列表拼接为逗号分隔的字符串，null 列表或空列表返回空串，null 元素按空串处理
+     *
+     * @param list 列表
+     */
+    public static String join(List<Long> list) {
+        return join(list, ",");
+    }
+
+    /**
+     * 解析字符串为 long，null 或解析失败时返回 0
+     *
+     * @param s 字符串
+     */
+    public static long parseLongOrZero(String s) {
+        if (s == null) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(s);
+        } catch (NumberFormatException ignored) {
+            return 0L;
+        }
+    }
+
+    /**
+     * 解析字符串为 Long，null 或解析失败时返回 null
+     *
+     * @param s 字符串
+     */
+    public static Long parseLongOrNull(String s) {
+        if (s == null) {
+            return null;
+        }
+        try {
+            return Long.parseLong(s);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 }

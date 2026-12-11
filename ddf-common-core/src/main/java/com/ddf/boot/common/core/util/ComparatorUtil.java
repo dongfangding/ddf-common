@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 
@@ -165,6 +166,10 @@ public class ComparatorUtil {
 
     /**
      * 批量删除匹配的字符串
+     * <p>
+     * 匹配前双方都会按 URL path 归一化（规则见 {@link #normalizeSplitValue}），因此 {@code a.png}、{@code /a.png}、
+     * {@code https://cdn/a.png} 会被视为同一元素；协议、域名、查询参数一律忽略，
+     * <b>不可</b>用于基于域名的白名单 / 黑名单校验。归一化后为空的删除项会被忽略，不会删除 originStr 中的空分段。
      *
      * @param originStr originSTR参数
      * @param toRemove TOremove参数
@@ -173,10 +178,68 @@ public class ComparatorUtil {
         if (StringUtils.isBlank(originStr)) {
             return "";
         }
-        toRemove = toRemove.stream().map(item -> URLUtil.url(item).getPath()).collect(Collectors.toSet());
-        Set<String> finalToRemove = toRemove;
+        Set<String> finalToRemove = toRemove.stream()
+                .map(ComparatorUtil::normalizeSplitValue)
+                .filter(StringUtils::isNotEmpty)
+                .collect(Collectors.toSet());
         return Arrays.stream(originStr.split(","))
-                .filter(s -> !finalToRemove.contains(URLUtil.url(s).getPath()))
+                .filter(s -> !finalToRemove.contains(normalizeSplitValue(s)))
                 .collect(Collectors.joining(","));
     }
+
+    /**
+     * 判断逗号分隔字符串中是否存在精确匹配的元素，匹配前对双方做 URL path 归一化。
+     * <p>
+     * <b>注意</b>：归一化后只比较 URL path，协议、域名、查询参数一律忽略，
+     * 因此 {@code https://good.com/pay} 与 {@code https://evil.com/pay} 会被判为相等。
+     * 本方法<b>不可</b>用于基于域名的白名单 / 黑名单校验，仅适用于同一 CDN 域名下的资源路径比对。
+     *
+     * @param originStr 逗号分隔的原字符串
+     * @param matchStr 待匹配的元素
+     */
+    public static boolean containsSplitValueExact(String originStr, String matchStr) {
+        if (StringUtils.isBlank(originStr) || StringUtils.isBlank(matchStr)) {
+            return false;
+        }
+        final String normalizedMatch = normalizeSplitValue(matchStr);
+        return Arrays.stream(originStr.split(",")).map(ComparatorUtil::normalizeSplitValue).anyMatch(
+                normalizedMatch::equals);
+    }
+
+    /**
+     * 把逗号分隔的元素归一化为可比较的 URL path 形式。
+     * <p>
+     * 规则：
+     * <ol>
+     *     <li>无协议的相对路径直接按路径处理 —— hutool 的 {@code URLUtil.url(String)} 会把它当作相对
+     *     <b>当前工作目录</b>的 file URL 解析，得到的 path 带工作目录前缀，既与绝对 URL 的 path 不可比，
+     *     也让结果依赖进程启动目录；</li>
+     *     <li>有协议的 URL 取其 path；</li>
+     *     <li>统一去掉开头的 "/"，使 {@code a.png}、{@code /a.png}、{@code https://cdn/a.png} 归一为同一形式，
+     *     同时让 {@code http://host} 与 {@code http://host/} 也归一为同一形式。</li>
+     * </ol>
+     *
+     * @param value 原始元素
+     * @return 归一化后的 path
+     */
+    private static String normalizeSplitValue(String value) {
+        if (StringUtils.isBlank(value)) {
+            return "";
+        }
+        final String trimmedValue = StringUtils.trim(value);
+        if (!SCHEME_PATTERN.matcher(trimmedValue).find()) {
+            return StringUtils.stripStart(trimmedValue, "/");
+        }
+        try {
+            final String path = URLUtil.url(trimmedValue).getPath();
+            return StringUtils.stripStart(path == null ? "" : path, "/");
+        } catch (Exception e) {
+            return StringUtils.stripStart(trimmedValue, "/");
+        }
+    }
+
+    /**
+     * 匹配 scheme:// 前缀，用于区分「绝对 URL」与「相对路径」。
+     */
+    private static final Pattern SCHEME_PATTERN = Pattern.compile("^[a-zA-Z][a-zA-Z0-9+.\\-]*://");
 }

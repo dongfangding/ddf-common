@@ -19,12 +19,20 @@ import com.ddf.boot.common.redis.response.HashIncrementPersistLimitValueResponse
 import com.ddf.boot.common.redis.response.RankResponse;
 import com.ddf.boot.common.redis.response.StringTtlIncrWithLimitResponse;
 import com.ddf.boot.common.redis.response.ZRevRangeBizRankingResponse;
+import com.ddf.boot.common.redis.response.ZsetRecentDaysAggregateResponse;
+import com.ddf.boot.common.redis.response.ZsetSnapshotPageResponse;
+import com.ddf.boot.common.redis.response.ZsetSnapshotResult;
 import com.ddf.boot.common.redis.response.ZsetZaddWithMaxCheckResponse;
 import com.ddf.boot.common.redis.script.RedisLuaScript;
 import com.google.common.collect.Lists;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -43,6 +51,7 @@ import org.redisson.api.RRateLimiter;
 import org.redisson.api.RateIntervalUnit;
 import org.redisson.api.RateType;
 import org.redisson.api.RedissonClient;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
 
@@ -55,6 +64,11 @@ import org.springframework.data.redis.core.ZSetOperations;
  */
 @Slf4j
 public class RedisTemplateHelper {
+
+    /**
+     * 快照分页单次最大条数，与 ZsetSnapshotRead.lua 中的上限保持一致
+     */
+    static final long MAX_SNAPSHOT_PAGE_SIZE = 10000L;
 
     private final StringRedisTemplate stringRedisTemplate;
 
@@ -258,22 +272,31 @@ public class RedisTemplateHelper {
 
     /**
      * 基于hash结构的自减并且支持自减下限判定，低于下限，该方法内部提供数据回滚
+     * <p>
+     * <b>行为变更</b>：首次写入判定由 {@code (result - step) == 0}（等价于原值 == 2 * step，几乎不成立）修正为
+     * {@code (result + step) == 0}（等价于原值为 0），{@code expireSeconds} 由历史上基本不生效变为首次写入即生效，
+     * 升级前请确认存量 key 可以过期。
      *
-     * @param key 目标键
-     * @param field 字段名
+     * @param key 要操作的key
+     * @param field 要操作的hash key
      * @param step 每次自增的值
      * @param limit 自减下限值，低于这个值不会继续自减
      * @param expireSeconds 对key设置最大的过期时间
      */
     public AccessLimitResponse hashDecreaseCheck(String key, String field, Long step, Long limit, Long expireSeconds) {
         final String result = stringRedisTemplate.execute(RedisLuaScript.HASH_DECREMENT_CHECK,
-                Collections.singletonList(key), field, String.valueOf(step), String.valueOf(limit), expireSeconds);
+                Collections.singletonList(key), field, String.valueOf(step), String.valueOf(limit),
+                String.valueOf(expireSeconds));
         return JsonUtil.toBean(result, AccessLimitResponse.class);
     }
 
 
     /**
      * 基于hash结构的自增（正负值）进行上下限判定，如果超出上下限，则将值设置为对应的上下限值
+     * <p>
+     * <b>行为变更</b>：过期时间判定由 {@code HEXISTS == 0}（在自增之后判断，恒不成立，参数一直是空操作）改为
+     * {@code TTL < 0}，传入 {@code expireSeconds} 后 key 会在首次写入时开始过期（一次性语义，持续调用不滑动过期时间），
+     * 升级前请确认存量 key 可以过期。
      *
      * @param key 目标键
      * @param field 字段名
@@ -920,5 +943,330 @@ public class RedisTemplateHelper {
                 command.getElement(), command.getScore().toString(), String.valueOf(command.getScoreFactory()),
                 String.valueOf(command.getScoreDecimal()), String.valueOf(command.getExpireSeconds()));
         return JsonUtil.toBean(execute, ZsetZaddWithMaxCheckResponse.class);
+    }
+
+/**
+     * 计算近 N 日起始日期，避免 yyyyMMdd 直接按整数减法导致跨月跨年错误。
+     */
+    private String calculateRecentDaysStartDay(Integer day, Integer days, Boolean includeToday) {
+        Objects.requireNonNull(day, "day must not be null");
+        Objects.requireNonNull(days, "days must not be null");
+        Objects.requireNonNull(includeToday, "includeToday must not be null");
+        if (days <= 0) {
+            throw new IllegalArgumentException("days must be positive");
+        }
+        LocalDate currentDay = LocalDate.parse(String.valueOf(day), DateTimeFormatter.BASIC_ISO_DATE);
+        long minusDays = Boolean.TRUE.equals(includeToday) ? days - 1L : days;
+        return currentDay.minusDays(minusDays).format(DateTimeFormatter.BASIC_ISO_DATE);
+    }
+
+private int executeSnapshotWrite(String baseKey, String member, String field, double score, String snapshotJson,
+            Duration ttl, String mode) {
+        if (StringUtils.isBlank(baseKey)) {
+            throw new IllegalArgumentException("baseKey must not be blank");
+        }
+        Objects.requireNonNull(member, "member must not be null");
+        // 所有读/删路径（ZsetSnapshotRead/Remove、批量读取）都按 member 寻址 hash field，
+        // field 与 member 不一致会造成快照写入后无法读回、删除后残留孤儿 field，因此写路径直接拒绝
+        if (field != null && !field.equals(member)) {
+            throw new IllegalArgumentException("field must equal member, field: " + field + ", member: " + member);
+        }
+        // javadoc 约定 field 为 null 时默认取 member；不能把 null 直接传给脚本，
+        // StringRedisSerializer.serialize(null) 会产出 null 参数元素，驱动在执行脚本前就拒绝该参数
+        final String effectiveField = field == null ? member : field;
+        Objects.requireNonNull(snapshotJson, "snapshotJson must not be null");
+        if (!Double.isFinite(score)) {
+            throw new IllegalArgumentException("score must be a finite number");
+        }
+        final String result = stringRedisTemplate.execute(RedisLuaScript.ZSET_SNAPSHOT_WRITE,
+                java.util.Arrays.asList(baseKey, baseKey + ":snapshot"), member, effectiveField,
+                BigDecimal.valueOf(score).toPlainString(), snapshotJson, String.valueOf(normalizeTtlSeconds(ttl)),
+                mode == null ? "" : mode);
+        return Integer.parseInt(result);
+    }
+
+/**
+     * 校验近 N 日汇总增加参数，保证在执行 Redis 脚本前快速失败。
+     */
+    private void validateZsetRecentDaysAggregateIncreaseParameters(String key, Integer day, Long score, Integer days,
+            Boolean includeToday, Integer maxRetainDays) {
+        validateZsetRecentDaysAggregateQueryParameters(key, day, days, includeToday, maxRetainDays);
+        Objects.requireNonNull(score, "score must not be null");
+    }
+
+/**
+     * 校验近 N 日汇总查询参数，includeToday 不提供默认值，调用方必须明确语义。
+     */
+    private void validateZsetRecentDaysAggregateQueryParameters(String key, Integer day, Integer days,
+            Boolean includeToday, Integer maxRetainDays) {
+        if (StringUtils.isBlank(key)) {
+            throw new IllegalArgumentException("key must not be blank");
+        }
+        Objects.requireNonNull(day, "day must not be null");
+        Objects.requireNonNull(days, "days must not be null");
+        Objects.requireNonNull(includeToday, "includeToday must not be null");
+        Objects.requireNonNull(maxRetainDays, "maxRetainDays must not be null");
+        if (days <= 0) {
+            throw new IllegalArgumentException("days must be positive");
+        }
+        if (maxRetainDays <= 0) {
+            throw new IllegalArgumentException("maxRetainDays must be positive");
+        }
+        if (maxRetainDays < days) {
+            throw new IllegalArgumentException("maxRetainDays must not be less than days");
+        }
+    }
+
+    /**
+     * 写入/覆盖业务快照，两个 key 原子更新。
+     *
+     * @param baseKey zset 基础 key
+     * @param member 业务标识
+     * @param field 业务标识，读/删路径均按 member 寻址 hash field，因此必须与 member 一致（传 null 时默认取 member）
+     * <p>
+     * <b>集群部署注意</b>：脚本同时访问 baseKey 与 baseKey + ":snapshot" 两个 key，
+     * Redis Cluster 要求多 key 处于同一 slot，否则报 CROSSSLOT。
+     * baseKey 必须自带 hash tag（如 {@code biz:{userId}}）才能保证两个 key 同槽。
+     * @param score 业务时间分值
+     * @param snapshotJson 业务快照 JSON 字符串，业务方自定义自解析
+     * @param ttl 过期时间，大于 0 时对两个 key 成对设置，否则不设置过期
+     */
+    public void zSetAddWithSnapshot(String baseKey, String member, String field, double score, String snapshotJson,
+            Duration ttl) {
+        executeSnapshotWrite(baseKey, member, field, score, snapshotJson, ttl, null);
+    }
+
+/**
+     * 新增写入业务快照（member 不存在时才写入），两个 key 原子更新。
+     * 用于"重复添加需报错"的名单类场景，与覆盖写 {@link #zSetAddWithSnapshot} 共用同一脚本。
+     *
+     * @param baseKey zset 基础 key
+     * @param member 业务标识
+     * @param field 业务标识，必须与 member 一致（传 null 时默认取 member）
+     * <p>
+     * <b>集群部署注意</b>：脚本同时访问 baseKey 与 baseKey + ":snapshot" 两个 key，
+     * Redis Cluster 要求多 key 处于同一 slot，否则报 CROSSSLOT。
+     * baseKey 必须自带 hash tag（如 {@code biz:{userId}}）才能保证两个 key 同槽。
+     * @param score 业务时间分值
+     * @param snapshotJson 业务快照 JSON 字符串，业务方自定义自解析
+     * @param ttl 过期时间，大于 0 时对两个 key 成对设置，否则不设置过期
+     * @return 是否新写入成功，member 已存在返回 false 且不做任何改动
+     */
+    public boolean zSetAddWithSnapshotIfAbsent(String baseKey, String member, String field, double score,
+            String snapshotJson, Duration ttl) {
+        return executeSnapshotWrite(baseKey, member, field, score, snapshotJson, ttl, "nx") == 1;
+    }
+
+/**
+     * 移除业务快照（zset 成员 + 快照 field 成对原子删除），与写入 {@link #zSetAddWithSnapshot} 对称。
+     * 避免"移除与并发重加之间"快照被误删或残留的中间态。
+     *
+     * @param baseKey zset 基础 key
+     * @param member 业务标识
+     * @return 是否移除成功，member 不存在返回 false 且不做任何改动
+     * <p>
+     * <b>集群部署注意</b>：脚本同时访问 baseKey 与 baseKey + ":snapshot" 两个 key，
+     * Redis Cluster 要求多 key 处于同一 slot，否则报 CROSSSLOT。
+     * baseKey 必须自带 hash tag（如 {@code biz:{userId}}）才能保证两个 key 同槽。
+     */
+    public boolean zSetRemoveWithSnapshot(String baseKey, String member) {
+        if (StringUtils.isBlank(baseKey)) {
+            throw new IllegalArgumentException("baseKey must not be blank");
+        }
+        Objects.requireNonNull(member, "member must not be null");
+        final String result = stringRedisTemplate.execute(RedisLuaScript.ZSET_SNAPSHOT_REMOVE,
+                java.util.Arrays.asList(baseKey, baseKey + ":snapshot"), member);
+        return Integer.parseInt(result) == 1;
+    }
+
+/**
+     * 分页读取业务快照（按 score 倒序），一次脚本往返返回总成员数与当前页成员快照。
+     *
+     * @param baseKey zset 基础 key
+     * @param start 起始偏移（0 起）
+     * @param end 结束偏移（含）
+     * <p>
+     * <b>集群部署注意</b>：脚本同时访问 baseKey 与 baseKey + ":snapshot" 两个 key，
+     * Redis Cluster 要求多 key 处于同一 slot，否则报 CROSSSLOT。
+     * baseKey 必须自带 hash tag（如 {@code biz:{userId}}）才能保证两个 key 同槽。
+     * @return 分页结果，成员身份以 zset 为准，快照缺失时 snapshotJson 为 null
+     */
+    public ZsetSnapshotPageResponse zSetSnapshotPageRead(String baseKey, long start, long end) {
+        if (StringUtils.isBlank(baseKey)) {
+            throw new IllegalArgumentException("baseKey must not be blank");
+        }
+        if (start < 0 || end < start) {
+            throw new IllegalArgumentException("invalid range, start: " + start + ", end: " + end);
+        }
+        // 脚本在 Redis 主线程原子执行，页大小不受限会让单次调用退化成整表扫描并长时间阻塞其它请求
+        if (end - start + 1 > MAX_SNAPSHOT_PAGE_SIZE) {
+            throw new IllegalArgumentException("page size exceeds limit: " + (end - start + 1)
+                    + ", max: " + MAX_SNAPSHOT_PAGE_SIZE);
+        }
+        final String result = stringRedisTemplate.execute(RedisLuaScript.ZSET_SNAPSHOT_READ,
+                java.util.Arrays.asList(baseKey, baseKey + ":snapshot"), String.valueOf(start), String.valueOf(end));
+        return JsonUtil.toBean(result, ZsetSnapshotPageResponse.class);
+    }
+
+
+/**
+     * 增加当天分数并返回近 N 日汇总数据。
+     *
+     * @param key 缓存key
+     * @param day 当前业务日期，格式 yyyyMMdd
+     * @param score 本次增加的业务分数
+     * @param days 汇总天数
+     * @param includeToday 是否包含当天
+     * @param maxRetainDays 最大保留天数
+     * @return 近 N 日汇总结果
+     */
+    public ZsetRecentDaysAggregateResponse zsetRecentDaysAggregateIncrease(String key, Integer day, Long score,
+            Integer days, Boolean includeToday, Integer maxRetainDays) {
+        return zsetRecentDaysAggregateIncrease(key, day, score, days, includeToday, maxRetainDays, false);
+    }
+
+    /**
+     * 增加当天分数并返回近 N 日汇总数据。
+     *
+     * @param key 缓存key
+     * @param day 当前业务日期，格式 yyyyMMdd
+     * @param score 本次增加的业务分数
+     * @param days 汇总天数
+     * @param includeToday 是否包含当天
+     * @param maxRetainDays 最大保留天数
+     * @param cleanFutureMembers 是否清理晚于当日的成员（时钟超前脏数据）。默认关闭：
+     *                           多实例各自推算业务日期时，时钟靠前的实例会误删他实例刚写入的次日数据
+     * @return 近 N 日汇总结果
+     */
+    public ZsetRecentDaysAggregateResponse zsetRecentDaysAggregateIncrease(String key, Integer day, Long score,
+            Integer days, Boolean includeToday, Integer maxRetainDays, boolean cleanFutureMembers) {
+        validateZsetRecentDaysAggregateIncreaseParameters(key, day, score, days, includeToday, maxRetainDays);
+        final String execute = stringRedisTemplate.execute(RedisLuaScript.ZSET_RECENT_DAYS_AGGREGATE,
+                Collections.singletonList(key), String.valueOf(day), String.valueOf(score), String.valueOf(days),
+                Boolean.TRUE.equals(includeToday) ? "1" : "0", String.valueOf(maxRetainDays), "0",
+                calculateRecentDaysStartDay(day, days, includeToday),
+                calculateRecentDaysStartDay(day, maxRetainDays, includeToday),
+                cleanFutureMembers ? "1" : "0");
+        return StringUtils.isNotBlank(execute) ? JsonUtil.toBean(execute, ZsetRecentDaysAggregateResponse.class) :
+                new ZsetRecentDaysAggregateResponse();
+    }
+
+    /**
+     * 查询近 N 日汇总数据，不增加当天分数。
+     *
+     * @param key 缓存key，member 为 yyyyMMdd 格式日期
+     * @param day 当前业务日期，格式 yyyyMMdd
+     * @param days 汇总天数
+     * @param includeToday 是否包含当天
+     * @param maxRetainDays 最大保留天数
+     * @return 近 N 日汇总结果
+     */
+    public ZsetRecentDaysAggregateResponse zsetRecentDaysAggregateQuery(String key, Integer day, Integer days,
+            Boolean includeToday, Integer maxRetainDays) {
+        validateZsetRecentDaysAggregateQueryParameters(key, day, days, includeToday, maxRetainDays);
+        final String execute = stringRedisTemplate.execute(RedisLuaScript.ZSET_RECENT_DAYS_AGGREGATE,
+                Collections.singletonList(key), String.valueOf(day), "0", String.valueOf(days),
+                Boolean.TRUE.equals(includeToday) ? "1" : "0", String.valueOf(maxRetainDays), "1",
+                calculateRecentDaysStartDay(day, days, includeToday),
+                calculateRecentDaysStartDay(day, maxRetainDays, includeToday), "0");
+        return StringUtils.isNotBlank(execute) ? JsonUtil.toBean(execute, ZsetRecentDaysAggregateResponse.class) :
+                new ZsetRecentDaysAggregateResponse();
+    }
+
+    /**
+     * 读取单个业务快照。
+     *
+     * @param baseKey zset 基础 key
+     * @param member 业务标识
+     * @return score 与快照合体，member 不存在时 score 与快照均为 null
+     * <p>
+     * <b>集群部署注意</b>：脚本同时访问 baseKey 与 baseKey + ":snapshot" 两个 key，
+     * Redis Cluster 要求多 key 处于同一 slot，否则报 CROSSSLOT。
+     * baseKey 必须自带 hash tag（如 {@code biz:{userId}}）才能保证两个 key 同槽。
+     */
+    public ZsetSnapshotResult zSetSnapshotRead(String baseKey, String member) {
+        // 入参为单元素列表，批量读取必然返回恰好一个结果，无需判空
+        return zSetSnapshotBatchRead(baseKey, Collections.singletonList(member)).get(0);
+    }
+
+    /**
+     * 批量读取业务快照，按入参 member 顺序返回，缺失成员的 score 与快照为 null。
+     *
+     * @param baseKey zset 基础 key
+     * @param members 业务标识集合
+     * <p>
+     * <b>集群部署注意</b>：脚本同时访问 baseKey 与 baseKey + ":snapshot" 两个 key，
+     * Redis Cluster 要求多 key 处于同一 slot，否则报 CROSSSLOT。
+     * baseKey 必须自带 hash tag（如 {@code biz:{userId}}）才能保证两个 key 同槽。
+     * @return score 与快照合体列表
+     */
+    public List<ZsetSnapshotResult> zSetSnapshotBatchRead(String baseKey, Collection<String> members) {
+        if (StringUtils.isBlank(baseKey)) {
+            throw new IllegalArgumentException("baseKey must not be blank");
+        }
+        Objects.requireNonNull(members, "members must not be null");
+        if (members.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> memberList = new ArrayList<>(members);
+        memberList.forEach(member -> Objects.requireNonNull(member, "member must not be null"));
+        List<Object> scores = stringRedisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+            byte[] keyBytes = baseKey.getBytes(StandardCharsets.UTF_8);
+            for (String member : memberList) {
+                connection.zSetCommands().zScore(keyBytes, member.getBytes(StandardCharsets.UTF_8));
+            }
+            return null;
+        });
+        String snapshotKey = baseKey + ":snapshot";
+        List<Object> snapshots = stringRedisTemplate.opsForHash().multiGet(snapshotKey, new ArrayList<>(memberList));
+        List<ZsetSnapshotResult> results = new ArrayList<>(memberList.size());
+        for (int i = 0; i < memberList.size(); i++) {
+            ZsetSnapshotResult result = new ZsetSnapshotResult();
+            result.setMember(memberList.get(i));
+            Object score = i < scores.size() ? scores.get(i) : null;
+            // 管道回复经模板值序列化器反序列化，类型取决于序列化器实现，统一按字符串解析
+            result.setScore(score == null ? null : Double.parseDouble(score.toString()));
+            Object snapshot = i < snapshots.size() ? snapshots.get(i) : null;
+            // member 在 zset 中不存在时，即使 hash 侧残留同名字段快照（如绕过成对删除的裸 ZREM），也视为成员不存在，快照置空
+            result.setSnapshotJson(score == null ? null : (snapshot == null ? null : snapshot.toString()));
+            results.add(result);
+        }
+        return results;
+    }
+
+/**
+     * 对一个 hash 类型的 key 进行原子全量覆盖：脚本内先删除 key, 再 HSET 写入全部 field/value,
+     * 避免外部"先 delete 再 hPutAll"两步之间的并发窗口被其他线程写入脏数据。
+     * <p>
+     * 写入前会过滤掉 value 为 null 或空串的字段, 防止序列化后出现 cjson.null 被 tostring 成脏数据;
+     * 过滤后若为空则等价于只删除 key; 写入时使用 HSET 一次性提交所有字段, 减少网络往返。
+     *
+     * @param key 要操作的 hash key
+     * @param map 待写入的 field -> value 集合
+     */
+    public void hashPutAllOverwrite(String key, Map<String, String> map) {
+        if (StringUtils.isBlank(key)) {
+            throw new IllegalArgumentException("key must not be blank");
+        }
+        Objects.requireNonNull(map, "map must not be null");
+        Map<String, String> filteredMap = map.entrySet().stream().filter(
+                entry -> StringUtils.isNotBlank(entry.getValue())).collect(
+                Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        stringRedisTemplate.execute(RedisLuaScript.HASH_PUT_ALL_OVERWRITE, Collections.singletonList(key),
+                JsonUtil.toJson(filteredMap));
+    }
+
+/**
+     * 归一化 ttl：null 或非正均视为不过期；正 ttl 不足 1 秒时拒绝，避免被取整静默变成不过期。
+     */
+    static long normalizeTtlSeconds(Duration ttl) {
+        if (ttl == null || ttl.isNegative() || ttl.isZero()) {
+            return 0L;
+        }
+        long seconds = ttl.getSeconds();
+        if (seconds <= 0) {
+            throw new IllegalArgumentException("ttl must be at least 1 second, got: " + ttl);
+        }
+        return seconds;
     }
 }

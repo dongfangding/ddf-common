@@ -17,4 +17,6 @@ redis.call('ZADD', KEYS[1], newScore, member)
 if expireSeconds > 0 then
     redis.call('EXPIRE', KEYS[1], expireSeconds)
 end
-return redis.call('ZSCORE', KEYS[1], member)
+-- newScore 即 ZADD 后的最新分数，无需再查询一次；
+-- tostring 使用 %.14g 会舍入/科学计数化，%.17g 保证 double 精确回串，Java 侧 parseDouble 结果与存储值一致
+return string.format('%.17g', newScore)

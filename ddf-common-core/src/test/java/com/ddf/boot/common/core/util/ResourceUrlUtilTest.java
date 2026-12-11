@@ -32,4 +32,25 @@ class ResourceUrlUtilTest {
         assertEquals("avatar.png", ResourceUrlUtil.wrapRelativePath("https://cdn.example.com", "avatar.png"));
         assertNull(ResourceUrlUtil.wrapRelativePath("https://cdn.example.com", null));
     }
+
+    @Test
+    @DisplayName("getScheme 应解析协议")
+    void shouldGetScheme() {
+        assertEquals("https", ResourceUrlUtil.getScheme("https://example.com/path"));
+        assertEquals("http", ResourceUrlUtil.getScheme("http://example.com"));
+    }
+
+    @Test
+    @DisplayName("getDomain 应解析域名")
+    void shouldGetDomain() {
+        assertEquals("example.com", ResourceUrlUtil.getDomain("https://example.com/path"));
+        assertEquals("cdn.example.com", ResourceUrlUtil.getDomain("http://cdn.example.com/a/b.png"));
+    }
+
+    @Test
+    @DisplayName("getRelativePath 应解析资源路径")
+    void shouldGetRelativePath() {
+        assertEquals("/path", ResourceUrlUtil.getRelativePath("https://example.com/path"));
+        assertEquals("/a/b.png", ResourceUrlUtil.getRelativePath("http://cdn.example.com/a/b.png"));
+    }
 }

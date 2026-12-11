@@ -7,6 +7,7 @@ import com.ddf.boot.common.api.exception.AlarmException;
 import com.ddf.boot.common.api.exception.BaseCallbackCode;
 import com.ddf.boot.common.api.exception.BaseErrorCallbackCode;
 import com.ddf.boot.common.api.exception.BaseException;
+import com.ddf.boot.common.api.model.common.SupportedLanguage;
 import com.ddf.boot.common.api.model.common.request.RequestHeaderEnum;
 import com.ddf.boot.common.api.model.common.response.ResponseData;
 import com.ddf.boot.common.core.config.GlobalProperties;
@@ -154,9 +155,18 @@ public abstract class AbstractExceptionHandler {
             formatDefaultMessage = BaseErrorCallbackCode.SERVER_ERROR.getBizMessage();
         }
 
-        final String finalMessage = MessageSourceUtil.getMessage(
+        String finalMessage = MessageSourceUtil.getMessage(
                 StringUtils.defaultIfBlank(resolveResult.formatCode, exceptionCode), resolveResult.formatParams,
                 formatDefaultMessage, locale, StringUtils.isNotBlank(exceptionCode));
+        // MessageSource查不到且默认消息为空时返回null（含MessageSourceUtil缓存竞态），兜底保证message非空
+        if (StringUtils.isBlank(finalMessage)) {
+            // 兜底文案同样走国际化，避免非中文用户在异常场景突然收到中文提示
+            finalMessage = MessageSourceUtil.getMessage(BaseErrorCallbackCode.SERVER_ERROR.getCode(), null,
+                    BaseErrorCallbackCode.SERVER_ERROR.getBizMessage(), locale, false);
+            if (StringUtils.isBlank(finalMessage)) {
+                finalMessage = BaseErrorCallbackCode.SERVER_ERROR.getBizMessage();
+            }
+        }
 
         // 根据异常资源文件格式化消息，找不到的话，使用默认异常本身的消息, 如果exceptionCode不为空，则国际化翻译文本可以缓存
         applyResponseStatus(response, exceptionCode);
@@ -261,12 +271,9 @@ public abstract class AbstractExceptionHandler {
     private Locale resolveLocale(HttpServletRequest request) {
         final String appLanguage = request.getHeader(RequestHeaderEnum.LANGUAGE.getName());
         if (StringUtils.isNotBlank(appLanguage)) {
-            try {
-                //                return Locale.forLanguageTag(appLanguage);
-                return new Locale(appLanguage);
-            } catch (Exception e) {
-                log.warn("解析App语言失败，header app_language={}", appLanguage);
-            }
+            // 与 MessageSourceUtil 统一走 SupportedLanguage 解析：new Locale(appLanguage) 会把 zh-hans/zh_CN
+            // 整串当作 language，查不到对应 bundle，静默回退根 bundle
+            return SupportedLanguage.resolveLocale(appLanguage, DEFAULT_LOCALE);
         }
         return DEFAULT_LOCALE;
     }

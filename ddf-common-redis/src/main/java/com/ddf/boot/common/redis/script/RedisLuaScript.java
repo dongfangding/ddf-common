@@ -8,7 +8,7 @@ import org.springframework.data.redis.core.script.RedisScript;
  *
  * @author dongfang.ding
  * @version 1.0
- * @since 2021/01/16 15:53
+ * @date 2021/01/16 15:53
  */
 public interface RedisLuaScript {
 
@@ -162,10 +162,24 @@ public interface RedisLuaScript {
             new ClassPathResource("lua/zset_around_element_rank.lua"), String.class);
 
     /**
+     * 基于 zset 的近 N 日数据汇总脚本。
+     */
+    RedisScript<String> ZSET_RECENT_DAYS_AGGREGATE = RedisScript.of(
+            new ClassPathResource("lua/ZsetRecentDaysAggregate.lua"), String.class);
+
+    /**
      * 基于hash实现的对指定元素的字段进行选择性更新
      */
     RedisScript<String> HASH_VALUE_UPDATE_SELECTIVE = RedisScript.of(
             new ClassPathResource("lua/HashValueUpdateSelective.lua"), String.class);
+
+    /**
+     * 对一个 hash 类型的 key 进行全量覆盖：先删除 key, 再执行 HSET 写入全部 field/value。
+     * 用于替换"先 delete 再 hPutAll"两步操作, 保证两步之间不被并发插入污染。
+     * 入参: KEYS[1] = hash key, ARGV[1] = JSON 编码的 map, 返回写入字段数量
+     */
+    RedisScript<String> HASH_PUT_ALL_OVERWRITE = RedisScript.of(new ClassPathResource("lua/HashPutAllOverwrite.lua"),
+            String.class);
 
 
     /**
@@ -185,4 +199,32 @@ public interface RedisLuaScript {
      */
     RedisScript<String> ZSET_DELETE_WITH_MAX_SCORE_CHECK = RedisScript.of(
             new ClassPathResource("lua/zdelete_with_max_score_check.lua"), String.class);
+
+
+
+    /**
+     * zset+hash 业务快照原子写入：ZADD 排名 + HSET 快照，ttl 大于 0 时对两个 key 成对 EXPIRE。
+     * KEYS[1]=zset 基础 key，KEYS[2]=hash 快照 key，ARGV=member/field/score/snapshotJson/ttlSeconds/mode
+     */
+    RedisScript<String> ZSET_SNAPSHOT_WRITE = RedisScript.of(new ClassPathResource("lua/ZsetSnapshotWrite.lua"),
+            String.class);
+
+    /**
+     * 双 ZSET 汇总差值脚本，原子地获取两个 ZSET 的总分和差值。
+     * 返回格式: total1|total2|diff
+     */
+    RedisScript<String> ZSET_SUM_DIFF = RedisScript.of(new ClassPathResource("lua/zset_sum_diff.lua"), String.class);
+    /**
+     * zset+hash 业务快照分页读取：ZREVRANGE 排名页 + HMGET 快照 + ZCARD 总数，一次脚本往返完成。
+     * KEYS[1]=zset 基础 key，KEYS[2]=hash 快照 key，ARGV=start/end
+     */
+    RedisScript<String> ZSET_SNAPSHOT_READ = RedisScript.of(new ClassPathResource("lua/ZsetSnapshotRead.lua"),
+            String.class);
+
+    /**
+     * zset+hash 业务快照原子移除：ZREM 成员 + HDEL 快照，与 ZSET_SNAPSHOT_WRITE 成对对称。
+     * KEYS[1]=zset 基础 key，KEYS[2]=hash 快照 key，ARGV=member，返回 '1'/'0'
+     */
+    RedisScript<String> ZSET_SNAPSHOT_REMOVE = RedisScript.of(new ClassPathResource("lua/ZsetSnapshotRemove.lua"),
+            String.class);
 }

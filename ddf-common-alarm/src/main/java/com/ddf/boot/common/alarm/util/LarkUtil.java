@@ -171,4 +171,57 @@ public class LarkUtil {
             throw new ServerErrorException(e.getMessage());
         }
     }
+
+    /**
+     * 构建 lark_md 文本块（div 包裹），供 interactive 卡片 elements 使用。
+     *
+     * @param markdown markdown 内容
+     */
+    public static Map<String, Object> buildDivLarkMd(String markdown) {
+        Map<String, Object> element = new HashMap<>();
+        element.put("tag", "div");
+        Map<String, Object> text = new HashMap<>();
+        text.put("tag", "lark_md");
+        text.put("content", markdown);
+        element.put("text", text);
+        return element;
+    }
+
+    /**
+     * 构建 interactive 卡片消息（含签名参数）。
+     *
+     * @param secret 签名密钥
+     * @param card 卡片内容
+     * @return 完整的 msg_type=interactive 请求体
+     */
+    public static Map<String, Object> buildInteractiveMsgTypeContent(String secret, Map<String, Object> card) {
+        final Long currentTimeSeconds = DateUtils.currentTimeSeconds();
+        Map<String, Object> params = new HashMap<>();
+        params.put("timestamp", currentTimeSeconds);
+        params.put("sign", genSign(secret, currentTimeSeconds));
+        params.put("msg_type", "interactive");
+        params.put("card", card);
+        return params;
+    }
+
+    /**
+     * 使用Lark发送msg_type=interactive类型的卡片消息。
+     *
+     * @param webhookUrl webhook地址
+     * @param secret 签名密钥
+     * @param card 卡片内容
+     */
+    public static void sendInteractiveMsgType(String webhookUrl, String secret, Map<String, Object> card) {
+        try {
+            final Map<String, Object> params = buildInteractiveMsgTypeContent(secret, card);
+            final String result = HttpClientUtil.postJson(webhookUrl, JsonUtil.toJson(params));
+            final Map resultMap = JsonUtil.toBean(result, Map.class);
+            final Object code = resultMap.get("code");
+            if (Objects.isNull(code) || !(code instanceof Integer) || (Integer) code != 0) {
+                log.error("Lark机器人发送消息失败,返回结果:{}", result);
+            }
+        } catch (Exception e) {
+            log.error("Lark机器人发送消息失败", e);
+        }
+    }
 }

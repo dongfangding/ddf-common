@@ -9,6 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -84,5 +85,32 @@ class DateUtilsTest {
         assertNotNull(monthLastDate);
         assertEquals("2024-02-01 00:00:00", DateUtils.formatDate(monthFirstDate));
         assertTrue(DateUtils.formatDate(monthLastDate).startsWith("2024-02-29 23:59:59"));
+    }
+
+    @Test
+    @DisplayName("calcPassedTodaySeconds 应返回当日已过去秒数")
+    void shouldCalcPassedTodaySeconds() {
+        long startSeconds = LocalDate.of(2024, 1, 1).atStartOfDay(ZoneOffset.ofHours(8)).toEpochSecond();
+        assertEquals(0, DateUtils.calcPassedTodaySeconds(startSeconds));
+        assertEquals(3600, DateUtils.calcPassedTodaySeconds(startSeconds + 3600));
+        assertEquals(24 * 60 * 60 - 1, DateUtils.calcPassedTodaySeconds(startSeconds + 24 * 60 * 60 - 1));
+    }
+
+    @Test
+    @DisplayName("isWeekend 应正确判断周末")
+    void shouldJudgeWeekend() {
+        assertTrue(DateUtils.isWeekend(20240106));
+        assertTrue(DateUtils.isWeekend(20240107));
+        assertFalse(DateUtils.isWeekend(20240108));
+    }
+
+    @Test
+    @DisplayName("parseDay 与 toYmd 应互逆往返")
+    void shouldRoundTripBetweenYmdAndLocalDate() {
+        LocalDate date = LocalDate.of(2024, 2, 29);
+        int ymd = DateUtils.toYmd(date);
+        assertEquals(20240229, ymd);
+        assertEquals(date, DateUtils.parseDay(ymd));
+        assertNull(DateUtils.parseDay(null));
     }
 }

@@ -29,4 +29,10 @@ public class RocketEnhanceProperties {
      * 环境
      */
     private String environment;
+
+    /**
+     * 消费者延迟启动秒数：大于 0 时，消费者容器在应用就绪后延迟该时长再启动，
+     * 规避启动高负载期间拉取消息超时；默认 0 不延迟
+     */
+    private int delayStartSeconds = 0;
 }

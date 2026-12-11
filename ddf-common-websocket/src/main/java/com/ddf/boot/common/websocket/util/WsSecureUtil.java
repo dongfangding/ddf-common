@@ -10,7 +10,12 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 提供一个默认的基于RSA的工具类
+ * 提供一个默认的基于RSA的工具类。
+ * <p>
+ * <b>密钥来源</b>：本类使用 websocket 模块自身的配置（rsaPrivateKey/rsaPublicKey）；
+ * core 模块的 {@code SecureUtil} 使用 global-properties 中的密钥，密钥来源不同，
+ * 两者的密文不可互相解密。本类与 SecureUtil 中形似的方法是刻意并存的两份实现，
+ * 不要为了"去重"改成互相委托 —— 那会静默改变加密所用密钥，导致既有对端解密失败。
  *
  * @author dongfang.ding
  */

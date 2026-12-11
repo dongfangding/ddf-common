@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.WeekFields;
 import java.util.Calendar;
@@ -33,6 +34,12 @@ public class DateUtils {
     public static final DateTimeFormatter STANDARD_NUMBER_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
     public static final DateTimeFormatter DAY_INTEGER_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd");
+
+    /**
+     * yyyyMMdd 严格解析用的格式化器（BASIC_ISO_DATE 为 STRICT 模式，
+     * 不会把 20240231 这类不存在的日历日悄悄纠正为月末）
+     */
+    private static final DateTimeFormatter DAY_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
 
     public static final DateTimeFormatter DAY_MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
@@ -643,5 +650,51 @@ public class DateUtils {
             case 1 -> "weekend";
             default -> "";
         };
+    }
+
+    /**
+     * 判定指定秒时间戳已过去今日多少秒（全局默认时区）
+     *
+     * @param timeSeconds 秒时间戳
+     */
+    public static long calcPassedTodaySeconds(long timeSeconds) {
+        final LocalDateTime localDateTime = ofSeconds(timeSeconds);
+        return timeSeconds - toDefaultSeconds(getStartOfDay(localDateTime));
+    }
+
+    /**
+     * 判断 yyyyMMdd 日期是否是周末，非法日期（null、格式错误、不存在的日历日）返回 false
+     *
+     * @param date 日期，格式 yyyyMMdd
+     */
+    public static boolean isWeekend(Integer date) {
+        LocalDate day = parseDay(date);
+        return day != null && day.getDayOfWeek().getValue() >= DayOfWeek.SATURDAY.getValue();
+    }
+
+    /**
+     * yyyyMMdd 转 LocalDate，解析失败返回 null。
+     * 使用 BASIC_ISO_DATE 严格解析，SMART 模式会把 20240231 这类不存在的日历日悄悄纠正为月末
+     *
+     * @param ymd 日期，格式 yyyyMMdd
+     */
+    public static LocalDate parseDay(Integer ymd) {
+        if (ymd == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(String.valueOf(ymd), DAY_FORMATTER);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    /**
+     * LocalDate 转 yyyyMMdd
+     *
+     * @param day 日期
+     */
+    public static int toYmd(LocalDate day) {
+        return Integer.parseInt(day.format(DAY_INTEGER_FORMATTER));
     }
 }

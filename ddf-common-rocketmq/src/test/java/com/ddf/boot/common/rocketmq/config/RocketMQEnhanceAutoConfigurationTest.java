@@ -22,6 +22,17 @@ class RocketMQEnhanceAutoConfigurationTest {
         contextRunner.run(context -> assertThat(context).hasSingleBean(RocketProducer.class));
     }
 
+    @Test
+    void shouldNotRegisterConsumerDelayConfigWithoutProperty() {
+        contextRunner.run(context -> assertThat(context).doesNotHaveBean(RocketMqConsumerDelayConfig.class));
+    }
+
+    @Test
+    void shouldRegisterConsumerDelayConfigWhenPropertySet() {
+        contextRunner.withPropertyValues("rocketmq.enhance.delay-start-seconds: 5").run(
+                context -> assertThat(context).hasSingleBean(RocketMqConsumerDelayConfig.class));
+    }
+
     @Configuration(proxyBeanMethods = false)
     static class RocketMQSupportConfiguration {
 

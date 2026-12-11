@@ -60,4 +60,17 @@ public class RocketMQEnhanceAutoConfiguration {
         return new EnvironmentIsolationProcessor(rocketEnhanceProperties);
     }
 
+    /**
+     * 消费者延迟启动配置：配置了 rocketmq.enhance.delay-start-seconds 时生效。
+     * 声明为 static，避免容器为了实例化 BeanPostProcessor 而过早初始化本配置类及其依赖
+     *
+     * @param rocketEnhanceProperties 参数
+     */
+    @Bean
+    @ConditionalOnProperty(name = "rocketmq.enhance.delay-start-seconds")
+    public static RocketMqConsumerDelayConfig rocketMqConsumerDelayConfig(
+            RocketEnhanceProperties rocketEnhanceProperties) {
+        return new RocketMqConsumerDelayConfig(rocketEnhanceProperties);
+    }
+
 }

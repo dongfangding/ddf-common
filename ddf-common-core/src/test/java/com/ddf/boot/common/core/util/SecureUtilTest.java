@@ -1,5 +1,6 @@
 package com.ddf.boot.common.core.util;
 
+import cn.hutool.crypto.asymmetric.RSA;
 import com.ddf.boot.common.core.config.CoreAutoConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,11 +35,21 @@ class SecureUtilTest {
 
     private static final String DATA = "snowball";
     private static final String AES_SECRET = "0123456789abcdef0123456789abcdef";
+    private static final String RSA_PRIVATE_KEY;
+    private static final String RSA_PUBLIC_KEY;
+
+    static {
+        RSA rsa = new RSA();
+        RSA_PRIVATE_KEY = rsa.getPrivateKeyBase64();
+        RSA_PUBLIC_KEY = rsa.getPublicKeyBase64();
+    }
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(CoreAutoConfiguration.class)).withUserConfiguration(
             RefreshScopeTestConfiguration.class).withPropertyValues(
-            "customizer.infra.global-properties.aes-secret=" + AES_SECRET);
+            "customizer.infra.global-properties.aes-secret=" + AES_SECRET,
+            "customizer.infra.global-properties.rsa-private-key=" + RSA_PRIVATE_KEY,
+            "customizer.infra.global-properties.rsa-public-key=" + RSA_PUBLIC_KEY);
 
     @Test
     @Order(1)
@@ -55,6 +66,26 @@ class SecureUtilTest {
     void aesEncryptAndDecryptWithKey() {
         assertThat(SecureUtil.aesDecryptStrWithKey(SecureUtil.aesEncryptHexWithKey(DATA, AES_SECRET),
                 AES_SECRET)).isEqualTo(DATA);
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("BCD 格式 RSA 私钥加密 -> 公钥解密往返（依赖 GlobalProperties RSA 密钥对）")
+    void bcdPrivateEncryptThenPublicDecrypt() {
+        contextRunner.run(context -> {
+            String cipher = SecureUtil.privateEncryptBcd(DATA);
+            assertThat(SecureUtil.publicDecryptFromBcd(cipher)).isEqualTo(DATA);
+        });
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("BCD 格式 RSA 公钥加密 -> 私钥解密往返（依赖 GlobalProperties RSA 密钥对）")
+    void bcdPublicEncryptThenPrivateDecrypt() {
+        contextRunner.run(context -> {
+            String cipher = SecureUtil.publicEncryptBcd(DATA);
+            assertThat(SecureUtil.privateDecryptFromBcd(cipher)).isEqualTo(DATA);
+        });
     }
 
     @AfterEach

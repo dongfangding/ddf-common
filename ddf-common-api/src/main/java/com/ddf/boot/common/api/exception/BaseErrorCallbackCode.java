@@ -91,6 +91,9 @@ public enum BaseErrorCallbackCode implements BaseCallbackCode {
     ILLEGAL_PASSWORD("ILLEGAL_PASSWORD", "ILLEGAL_PASSWORD"),
     REQUEST_TOO_MANY("REQUEST_TOO_MANY", "请求已达上限"),
     USER_INFO_EXPIRED_OR_NOT_EXIST("USER_INFO_EXPIRED_OR_NOT_EXIST", "用户信息已失效，请重新登录"),
+    ENTRY_ALREADY_EXISTS("ENTRY_ALREADY_EXISTS", "操作的数据已存在", "操作的资源已存在"),
+    QUERY_RANGE_EXCEED("QUERY_RANGE_EXCEED", "查询范围超出限制", "查询范围超限"),
+    TARGET_PRIVACY_RESTRICTED("TARGET_PRIVACY_RESTRICTED", "目标对象受对方隐私设置保护", "由于对方隐私设置，你无法操作"),
 
 
 

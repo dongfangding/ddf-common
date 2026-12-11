@@ -34,8 +34,22 @@ build/
 
 ### Mac OS ###
 .DS_Store
-/user-core/src/test/java/
-/user-core/src/test/java/
+
+# Compiled class file
+*.class
+
+# Log file
+*.log
+
+# BlueJ files
+*.ctxt
+
+# Mobile Tools for Java (J2ME)
+.mtj.tmp/
+
+# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
+hs_err_pid*
+replay_pid*
 
 
 ### claude code /cursor ,避免层级过深，忽略一些团队的规范定义
@@ -44,9 +58,9 @@ build/
 .code-review-graph/
 .codex/settings-snowball-local.xml
 .m2-local/
-# Added by code-review-graph
-.code-review-graph/
 .claude/skills/debug-issue
 .claude/skills/explore-codebase
 .claude/skills/refactor-safely
 .claude/skills/review-changes
+.playwright-mcp/
+.gitlab-token

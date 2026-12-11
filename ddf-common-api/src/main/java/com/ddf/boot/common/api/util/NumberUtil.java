@@ -2,6 +2,9 @@ package com.ddf.boot.common.api.util;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Objects;
+import java.util.Optional;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 
 /***
@@ -166,5 +169,72 @@ public class NumberUtil {
             System.err.println("警告：提取的小数部分 '" + fractionalStr + "' 超出 Long 范围或格式错误。");
             return 0L;
         }
+    }
+
+    /**
+     * 除法计算，保留 2 位小数，舍入模式为 {@link RoundingMode#HALF_DOWN}（向零方向舍入）。
+     *
+     * @param dividend 被除数，不允许为 null
+     * @param divisor 除数，不允许为 null 和 0
+     * @throws ArithmeticException divisor 为 0 时抛出
+     */
+    public static Double divideHalfDown(Double dividend, Double divisor) {
+        Objects.requireNonNull(dividend, "dividend must not be null");
+        Objects.requireNonNull(divisor, "divisor must not be null");
+        return BigDecimal.valueOf(dividend)
+                .divide(BigDecimal.valueOf(divisor), 2, RoundingMode.HALF_DOWN)
+                .doubleValue();
+    }
+
+    /**
+     * 除法计算，保留 2 位小数，舍入模式为 {@link RoundingMode#HALF_DOWN}（向零方向舍入）。
+     *
+     * @param dividend 被除数，不允许为 null
+     * @param divisor 除数，不允许为 null 和 0
+     * @throws ArithmeticException divisor 为 0 时抛出
+     */
+    public static Double divideHalfDown(BigDecimal dividend, BigDecimal divisor) {
+        Objects.requireNonNull(dividend, "dividend must not be null");
+        Objects.requireNonNull(divisor, "divisor must not be null");
+        return dividend.divide(divisor, 2, RoundingMode.HALF_DOWN).doubleValue();
+    }
+
+    /**
+     * null 时返回 0L。
+     *
+     * @param value 数值
+     * @return 非 null 值或 0L
+     */
+    public static long defaultLong(Long value) {
+        return value == null ? 0L : value;
+    }
+
+    /**
+     * 解析字符串为 Long，解析失败时返回默认值。
+     *
+     * @param value 字符串
+     * @param defaultValue 默认值
+     * @return 解析结果或默认值
+     */
+    public static Long parseLong(String value, Long defaultValue) {
+        if (StringUtils.isBlank(value)) {
+            return defaultValue;
+        }
+        try {
+            return Long.valueOf(value);
+        } catch (NumberFormatException ignored) {
+            return defaultValue;
+        }
+    }
+
+    /**
+     * 解析字符串为正值 Long，非正值或解析失败时返回 empty。
+     *
+     * @param value 字符串
+     * @return 正值 Optional
+     */
+    public static Optional<Long> parsePositiveLong(String value) {
+        Long parsed = parseLong(value, null);
+        return parsed == null || parsed <= 0 ? Optional.empty() : Optional.of(parsed);
     }
 }

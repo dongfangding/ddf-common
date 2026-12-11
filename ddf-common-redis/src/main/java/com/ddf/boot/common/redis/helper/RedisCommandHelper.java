@@ -1,6 +1,9 @@
 package com.ddf.boot.common.redis.helper;
 
+import com.ddf.boot.common.redis.response.ZsetSumDiffResponse;
+import com.ddf.boot.common.redis.script.RedisLuaScript;
 import com.google.common.collect.Sets;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -11,9 +14,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.geo.Circle;
 import org.springframework.data.geo.Distance;
@@ -1515,10 +1520,16 @@ public class RedisCommandHelper {
     }
 
     /**
-     * 批量zrank
+     * 批量获取 member 在 zset 中的名次（ZREVRANK 原值，0 起始）。
+     * <p>
+     * 注意：member 不存在时 ZREVRANK 返回 null，此处按 0 处理，与「排名第 1 名（0 起始）的成员」取值相同，
+     * 二者无法区分。若需要区分，请改用 {@link #batchZRankOneBased(String, List)}。
+     * <p>
+     * 本方法保持已发布版本的 0 起始语义不变，避免下游升级后名次整体偏移。
      *
-     * @param members 成员列表
      * @param key 目标键
+     * @param members 成员列表
+     * @return member → 名次（0 起始），member 不存在时为 0
      */
     public Map<String, Integer> batchZRank(String key, List<String> members) {
         final List<Object> valueList = executePipelined(connection -> {
@@ -1530,6 +1541,36 @@ public class RedisCommandHelper {
         Map<String, Integer> sizeMap = new HashMap<>();
         for (int i = 0; i < members.size(); i++) {
             sizeMap.put(members.get(i), Integer.parseInt(Optional.ofNullable(valueList.get(i)).orElse(0).toString()));
+        }
+        return sizeMap;
+    }
+
+    /**
+     * 批量获取 member 在 zset 中的名次，返回 1 起始的名次（ZREVRANK + 1），member 不存在时返回 0。
+     * <p>
+     * 与 {@link #batchZRank(String, List)} 的 0 起始语义不同：这里「第一名」为 1，「member 不存在」为 0，二者可区分。
+     *
+     * @param key 目标键
+     * @param members 成员列表
+     * @return member → 名次（1 起始），member 不存在时为 0
+     */
+    public Map<String, Integer> batchZRankOneBased(String key, List<String> members) {
+        final List<Object> valueList = executePipelined(connection -> {
+            for (String member : members) {
+                connection.zRevRank(key.getBytes(StandardCharsets.UTF_8), member.getBytes(StandardCharsets.UTF_8));
+            }
+            return null;
+        });
+        Map<String, Integer> sizeMap = new HashMap<>();
+        // 管道保证一个命令一个结果，下标必然一一对应，越界即真实 bug，应直接暴露而不是静默吞掉
+        for (int i = 0; i < members.size(); i++) {
+            String uid = members.get(i);
+            Object rankObj = valueList.get(i);
+            if (Objects.isNull(rankObj)) {
+                sizeMap.put(uid, 0);
+            } else {
+                sizeMap.put(uid, Integer.parseInt(rankObj.toString()) + 1);
+            }
         }
         return sizeMap;
     }
@@ -1646,4 +1687,91 @@ public class RedisCommandHelper {
         return resultMap;
     }
 
+/**
+     * 批量zscore 去除不存在的值
+     *
+     * @param key
+     * @param members
+     */
+    public Map<String, Double> batchZScoreFilterExist(String key, List<String> members) {
+        final List<Object> valueList = executePipelined(connection -> {
+            byte[] keyBytes = key.getBytes(StandardCharsets.UTF_8);
+            for (String member : members) {
+                connection.zScore(keyBytes, member.getBytes(StandardCharsets.UTF_8));
+            }
+            return null;
+        });
+
+        Map<String, Double> scoreMap = new HashMap<>();
+
+        for (int i = 0; i < members.size(); i++) {
+            Object value = valueList.get(i);
+            // ✅ 只处理存在的（value != null）
+            if (value != null) {
+                // 管道应答经模板值序列化器反序列化后是 String（StringRedisTemplate），
+                // 不能直接强转 Number，否则首次遇到存在的 member 就会抛 ClassCastException
+                scoreMap.put(members.get(i), Double.parseDouble(value.toString()));
+            }
+        }
+
+        return scoreMap;
+    }
+
+/**
+     * 批量zCard
+     */
+    public Map<String, Long> batchZSize(List<String> keys) {
+        // 与 batchZCard 完全等价，直接委托，避免同一管道逻辑两份实现
+        return batchZCard(keys);
+    }
+
+private Long parseLong(String value) {
+        try {
+            // 脚本已保证输出整数格式，BigDecimal 解析顺带兼容科学计数法等边缘形式，解析失败应暴露而非静默返回 0
+            return new BigDecimal(value).longValue();
+        } catch (NumberFormatException | NullPointerException e) {
+            throw new IllegalArgumentException("invalid numeric segment from zset_sum_diff script: " + value, e);
+        }
+    }
+
+/**
+     * 添加元素,有序集合是按照元素的score值由小到大排列, 当不存在时才添加成功
+     *
+     * @param key
+     * @param value
+     * @param score
+     */
+    public Boolean zAddIfAbsent(String key, String value, double score) {
+        return redisTemplate.opsForZSet().addIfAbsent(key, value, score);
+    }
+
+/**
+     * 原子获取两个 ZSET 的总分和差值。
+     * <p>
+     * <b>集群部署注意</b>：脚本同时访问 firstKey 与 secondKey，Redis Cluster 要求多 key 处于同一 slot，
+     * 否则报 CROSSSLOT。两个 key 互不相关时无法共用 hash tag，本方法仅适用于单机 / 非集群模式，
+     * 或两个 key 本身带有相同 hash tag 的场景。
+     *
+     * @param firstKey 第一个 ZSET key
+     * @param secondKey 第二个 ZSET key
+     * @return 汇总差值响应，包含 firstTotal、secondTotal、diff
+     */
+    public ZsetSumDiffResponse zsetSumDiff(String firstKey, String secondKey) {
+        if (StringUtils.isBlank(firstKey) || StringUtils.isBlank(secondKey)) {
+            throw new IllegalArgumentException("firstKey and secondKey must not be blank");
+        }
+        String result = redisTemplate.execute(RedisLuaScript.ZSET_SUM_DIFF, List.of(firstKey, secondKey));
+        if (StringUtils.isBlank(result)) {
+            throw new IllegalStateException("zset_sum_diff script returned no result");
+        }
+        String[] parts = result.split("\\|");
+        if (parts.length < 3) {
+            throw new IllegalStateException("unexpected zset_sum_diff script output: " + result);
+        }
+        ZsetSumDiffResponse response = new ZsetSumDiffResponse();
+        response.setFirstTotal(parseLong(parts[0]));
+        response.setSecondTotal(parseLong(parts[1]));
+        response.setDiff(parseLong(parts[2]));
+        return response;
+    }
 }

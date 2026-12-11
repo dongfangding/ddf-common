@@ -58,4 +58,38 @@ class NumberUtilTest {
         assertEquals(0L, NumberUtil.getFractionalPartAll(1.0D));
         assertEquals(0L, NumberUtil.getFractionalPartAll(0.0D));
     }
+
+    @Test
+    @DisplayName("divideHalfDown 应保留两位小数并按 HALF_DOWN 向零舍入")
+    void shouldDivideWithTwoScaleHalfDown() {
+        assertEquals(3.33D, NumberUtil.divideHalfDown(10.0D, 3.0D));
+        // 0.125 向零舍入为 0.12（HALF_UP 会得到 0.13，以此区分舍入方向）
+        assertEquals(0.12D, NumberUtil.divideHalfDown(0.25D, 2.0D));
+        assertEquals(2.5D, NumberUtil.divideHalfDown(new java.math.BigDecimal("5"), new java.math.BigDecimal("2")));
+    }
+
+    @Test
+    @DisplayName("defaultLong 应把 null 转为 0L")
+    void shouldDefaultNullLongToZero() {
+        assertEquals(0L, NumberUtil.defaultLong(null));
+        assertEquals(5L, NumberUtil.defaultLong(5L));
+    }
+
+    @Test
+    @DisplayName("parseLong 应在解析失败时返回默认值")
+    void shouldParseLongWithDefault() {
+        assertEquals(Long.valueOf(5), NumberUtil.parseLong("5", 1L));
+        assertEquals(Long.valueOf(1), NumberUtil.parseLong("abc", 1L));
+        assertEquals(Long.valueOf(1), NumberUtil.parseLong(null, 1L));
+    }
+
+    @Test
+    @DisplayName("parsePositiveLong 应只返回正值")
+    void shouldParsePositiveLongOnly() {
+        assertTrue(NumberUtil.parsePositiveLong("5").isPresent());
+        assertTrue(NumberUtil.parsePositiveLong("0").isEmpty());
+        assertTrue(NumberUtil.parsePositiveLong("-1").isEmpty());
+        assertTrue(NumberUtil.parsePositiveLong("abc").isEmpty());
+        assertTrue(NumberUtil.parsePositiveLong(null).isEmpty());
+    }
 }
