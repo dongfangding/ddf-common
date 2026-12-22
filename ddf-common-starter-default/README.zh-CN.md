@@ -46,21 +46,23 @@
 
 ### 3.1 `ddf-common-starter-web`（Web 基础层）
 
-| 子模块                | 核心能力                                                |
-|--------------------|-----------------------------------------------------|
-| `ddf-common-api`   | 统一响应体 `ResponseData`、业务异常 `BusinessException`、错误码体系 |
-| `ddf-common-core`  | 工具集（Hutool/Guava/Fastjson2）、加密、雪花 ID、本地缓存、线程池       |
-| `ddf-common-mvc`   | 全局异常处理、响应体自动包装、Jackson 配置、用户上下文 `UserContextUtil`   |
-| `ddf-common-limit` | 令牌桶限流 `@RateLimit`、防重复提交 `@Repeatable`              |
-| `ddf-common-log4j` | Log4j2 + Disruptor 异步日志（已排除 Logback）                |
+| 子模块                         | 核心能力                                                                                  |
+|-----------------------------|---------------------------------------------------------------------------------------|
+| `ddf-common-api`            | 统一响应体 `ResponseData`、业务异常 `BusinessException`、错误码体系                                  |
+| `ddf-common-core`           | 工具集（Hutool/Guava/Fastjson2）、加密、雪花 ID、本地缓存、线程池                                       |
+| `ddf-common-mvc`            | 全局异常处理（`GlobalExceptionProcessor`）、国际化（`I18nMessageResolver`）、`@RequestSign`、请求体缓存 |
+| `ddf-common-authentication` | AES Token 认证拦截器、防重放验签、`UserContextUtil`、可替换 `TokenCache`（需显式 `@EnableAuthenticate`） |
+| `ddf-common-limit`          | 令牌桶/滑动窗口/漏桶限流 `@RateLimit`、防重复提交 `@Repeatable`（传递引入 `ddf-common-redis`）           |
+| `ddf-common-log4j`          | Log4j2 + Disruptor 异步日志（与 `ddf-common-log4j-bom` 配合可全局彻底替换 Logback）                 |
 
 ### 3.2 `ddf-common-data-mysql-starter`（数据接入层）
 
-| 能力              | 说明                                                    |
-|-----------------|-------------------------------------------------------|
-| JDBC + MySQL 驱动 | `spring-boot-starter-jdbc` + `mysql-connector-j`      |
-| Druid 连接池       | `druid-spring-boot-3-starter`，含 `usePingMethod` 兼容性修复 |
-| MyBatis         | `mybatis-spring-boot-starter`                         |
+| 能力              | 说明                                                                |
+|-----------------|-------------------------------------------------------------------|
+| JDBC + MySQL 驱动 | `spring-boot-starter-jdbc` + `mysql-connector-j`                  |
+| Druid 连接池       | `druid-spring-boot-3-starter`，默认关闭 `usePingMethod`（`false`）兼容性修复 |
+| MyBatis         | `mybatis-spring-boot-starter`                                     |
+| PageHelper 分页   | `pagehelper-spring-boot-starter` + `PageHelperUtil` 分页桥接工具        |
 
 ### 3.3 `ddf-common-governance-starter`（治理扩展层）
 
@@ -93,7 +95,7 @@ customizer:
     mysql:
       enabled: true
       druid:
-        use-ping-method: true
+        use-ping-method: false
   governance:
     mail:
       enabled: true
@@ -101,16 +103,17 @@ customizer:
 
 > `spring.mail.*` 不配置时，`MailService` 不会注册，引入 starter 仍然安全，不会报错。
 
-### 4.2 统一响应格式（开箱即用）
+### 4.2 统一响应格式（显式返回 `ResponseData`）
+
+Controller 显式返回 `ResponseData.success(...)`（框架不做隐式响应体自动包装，避免破坏下载流、Actuator 端点与三方回调契约）：
 
 ```java
 @RestController
 public class UserController {
 
     @GetMapping("/users/{id}")
-    public User getUser(@PathVariable Long id) {
-        return userService.getById(id);
-        // 实际输出: {"code":200,"message":"成功","data":{"id":1,...}}
+    public ResponseData<User> getUser(@PathVariable Long id) {
+        return ResponseData.success(userService.getById(id));
     }
 }
 ```
@@ -158,7 +161,7 @@ public class AlertService {
     private MailService mailService;
 
     public void sendAlert(String message) {
-        mailService.sendSimpleMail("admin@example.com", "系统告警", message);
+        mailService.sendMimeMail(new String[]{"admin@example.com"}, "系统告警", message);
     }
 }
 ```
@@ -199,9 +202,36 @@ public class AlertService {
 </dependency>
 ```
 
-### 5.3 排除 Log4j2 恢复 Logback
+### 5.3 日志栈选择：全局锁定 Log4j2 或恢复 Logback
 
-如果业务倾向使用 Spring Boot 默认 Logback：
+#### 推荐：使用 `ddf-common-log4j-bom` 全局锁定 Log4j2
+
+若业务工程在引入 `ddf-common-starter-default` 的同时，还额外直接引入了其他官方 `spring-boot-starter-*`（如 `spring-boot-starter-validation`、`spring-boot-starter-data-elasticsearch`），Maven 最短路径仲裁可能导致 `spring-boot-starter-logging`（Logback）重新进入 classpath。在 `<dependencyManagement>` 中将 **`ddf-common-log4j-bom` 声明在 `ddf-common-dependency` 之前**，即可一次彻底排除所有 Spring Boot 官方 starter 带来的 Logback：
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.dongfangding</groupId>
+            <artifactId>ddf-common-log4j-bom</artifactId>
+            <version>${ddf-common.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.dongfangding</groupId>
+            <artifactId>ddf-common-dependency</artifactId>
+            <version>${ddf-common.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+```
+
+#### 可选：排除 Log4j2 恢复 Logback
+
+如果业务倾向使用 Spring Boot 默认 Logback（不引入 `ddf-common-log4j-bom`）：
 
 ```xml
 <dependency>
@@ -227,29 +257,32 @@ public class AlertService {
 
 ### 5.4 自定义线程池指标扫描
 
-`ThreadPoolMetricsBinder` 默认扫描 bean 名称匹配 `*Pool*` 的 `ExecutorService`。如需扩展匹配规则：
+`ThreadPoolMetricsBinder` 默认按 `*Executor`、`*Pool`、`*Scheduler` 规则扫描受管线程池。如需调整扫描范围：
 
 ```yaml
 customizer:
   governance:
     observability:
-      thread-pool-patterns:
-        - "*Pool*"
-        - "*Executor*"
+      thread-pool:
+        include-bean-name-patterns:
+          - "*Pool*"
+          - "*Executor*"
+        exclude-bean-name-patterns:
+          - "applicationTaskExecutor"
 ```
 
 ---
 
 ## 6. 与其他模块协作
 
-| 模块                              | 协作方式                             |
-|---------------------------------|----------------------------------|
-| `ddf-common-starter-web`        | `starter-default` 的底层 Web 基础层    |
-| `ddf-common-data-mysql-starter` | `starter-default` 的数据层           |
-| `ddf-common-governance-starter` | `starter-default` 的治理层           |
-| `ddf-common-redis`              | 可叠加，提供 Redis 缓存与分布式锁基础           |
-| `ddf-common-distributed-lock`   | 可叠加，提供 Redisson / Zookeeper 分布式锁 |
-| `ddf-common-authentication`     | 可叠加，提供 AES Token 认证增强            |
+| 模块                              | 协作方式                                              |
+|---------------------------------|---------------------------------------------------|
+| `ddf-common-starter-web`        | `starter-default` 的底层 Web 基础层（已含认证、限流与 Log4j2）    |
+| `ddf-common-data-mysql-starter` | `starter-default` 的数据层（JDBC/MySQL/Druid/MyBatis/PageHelper） |
+| `ddf-common-governance-starter` | `starter-default` 的治理层（Mail + Actuator 线程池指标）     |
+| `ddf-common-log4j-bom`          | 在 `<dependencyManagement>` 最前 import，全局锁定 Log4j2  |
+| `ddf-common-distributed-lock`   | 按需叠加，提供 Redisson / Zookeeper 分布式锁                 |
+| `ddf-common-ids-service`        | 按需叠加，提供雪花 / 号段分布式发号服务                             |
 
 ---
 
@@ -257,8 +290,8 @@ customizer:
 
 **Q1：`starter-default` 和 `starter-web` 有什么区别？**
 
-- `starter-web` = Web 基础能力（API + Core + MVC + Limit + Log4j2）
-- `starter-default` = `starter-web` + MySQL 数据层 + 治理层（Mail + Actuator 线程池指标）
+- `starter-web` = Web 基础能力（API + Core + MVC + Authentication + Limit + Log4j2）
+- `starter-default` = `starter-web` + MySQL 数据层（含 PageHelper）+ 治理层（Mail + Actuator 线程池指标）
 
 **Q2：不想用 Druid，想换 HikariCP 怎么办？**
 `ddf-common-data-mysql-starter` 默认引入 Druid。如需使用 HikariCP：

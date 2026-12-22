@@ -80,6 +80,18 @@ public class AuthenticateTokenFilter implements HandlerInterceptor {
                 applicationEventPublisher, new RequestSignatureVerifier(), LocalIdGenerator.defaultInstance());
     }
 
+    /**
+     * 全参数构造器（Spring 自动装配入口）：支持注入自定义 {@link RequestSignatureVerifier} 与 {@link LocalIdGenerator}，
+     * 可选参数为 {@code null} 时自动回退默认实例。
+     *
+     * @param userClaimService 用户身份声明与自定义拦截服务
+     * @param tokenCustomizeCheckService Token 扩展校验服务
+     * @param authenticateProperties 认证配置属性
+     * @param tokenGenerator Token 加解密与解析器
+     * @param applicationEventPublisher 可选 Spring 事件发布器
+     * @param signatureVerifier 可选请求验签器
+     * @param localIdGenerator 可选本地发号器（缺失网关 traceId 时生成兜底追踪号）
+     */
     @Autowired
     public AuthenticateTokenFilter(UserClaimService userClaimService,
             TokenCustomizeCheckService tokenCustomizeCheckService,

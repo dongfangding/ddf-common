@@ -1,7 +1,9 @@
 # ddf-common-captcha
 
-> Captcha verification module. Supports four types: text characters, math expressions, slider puzzles, and click-on-words.
-> Provides unified generation and verification APIs with both Redis and local-memory caching modes.
+> Captcha module. Unifies Google Kaptcha and AnJi-Plus behavioral captchas behind a clean facade
+> (`CaptchaHelper`), symmetric strategy SPI (`CaptchaHandler`), and pluggable storage (`CaptchaStorage`),
+> supporting text, math expression, jigsaw slider, and click-word captchas with atomic one-time verification
+> and server-side anti-replay second verification.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -9,14 +11,14 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 1. When to Use This Module
 
-`ddf-common-captcha` solves the **"human verification and anti-bot protection"** problem.
+`ddf-common-captcha` solves **"anti-bot protection and human verification for sensitive actions"**.
 
-| Scenario                      | Typical Problem                            | What the Module Provides                         |
-|-------------------------------|--------------------------------------------|--------------------------------------------------|
-| Login / registration anti-bot | Interfaces brute-forced by scripts         | Graphical captcha pre-check                      |
-| SMS bombing protection        | Send API called at high frequency          | Math / slider captcha interception               |
-| High-security scenarios       | Regular captchas easily OCR'd              | Slider + click-on-words interactive verification |
-| Distributed deployment        | Captcha state out of sync across instances | Redis cache shares verification state            |
+| Scenario                          | Typical Problem                                        | What This Module Provides                                                  |
+|-----------------------------------|--------------------------------------------------------|----------------------------------------------------------------------------|
+| Login / Registration              | Credential stuffing, bulk bot sign-ups                 | `TEXT` character / `MATH` expression captchas                              |
+| Before SMS / email sending        | Bots draining SMS quotas                               | `PIC_SLIDE` jigsaw slider / `CLICK_WORDS` behavioral captchas              |
+| Replay defense on business submit | Frontend pass replayed against downstream submit APIs  | `check()` issues a one-time token + `serverSecondCheck()` consumes it atomically |
+| Single-node / Redis-less setups   | Local tests or lightweight apps don't want Redis       | Built-in `cache-type: local` bounded in-memory `LocalCaptchaStorage`       |
 
 ---
 
@@ -34,168 +36,178 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 3. Minimum Configuration
 
+All properties live under **`customizer.infra.captcha`** (`CaptchaProperties`):
+
 ```yaml
-ddf:
-  captcha:
-    cache-type: REDIS              # Cache type: REDIS / LOCAL
-    key-expired-seconds: 300       # Captcha expiration in seconds
-    kaptcha:
-      width: 100                   # Image width
-      height: 40                   # Image height
-    aj-captcha:
-      type: BLOCKPUZZLE            # Slider type: BLOCKPUZZLE / CLICKWORD
+customizer:
+  infra:
+    captcha:
+      cache-type: redis                    # Storage backend: redis (default) or local (bounded in-memory)
+      key-expired-seconds: 300             # Answer & second-check token TTL in seconds (must be > 0, default 300)
+      kaptcha:
+        width: 200                         # Image width, default 200
+        height: 50                         # Image height, default 50
+        content:
+          length: 4                        # Code length, default 4
+          space: 2                         # Character spacing, default 2
+      aj:
+        type: CLICKWORD                    # Default AnJi type: BLOCKPUZZLE / CLICKWORD
+        slip-offset: "5"                   # Allowed slider pixel offset, default 5
+        interference-options: "2"          # Slider interference options (0/1/2)
+        water-mark: ""                     # Bottom-right watermark text
 ```
 
-> `cache-type=REDIS` requires `ddf-common-redis` to be imported and Redis to be reachable.
-> `LOCAL` mode is for single-node environments only.
+> With `cache-type: redis`, `StringRedisTemplate` and `RedisTemplateHelper` beans must be present (typically via `ddf-common-redis`).
+> With `cache-type: local`, the module auto-wires `LocalCaptchaStorage` (bounded to `10,000` entries by default with TTL expiry and oldest-entry eviction) with no Redis required.
 
 ---
 
-## 4. Core API
+## 4. Core API Guide
 
-### 4.1 Generate captcha
-
-```java
-@Autowired
-private CaptchaHelper captchaHelper;
-
-// Text character captcha
-CaptchaResult result = captchaHelper.generate(
-    CaptchaRequest.builder().captchaType(CaptchaType.TEXT).build()
-);
-String uuid = result.getUuid();
-String base64Image = result.getOriginalImageBase64();
-
-// Math expression captcha
-CaptchaResult result = captchaHelper.generate(
-    CaptchaRequest.builder().captchaType(CaptchaType.MATH).build()
-);
-
-// Slider puzzle captcha
-CaptchaResult result = captchaHelper.generate(
-    CaptchaRequest.builder().captchaType(CaptchaType.PIC_SLIDE).build()
-);
-
-// Click-on-words captcha
-CaptchaResult result = captchaHelper.generate(
-    CaptchaRequest.builder().captchaType(CaptchaType.CLICK_WORDS).build()
-);
-```
-
-### 4.2 Verify captcha
+### 4.1 Generate a Captcha
 
 ```java
-// Regular captcha (TEXT / MATH)
-boolean valid = captchaHelper.check(
-    CaptchaCheckRequest.builder()
-        .uuid(uuid)
-        .verifyCode(userInput)
-        .captchaType(CaptchaType.TEXT)
-        .build()
-);
+@RestController
+@RequestMapping("/api/captcha")
+public class CaptchaController {
 
-// Slider / click-on-words (requires secondary verification)
-boolean valid = captchaHelper.check(
-    CaptchaCheckRequest.builder()
-        .uuid(uuid)
-        .verifyCode(pointJson)
-        .captchaType(CaptchaType.PIC_SLIDE)
-        .captchaVerification(token)
-        .verification(true)
-        .build()
-);
+    @Autowired
+    private CaptchaHelper captchaHelper;
+
+    @PostMapping("/generate")
+    public ResponseData<CaptchaResult> generate(@RequestBody CaptchaRequest request) {
+        // Supports CaptchaType.TEXT / MATH / PIC_SLIDE / CLICK_WORDS (defaults to MATH)
+        CaptchaResult result = captchaHelper.generate(request);
+        // CaptchaResult.verifyCode is annotated with @JsonIgnore and never serialized to clients
+        return ResponseData.success(result);
+    }
+}
 ```
 
-### 4.3 Captcha type comparison
+### 4.2 First Verification (Issues Second-Check Token)
 
-| Type          | Interaction             | Anti-OCR | Suitable For                  |
-|---------------|-------------------------|----------|-------------------------------|
-| `TEXT`        | Type characters         | Moderate | Ordinary login / registration |
-| `MATH`        | Type calculation result | Good     | Anti-simple-OCR               |
-| `PIC_SLIDE`   | Drag slider             | Strong   | High-security login / payment |
-| `CLICK_WORDS` | Click words             | Strong   | High-security scenarios       |
+`captchaHelper.check(...)` throws `BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING)` on failure while atomically consuming the stored answer (preventing brute-force retries). On success, it returns a `CaptchaCheckResult` carrying a one-time `captchaVerification` token:
+
+```java
+@PostMapping("/check")
+public ResponseData<CaptchaCheckResult> check(@RequestBody @Validated CaptchaCheckRequest request) {
+    // Text captchas are normalized and matched case-insensitively; answer is consumed atomically
+    CaptchaCheckResult checkResult = captchaHelper.check(request);
+    // Return uuid + captchaVerification to the client for the subsequent business API call
+    return ResponseData.success(checkResult);
+}
+```
+
+### 4.3 Server-Side Second Verification (Anti-Replay)
+
+Call `serverSecondCheck(...)` inside your login, SMS, or payment endpoint to atomically verify and delete the one-time token:
+
+```java
+@PostMapping("/api/auth/login")
+public ResponseData<LoginVO> login(@RequestBody @Validated LoginRequest request) {
+    captchaHelper.serverSecondCheck(
+        CaptchaSecondCheckRequest.builder()
+            .uuid(request.getCaptchaUuid())
+            .captchaVerification(request.getCaptchaVerification())
+            .build()
+    );
+    return ResponseData.success(authService.login(request));
+}
+```
+
+### 4.4 Supported Captcha Types
+
+| Type (`CaptchaType`) | Description           | Engine         | Expected `CaptchaCheckRequest.verifyCode` |
+|----------------------|-----------------------|----------------|-------------------------------------------|
+| `TEXT`               | Character captcha     | Google Kaptcha | User-entered code (case-insensitive)      |
+| `MATH`               | Arithmetic expression | Google Kaptcha | Evaluated numeric result                  |
+| `PIC_SLIDE`          | Jigsaw slider         | AnJi-Plus      | Slider coordinate `pointJson`             |
+| `CLICK_WORDS`        | Click-word sequence   | AnJi-Plus      | Click coordinate `pointJson`              |
 
 ---
 
 ## 5. Advanced Usage / Extension Points
 
-### 5.1 Frontend-backend separation integration
+### 5.1 Custom `CaptchaHandler` (Symmetric SPI)
 
-The generation endpoint returns JSON; the frontend renders different interactive components based on `captchaType`:
-
-```json
-{
-  "uuid": "xxx",
-  "originalImageBase64": "...",
-  "imageBase64": "...",
-  "wordList": ["word1", "word2"],
-  "width": 100,
-  "height": 40
-}
-```
-
-### 5.2 Captcha paired with login endpoint
+All built-in handlers (`TextCaptchaHandler`, `MathCaptchaHandler`, and the two `AjCaptchaHandler` beans) are registered with `@Order(Ordered.LOWEST_PRECEDENCE)`. Registering a custom `CaptchaHandler` bean for the same `CaptchaType` takes precedence cleanly:
 
 ```java
-@PostMapping("/login")
-public ResponseData<String> login(@RequestBody LoginRequest request) {
-    // Verify captcha first
-    boolean valid = captchaHelper.check(
-        CaptchaCheckRequest.builder()
-            .uuid(request.getCaptchaUuid())
-            .verifyCode(request.getCaptchaCode())
-            .captchaType(CaptchaType.TEXT)
-            .build()
-    );
-    if (!valid) {
-        throw new BusinessException("Invalid captcha");
+@Component
+public class CustomTextCaptchaHandler implements CaptchaHandler {
+
+    @Override
+    public CaptchaType getCaptchaType() {
+        return CaptchaType.TEXT;
     }
-    // Then perform login logic
-    return ResponseData.success(tokenService.create(request));
+
+    @Override
+    public CaptchaResult generate() {
+        // Custom generation logic persisted via CaptchaStorage
+        return new CaptchaResult();
+    }
+
+    @Override
+    public void verify(CaptchaCheckRequest request) {
+        // Throw BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING) on failure
+    }
 }
 ```
 
-### 5.3 Customize captcha parameters
+### 5.2 Custom Storage (`CaptchaStorage`)
 
-Adjust noise lines, character set, font, etc. via `CaptchaProperties`:
+Implement `CaptchaStorage` and register it as a Spring bean to replace `RedisCaptchaStorage` / `LocalCaptchaStorage`. Canonical key conventions:
 
-```yaml
-ddf:
-  captcha:
-    kaptcha:
-      char-length: 4
-      char-space: "abcdefghjkmnpqrstuvwxyz23456789"
-      noise-color: "black"
+- Answer key: `RUNNING:CAPTCHA:<id>` (single-colon format)
+- Second-check verification token key: `RUNNING:CAPTCHA:<id>:verification`
+
+### 5.3 Verification Events (`CaptchaVerifyEvent`)
+
+Every `captchaHelper.check(...)` invocation publishes `CaptchaVerifyEvent` (`uuid` + `success`) for auditing or risk-control hooks:
+
+```java
+@Component
+public class CaptchaAuditListener {
+
+    @EventListener
+    public void onVerify(CaptchaVerifyEvent event) {
+        if (!event.isSuccess()) {
+            log.warn("Captcha verification failed, uuid={}", event.getUuid());
+        }
+    }
+}
 ```
 
 ---
 
 ## 6. Interplay with Other Modules
 
-| Module             | How They Cooperate                                                                     |
-|--------------------|----------------------------------------------------------------------------------------|
-| `ddf-common-redis` | Required when `cache-type=REDIS` for shared captcha state                              |
-| `ddf-common-limit` | Can work with `@RateLimit` to relax rate limits only after captcha verification passes |
+| Module             | How They Cooperate                                                                                           |
+|--------------------|--------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`   | Defines `CaptchaType`, `CaptchaRequest`, `CaptchaCheckRequest`, `CaptchaSecondCheckRequest`, `CaptchaResult`, `CaptchaCheckResult` |
+| `ddf-common-core`  | Supplies `LocalIdGenerator` for generating captcha IDs and second-check verification tokens                  |
+| `ddf-common-redis` | Supplies `RedisTemplateHelper` for atomic Lua answer/token consumption when `cache-type: redis`              |
 
 ---
 
 ## 7. FAQ
 
-**Q1: What is `captchaVerification` in slider captcha?**
-A secondary verification token generated by the frontend SDK after the slider drag completes. The server uses it to validate the drag trace and prevent direct coordinate forgery.
+**Q1: Why is `verifyCode` absent from the HTTP JSON response of `CaptchaResult`?**  
+`CaptchaResult.verifyCode` is annotated with `@JsonIgnore` to prevent leaking plaintext answers to clients. For tests or diagnostics, use `captchaHelper.getVerifyCodeByToken(uuid)`.
 
-**Q2: Can a captcha be reused after successful verification?**
-No. The cached captcha record is deleted immediately after successful verification to prevent replay attacks.
+**Q2: Can a user retry the same captcha after a wrong guess?**  
+No. `CaptchaStorage#consumeAnswer` atomically removes the stored answer on every check (pass or fail) to prevent brute-force guessing; clients should fetch a fresh captcha on failure.
 
-**Q3: What happens with LOCAL cache mode in a cluster?**
-Each instance has independent cache, so a captcha generated on instance A cannot be verified on instance B. Always use REDIS mode in production.
+**Q3: Why does setting `key-expired-seconds` to `0` or a negative number fail?**  
+`CaptchaProperties` enforces positive TTL values (`> 0`). Passing `null` falls back to the default `300` seconds.
 
-**Q4: Are math captcha expressions random?**
-Yes. The module randomly generates simple addition/subtraction/multiplication/division expressions. The result is cached on the backend; the user only needs to input the calculated result.
+**Q4: How do I customize background images for slider / click-word captchas?**  
+Set `customizer.infra.captcha.aj.jigsaw` (slider images) and `customizer.infra.captcha.aj.pic-click` (click-word images) to your classpath or filesystem directories.
 
 ---
 
 ## 8. References
 
-- Source: `CaptchaHelper`, `CaptchaProperties`, `CaptchaAutoConfiguration`
-- Slider captcha dependency: `anji-plus-captcha`
+- Source: `helper/CaptchaHelper.java`, `config/CaptchaAutoConfiguration.java`, `properties/CaptchaProperties.java`
+- Source: `handler/CaptchaHandler.java`, `storage/CaptchaStorage.java`, `storage/RedisCaptchaStorage.java`, `storage/LocalCaptchaStorage.java`
+- Source: `event/CaptchaVerifyEvent.java`, `constants/CaptchaErrorCode.java`

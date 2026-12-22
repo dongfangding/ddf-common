@@ -43,20 +43,39 @@ public class RequestSignAspect {
     private final GlobalProperties globalProperties;
     private final RequestSignatureVerifier signatureVerifier;
 
+    /**
+     * 使用默认 {@link RequestSignatureVerifier} 构造请求验签切面。
+     *
+     * @param globalProperties 全局配置属性（提供签名密钥）
+     */
     public RequestSignAspect(GlobalProperties globalProperties) {
         this(globalProperties, new RequestSignatureVerifier());
     }
 
+    /**
+     * 使用自定义 {@link RequestSignatureVerifier} 构造请求验签切面。
+     *
+     * @param globalProperties 全局配置属性
+     * @param signatureVerifier 请求签名与时间戳窗口校验器
+     */
     public RequestSignAspect(GlobalProperties globalProperties, RequestSignatureVerifier signatureVerifier) {
         this.globalProperties = Objects.requireNonNull(globalProperties, "globalProperties");
         this.signatureVerifier = Objects.requireNonNull(signatureVerifier, "signatureVerifier");
     }
 
+    /**
+     * 匹配方法级或类级标注了 {@link RequestSign} 的切入点。
+     */
     @Pointcut("@annotation(com.ddf.boot.common.mvc.requestsign.RequestSign)"
             + " || @within(com.ddf.boot.common.mvc.requestsign.RequestSign)")
     public void pointCut() {
     }
 
+    /**
+     * 在目标方法执行前校验请求签名与可选防重放时间戳窗口（{@code ignore = true} 时放行，无参或无有效可签字段时 fail-closed 拒绝）。
+     *
+     * @param joinPoint AOP 连接点
+     */
     @Before("pointCut()")
     public void verify(JoinPoint joinPoint) {
         MethodSignature methodSignature = AopUtil.getJoinPointMethod(joinPoint);

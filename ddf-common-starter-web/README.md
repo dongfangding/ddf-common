@@ -14,7 +14,7 @@ English · [简体中文](./README.zh-CN.md)
 
 | Scenario                               | Typical Problem                                                             | What This Starter Provides                           |
 |----------------------------------------|-----------------------------------------------------------------------------|------------------------------------------------------|
-| Pure web gateway / BFF layer           | Need request forwarding, uniform response format, global exception handling | API protocols + MVC interceptors + response wrapping |
+| Pure web gateway / BFF layer           | Need request forwarding, uniform response format, global exception handling | API protocols (`ResponseData`) + MVC global exception handling |
 | Config-center / registry client        | No persistent storage needed, just management endpoints                     | Core utilities + rate limiting protection            |
 | File processing / compute microservice | Light business logic, no database dependency                                | Thread pools, encryption, ID generation, local cache |
 | Business with independent data layer   | Data layer uses another stack (e.g. MongoDB, PostgreSQL)                    | Web fundamentals, data layer is your choice          |
@@ -49,7 +49,7 @@ This starter aggregates the following modules. One dependency gives you all:
 | `ddf-common-mvc`            | Global exception handling (`GlobalExceptionProcessor`), i18n (`I18nMessageResolver`), `@RequestSign`, request body caching | `MvcAutoConfiguration`            |
 | `ddf-common-authentication` | AES token interceptor, signature verification, `UserContextUtil`, pluggable `TokenCache`                                      | `AuthenticationAutoConfiguration` |
 | `ddf-common-limit`          | Token-bucket / sliding-window / leaky-bucket rate limiting (`@RateLimit`), anti-replay (`@Repeatable`)                      | `LimitAutoConfiguration`          |
-| `ddf-common-log4j`          | Log4j2 + Disruptor async logging + `ErrorInterceptorAppender`, excludes Spring Boot default Logback                         | None (dependency replacement)     |
+| `ddf-common-log4j`          | Log4j2 + Disruptor async logging + `ErrorInterceptorAppender` (pair with `ddf-common-log4j-bom` for global Logback replacement) | None (dependency replacement)     |
 
 **Not included**:
 
@@ -65,15 +65,15 @@ After adding the dependency, the following capabilities work out of the box with
 
 ### 4.1 Uniform response format
 
-Controller return values are automatically wrapped as `ResponseData`:
+Controllers explicitly return `ResponseData.success(...)` (no implicit response-body auto-wrapping, preserving downloads, Actuator, and webhook contracts):
 
 ```java
 @RestController
 public class DemoController {
 
     @GetMapping("/hello")
-    public String hello() {
-        return "world";   // Actual output: {"code":200,"message":"success","data":"world"}
+    public ResponseData<String> hello() {
+        return ResponseData.success("world");
     }
 }
 ```
@@ -153,14 +153,18 @@ It equals `starter-web` + `data-mysql-starter` + `governance-starter`:
 
 ### 5.3 Custom rate-limit key generator
 
-Implement `RateLimitKeyGenerator` and register it as a Spring Bean to replace the default global/identity strategies:
+Implement `RateLimitKeyGenerator` and register it as a Spring Bean to extend beyond the built-in global / identity / IP strategies:
 
 ```java
-@Component
+@Component("customRateLimitKeyGenerator")
 public class CustomRateLimitKeyGenerator implements RateLimitKeyGenerator {
     @Override
-    public String generate(String className, String methodName, Object[] args) {
-        return "custom:" + className + ":" + methodName;
+    public String generateKey(JoinPoint joinPoint, RateLimit annotation, RateLimitProperties properties) {
+        return ApplicationNamedKeyGenerator.genKey(
+            getPrefix(),
+            AopUtil.getJoinPointClass(joinPoint).getName(),
+            AopUtil.getJoinPointMethod(joinPoint).getName()
+        );
     }
 }
 ```
@@ -171,9 +175,32 @@ Then reference it in `@RateLimit`:
 @RateLimit(keyGenerator = "customRateLimitKeyGenerator", max = 50, rate = 60)
 ```
 
-### 5.4 Exclude Log4j2 and restore Logback
+### 5.4 Logging Stack: Global Log4j2 Lock-in or Restoring Logback
 
-If you prefer Spring Boot's default Logback, exclude `ddf-common-log4j`:
+If your service adds other official `spring-boot-starter-*` dependencies, import **`ddf-common-log4j-bom` before `ddf-common-dependency`** in `<dependencyManagement>` to prevent Logback from re-entering the classpath:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.dongfangding</groupId>
+            <artifactId>ddf-common-log4j-bom</artifactId>
+            <version>${ddf-common.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.dongfangding</groupId>
+            <artifactId>ddf-common-dependency</artifactId>
+            <version>${ddf-common.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+```
+
+If you prefer Spring Boot's default Logback (without importing `ddf-common-log4j-bom`), exclude `ddf-common-log4j`:
 
 ```xml
 <dependency>
@@ -206,8 +233,8 @@ And restore the default logging starter:
 | `ddf-common-data-mysql-starter` | Adds database capabilities; complements `starter-web`             |
 | `ddf-common-governance-starter` | Adds Mail + Actuator governance                                   |
 | `ddf-common-starter-default`    | Aggregates `starter-web` + database + governance; the full bundle |
-| `ddf-common-redis`              | Import separately for Redis cache / distributed lock              |
-| `ddf-common-distributed-lock`   | Import separately for distributed locking                         |
+| `ddf-common-log4j-bom`          | Import first in `<dependencyManagement>` to lock Log4j2 globally  |
+| `ddf-common-distributed-lock`   | Import separately for distributed locking (`ddf-common-redis` is already transitive via `ddf-common-limit`) |
 
 ---
 

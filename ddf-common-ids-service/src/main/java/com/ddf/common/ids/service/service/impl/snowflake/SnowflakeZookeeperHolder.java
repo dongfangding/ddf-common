@@ -27,6 +27,13 @@ import org.apache.zookeeper.data.Stat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * 雪花算法 ZooKeeper 节点持有者：负责注册/复用持久顺序节点获取 {@code workerID}、
+ * 定时上报本机时间防止时钟回拨，以及读写本地 {@code workerID.properties} 灾备缓存。
+ *
+ * @author Snowball
+ * @version 1.0
+ */
 @Data
 public class SnowflakeZookeeperHolder {
     private static final Logger LOGGER = LoggerFactory.getLogger(SnowflakeZookeeperHolder.class);
@@ -73,6 +80,12 @@ public class SnowflakeZookeeperHolder {
         return sanitized.isEmpty() ? "default" : sanitized;
     }
 
+    /**
+     * 连接 ZooKeeper 注册或恢复当前实例对应的 {@code workerID} 并启动定时时钟上报任务；
+     * 若 ZK 不可达则按需回退读取本地缓存的 {@code workerID.properties}。
+     *
+     * @return 初始化成功返回 {@code true}，失败返回 {@code false}
+     */
     public synchronized boolean init() {
         try {
             CuratorFramework curator = createWithOptions(connectionString, new ExponentialBackoffRetry(1000, 3), 10000,

@@ -115,9 +115,13 @@ spring:
 为了避免不同应用写到同一个 Redis 时 key 冲突，约定所有 key 都以 `applicationName` 开头：
 
 ```java
-// 假设 spring.application.name=user-service
+// 假设 spring.application.name=user-service（按需动态读取，不会在容器初始化前固化为 "unknown"）
 String key = ApplicationNamedKeyGenerator.genKey("user", "info", String.valueOf(userId));
 // → user-service:user:info:1001
+
+// 显式传入应用名（零 Spring 容器依赖，适合构造注入应用名的模块与单元测试）
+String explicitKey = ApplicationNamedKeyGenerator.genKeyWithApp("order-service", "lock", "1001");
+// → order-service:lock:1001
 
 // 跨应用共享场景（如全局开关）：用 "global" 前缀
 String globalKey = ApplicationNamedKeyGenerator.genKey(true, "config", "feature-flag");
@@ -160,7 +164,7 @@ public enum UserRedisKeyEnum implements RedisKeyConstraint {
 }
 ```
 
-> `RedisKeyConstraint` 来自 `ddf-common-core`，详见 [core 模块的 key 规范](../ddf-common-core/CLAUDE.md)。
+> `RedisKeyConstraint` 来自 `ddf-common-api`（`com.ddf.boot.common.api.constraint.redis.RedisKeyConstraint`）。
 
 ### 4.2 基础命令封装：`RedisCommandHelper`
 
@@ -219,7 +223,7 @@ public void sendSms(String mobile) {
 }
 ```
 
-返回值 `AccessLimitResponse` 同时返回当前命中次数 + 最大次数，方便前端展示"剩余次数"。
+返回值 `AccessLimitResponse` 同时返回当前命中次数 + 最大次数，方便前端展示"剩余次数"；底层 `sliderWindowCount.lua` 在每次写入后均会无条件 `PEXPIRE` 续期窗口，防止老 Key 残留或提前失效。若需超限时直接抛出业务异常，可使用 `sliderWindowAccessCheckException(...)`。
 
 #### 4.3.2 令牌桶限流（基于 Hash 自实现，无 Redisson 依赖）
 
@@ -256,16 +260,17 @@ boolean acquired = redisTemplateHelper.leakyBucketRateLimitAcquire(
 );
 ```
 
+> 漏桶底层基于 Redisson 3.52 的 4 参 `trySetRate` / `setRate`（带 `keepAliveTime` 自动保活防泄漏），并在本地维护有界配置快照缓存（上限 `10,000` 个 Key）以减少稳态 RTT；参数非法（如空白 `key`、非正 `rate`/`rateIntervalSeconds`/`permits` 或 `permits > rate`）统一抛出 `IllegalArgumentException`，且空白 `key` 不会再被误拼成 `rate_limit:null`。
+
 ### 4.4 计数器 + 边界校验
 
 #### 4.4.1 自增并设置 TTL（首次自增设过期）
 
 ```java
-// 用户每日发文数，自增到 100 即不再允许
-long current = redisTemplateHelper.incrementKeyExpire(
+// 用户每日发文数（步长固定 +1），首次自增时设置 TTL=1 天
+Long current = redisTemplateHelper.incrementKeyExpire(
     "user:post-count:" + LocalDate.now(),
-    1,                      // 自增步长
-    86400                   // 首次自增时设置 TTL=1 天
+    86400L                  // 过期时间（秒）
 );
 if (current > 100) {
     throw new BusinessException("当日发文已达上限");
@@ -277,30 +282,30 @@ if (current > 100) {
 下面这段在并发下也能保证"超过上限时回滚自增、不向调用方返回成功"：
 
 ```java
-HashIncrementCheckResponse resp = redisTemplateHelper.hashIncreaseCheck(
+AccessLimitResponse resp = redisTemplateHelper.hashIncreaseCheck(
     "user:quota:" + userId,
     "monthly-export",
-    1,
-    50    // 月度导出上限 50 次
+    1L,
+    50L,                    // 月度导出上限 50 次
+    86400L * 30             // 过期时间（秒）
 );
-if (!resp.isSuccess()) {
-    throw new BusinessException(
-        "本月导出次数已达 " + resp.getLimitValue() + " 次上限");
+if (resp.isLimited()) {
+    throw new BusinessException("本月导出次数已达上限");
 }
 ```
 
-#### 4.4.3 String 自增并抛业务异常
-
-如果上限触发时直接希望中断业务流，可用 `*CheckException` 系列方法：
+#### 4.4.3 String 原子递增带上限控制
 
 ```java
-redisTemplateHelper.stringIncrWithLimitCheckException(
+AccessLimitResponse resp = redisTemplateHelper.stringIncrWithLimit(
     "ip:attempt:" + clientIp,
-    1,
-    10,                              // 上限 10 次
-    300,                             // TTL 300 秒
-    ErrorCodeEnum.LOGIN_TOO_FREQUENT // 触发上限时抛出 BusinessException
+    1L,                     // 递增步长
+    10L,                    // 上限 10 次
+    300L                    // TTL 300 秒
 );
+if (resp.isLimited()) {
+    throw new BusinessException(BaseErrorCallbackCode.REQUEST_TOO_MANY);
+}
 ```
 
 ### 4.5 安全删除（CAS 风格）
@@ -308,38 +313,42 @@ redisTemplateHelper.stringIncrWithLimitCheckException(
 避免"读取 → 判断 → 删除"间被其他线程改写：
 
 ```java
-boolean removed = redisTemplateHelper.stringDeleteWithCheckValue(
+Boolean removed = redisTemplateHelper.stringDeleteWithCheckValue(
     "session:" + sessionId, expectedToken);
-boolean hashRemoved = redisTemplateHelper.hashDeleteWithCheckValue(
+// Hash 安全删除返回 1 表示匹配并删除成功，0 表示值不匹配或不存在
+Integer hashRemoved = redisTemplateHelper.hashDeleteWithCheckValue(
     "user:lock", userId, expectedOwner);
 ```
 
 ### 4.6 业务榜单（分数相同时按时间排序）
 
-`RedisTemplateHelper` 内置一组业务级 zset 工具，特别处理了"分数相同时按提交时间先后排名"问题（用毫秒作为分数小数位）：
+`RedisTemplateHelper` 内置一组业务级 zset 工具，特别处理了"分数相同时按提交时间先后排名"问题（用小数部分表达次序）：
 
 ```java
-// 写入：同一分数下，先到者排名靠前
-redisTemplateHelper.zSetAddWithMaxCheckSupportBiz(
-    ZSetAddDoubleWithMaxCheckCommand.builder()
-        .key("leaderboard:weekly")
-        .member("user:1001")
-        .score(99.5)
-        .build()
-);
+// 写入：维护榜单 ZSet + 详情 Hash + 总分 Key
+ZSetAddDoubleWithMaxCheckCommand command = new ZSetAddDoubleWithMaxCheckCommand();
+command.setRankingKey("leaderboard:weekly");
+command.setDetailKey("leaderboard:weekly:detail");
+command.setSumKey("leaderboard:weekly:sum");
+command.setElement("user:1001");
+command.setScore(BigDecimal.valueOf(99.5));
+command.setScoreFactory(100);
+command.setExpireSeconds(86400L * 7);
+redisTemplateHelper.zSetAddWithMaxCheckSupportBiz(command);
 
 // 查询 Top N
-ZRevRangeBizRankingResponse top = redisTemplateHelper.zSetRevRangeBizRankingQuery(
-    ZRevRangeBizRankingQuery.builder()
-        .key("leaderboard:weekly")
-        .start(0L)
-        .end(9L)
-        .build()
-);
+ZRevRangeBizRankingQuery query = new ZRevRangeBizRankingQuery();
+query.setRankingKey("leaderboard:weekly");
+query.setDetailKey("leaderboard:weekly:detail");
+query.setSumKey("leaderboard:weekly:sum");
+query.setStartIndex(0L);
+query.setEndIndex(9L);
+query.setScoreFactory(100);
+ZRevRangeBizRankingResponse top = redisTemplateHelper.zSetRevRangeBizRankingQuery(query);
 
-// 查询某用户的排名 + 前后 3 名
-RankResponse around = redisTemplateHelper.rankAround(
-    "leaderboard:weekly", "user:1001", 3);
+// 查询某用户的排名 + 前后 3 名（enlargeMultiple 需为 1 或 10 的倍数）
+List<RankResponse> around = redisTemplateHelper.rankAround(
+    "leaderboard:weekly", "user:1001", 3, 3, 1);
 ```
 
 ### 4.7 布隆过滤器
@@ -444,13 +453,15 @@ spring:
 
 ## 6. 与其他模块协作
 
-| 模块                          | 协作方式                                                                                                                                 |
-|-----------------------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| `ddf-common-core`           | 提供 `RedisKeyConstraint` 接口、`BusinessException`、`SpringContextHolder`（`ApplicationNamedKeyGenerator` 通过它获取 `spring.application.name`） |
-| `ddf-common-limit`          | 注解式限流（`@RateLimit`）底层调用 `RedisTemplateHelper.sliderWindowAccess`                                                                     |
-| `ddf-common-alarm`          | 报警去重 / 抑制窗口使用 `AlarmRedisKeyEnum` + `hashIncreaseCheck` 实现                                                                           |
-| `ddf-common-authentication` | Token / 验证码存储；登录失败次数累计建议使用 `stringIncrWithLimitCheckException`                                                                       |
-| `ddf-common-mq`             | 跨实例事件广播可走 `RedisTopic` 而非引入完整 MQ                                                                                                     |
+| 模块                          | 协作方式                                                                                                                                      |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`            | 提供 `RedisKeyConstraint` 接口与 `BusinessException`                                                                                           |
+| `ddf-common-core`           | 提供 `SpringContextHolder`（`ApplicationNamedKeyGenerator` 动态读取 `spring.application.name`）                                                 |
+| `ddf-common-limit`          | `@RateLimit` 三种内置算法分别调用 `tokenBucketRateLimitAcquire`、`sliderWindowAccess`、`leakyBucketRateLimitAcquire`                                |
+| `ddf-common-alarm`          | 告警静默去重（`ALARM_SILENCE_WINDOW` / `setIfAbsent`）与渠道每日配额（`CHANNEL_DAILY_QUOTA` / `stringIncrWithLimit`）                                 |
+| `ddf-common-captcha`        | `cache-type: redis` 时提供 `RedisTemplateHelper` 执行原子 Lua 核销                                                                                |
+| `ddf-common-stomp`          | 跨实例 STOMP 广播通过 `RedisTopic` + `ApplicationNamedKeyGenerator` 隔离多应用 Topic，认证仓储使用 `RedisCommandHelper`                                |
+| `ddf-common-distributed-lock` | 为 Redis 分布式锁提供 `RedissonClient` Bean                                                                                                     |
 
 ---
 

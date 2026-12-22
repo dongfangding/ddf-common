@@ -39,6 +39,14 @@ public abstract class AbstractKaptchaCaptchaHandler implements CaptchaHandler {
         this.localIdGenerator = Objects.requireNonNull(localIdGenerator, "localIdGenerator");
     }
 
+    /**
+     * 生成唯一验证码键、将规范化答案写入 {@link CaptchaStorage} 并组装包含 Base64 图片的 {@link CaptchaResult}。
+     *
+     * @param verifyCode 展示/调试用验证码文本
+     * @param cacheAnswer 供校验比对的答案文本（存储前统一转小写）
+     * @param image 生成的验证码图片
+     * @return 验证码生成结果
+     */
     protected CaptchaResult buildAndStore(String verifyCode, String cacheAnswer, BufferedImage image) {
         KaptchaProperties kaptchaProperties = captchaProperties.getKaptcha();
         String tokenKey = captchaStorage.buildTokenKey(localIdGenerator.nextUniqueId());

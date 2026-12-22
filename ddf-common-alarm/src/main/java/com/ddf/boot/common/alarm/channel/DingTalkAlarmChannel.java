@@ -42,11 +42,28 @@ public class DingTalkAlarmChannel implements AlarmChannel {
     private final ChannelQuotaControl quotaControl;
     private final Clock clock;
 
+    /**
+     * 使用系统默认时钟构造钉钉告警渠道。
+     *
+     * @param properties 钉钉机器人配置属性
+     * @param applicationName 当前应用名称
+     * @param transport 钉钉消息传输器
+     * @param quotaControl 可选每日配额控制器
+     */
     public DingTalkAlarmChannel(DingTalkProperties properties, String applicationName,
             DingTalkTransport transport, ChannelQuotaControl quotaControl) {
         this(properties, applicationName, transport, quotaControl, Clock.systemDefaultZone());
     }
 
+    /**
+     * 使用自定义时钟构造钉钉告警渠道（便于单元测试固定签名时间戳）。
+     *
+     * @param properties 钉钉机器人配置属性
+     * @param applicationName 当前应用名称
+     * @param transport 钉钉消息传输器
+     * @param quotaControl 可选每日配额控制器
+     * @param clock 时钟实例
+     */
     public DingTalkAlarmChannel(DingTalkProperties properties, String applicationName,
             DingTalkTransport transport, ChannelQuotaControl quotaControl, Clock clock) {
         this.properties = Objects.requireNonNull(properties, "properties");

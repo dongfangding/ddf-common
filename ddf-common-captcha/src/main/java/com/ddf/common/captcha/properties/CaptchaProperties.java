@@ -14,6 +14,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "customizer.infra.captcha")
 public class CaptchaProperties {
 
+    /**
+     * 验证码与二次校验凭证的默认过期时长（秒）
+     */
     public static final int DEFAULT_KEY_EXPIRED_SECONDS = 300;
 
     /**
@@ -38,6 +41,11 @@ public class CaptchaProperties {
      */
     private DefaultAjCaptchaProperties aj = new DefaultAjCaptchaProperties();
 
+    /**
+     * 获取验证码过期时长（秒）；为 {@code null} 时回退 {@link #DEFAULT_KEY_EXPIRED_SECONDS}，非正数直接抛出异常。
+     *
+     * @return 合法的正整数过期秒数
+     */
     public Integer getKeyExpiredSeconds() {
         if (keyExpiredSeconds == null) {
             return DEFAULT_KEY_EXPIRED_SECONDS;
@@ -48,6 +56,11 @@ public class CaptchaProperties {
         return keyExpiredSeconds;
     }
 
+    /**
+     * 设置验证码过期时长（秒）；传入 {@code null} 时回退 {@link #DEFAULT_KEY_EXPIRED_SECONDS}，非正数直接抛出异常。
+     *
+     * @param keyExpiredSeconds 过期秒数（可为空，非空时必须大于 0）
+     */
     public void setKeyExpiredSeconds(Integer keyExpiredSeconds) {
         if (keyExpiredSeconds == null) {
             this.keyExpiredSeconds = DEFAULT_KEY_EXPIRED_SECONDS;

@@ -2,7 +2,7 @@
 
 [English](./pom-architecture.md) | [中文](./pom-architecture.zh-CN.md)
 
-本文说明 ddf-common 三个 pom 模块的职责分工、继承关系，以及发布插件如何在单点维护的同时被内部模块和外部消费方复用。
+本文说明 ddf-common 四个 pom 模块的职责分工、继承关系，以及发布插件如何在单点维护的同时被内部模块和外部消费方复用。
 
 ## 结构总览
 
@@ -14,21 +14,24 @@ ddf-common-parent（独立 pom，随 release 发布到 Central）
   └─ release profile：source / javadoc / gpg / central-publishing（单点维护）
        │
        ├─ ddf-common（聚合根 pom，parent = ddf-common-parent）
-       │    ├─ <modules>：ddf-common-parent、ddf-common-dependency 及全部业务模块
+       │    ├─ <modules>：ddf-common-parent、ddf-common-dependency、ddf-common-log4j-bom 及全部业务模块
        │    ├─ import ddf-common-dependency BOM + 内部可选构建基线 spring-cloud-context
        │    ├─ pluginManagement：spring-boot / enforcer / jar / dependency / surefire
        │    └─ 业务模块（core、mvc、redis ...）parent = ddf-common
        │
-       └─ ddf-common-dependency（BOM，parent = ddf-common-parent，纯 dependencyManagement）
+       ├─ ddf-common-dependency（主 BOM，parent = ddf-common-parent，纯 dependencyManagement）
+       │
+       └─ ddf-common-log4j-bom（可选 Log4j2 切换 BOM，parent = ddf-common-parent，仅排除 spring-boot-starter-logging）
 ```
 
-## 三个 pom 的职责
+## 四个 pom 的职责
 
 | pom | 职责 | 对外角色 |
 |---|---|---|
 | `ddf-common-parent` | 统一编译配置（compiler + lombok/配置元数据 processor）、发布插件、flatten、共享元数据（license / scm / developers）、release profile、`spring-boot.version` 基线 | 可选：外部项目作为 `<parent>` 继承构建配置 |
 | `ddf-common` | 聚合模块、日常构建 pluginManagement、enforcer 环境校验、仓库内部可选依赖基线（`spring-cloud-context`） | 随业务模块 `<parent>` 一并发布至 Central（不推荐外部直接继承） |
-| `ddf-common-dependency` | 依赖版本管理（BOM），含全部对外公开模块坐标 | 对外 import 的唯一入口 |
+| `ddf-common-dependency` | 依赖版本管理（主 BOM），含全部对外公开模块坐标 | 对外版本管理 import 入口 |
+| `ddf-common-log4j-bom` | 可选 Log4j2 切换 BOM：覆盖 `spring-boot-starter` 全局排除 `spring-boot-starter-logging` | 可选：全项目用 Log4j2 时置于主 BOM 前 import（详见 `ddf-common-log4j/README.zh-CN.md`） |
 
 ## 插件复用：为什么这里的重复问题已消除
 
@@ -93,5 +96,5 @@ mvn -Prelease clean deploy
 1. release 插件（javadoc / gpg / central-publishing / flatten）与 compiler 编译配置只在 `ddf-common-parent` 维护，禁止在根 pom 或 BOM 里复制第二份。
 2. 升版本只改 `ddf-common-parent` 的 `revision` 属性（全仓库唯一来源）；`spring-boot.version` 同理。
 3. 不要把 `ddf-common-parent` 加入 `excludeArtifacts`：BOM 的 parent 指向它，外部 import BOM 时 Central 必须能解析到同版本 parent，否则解析失败。
-4. `ddf-common-dependency` 保持纯 dependencyManagement，不要往里放 build / plugins。
+4. `ddf-common-dependency` 与 `ddf-common-log4j-bom` 保持纯 dependencyManagement，直接继承 `ddf-common-parent`（不继承 `ddf-common`），不要往里放 build / plugins。
 5. 保持 `ddf-common-parent` 在聚合根 `<modules>` 的首位，确保发布 reactor 包含它。

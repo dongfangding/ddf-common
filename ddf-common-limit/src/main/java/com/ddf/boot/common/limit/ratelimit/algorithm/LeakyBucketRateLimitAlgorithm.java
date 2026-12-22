@@ -13,6 +13,9 @@ import java.util.Objects;
  */
 public class LeakyBucketRateLimitAlgorithm implements RateLimitAlgorithm {
 
+    /**
+     * 漏桶限流算法标识与默认 Spring Bean 名称
+     */
     public static final String ALGORITHM = "leakyBucket";
 
     private final RedisTemplateHelper redisTemplateHelper;

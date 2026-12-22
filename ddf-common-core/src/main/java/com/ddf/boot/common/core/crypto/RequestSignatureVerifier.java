@@ -25,10 +25,18 @@ public class RequestSignatureVerifier {
 
     private final Clock clock;
 
+    /**
+     * 使用全局默认时钟 {@link DateUtils#CLOCK} 构造验签器。
+     */
     public RequestSignatureVerifier() {
         this(DateUtils.CLOCK);
     }
 
+    /**
+     * 使用指定时钟构造验签器（便于单元测试固定当前时间）。
+     *
+     * @param clock 用于时间戳窗口校验的时钟，不能为空
+     */
     public RequestSignatureVerifier(Clock clock) {
         this.clock = Objects.requireNonNull(clock, "clock");
     }

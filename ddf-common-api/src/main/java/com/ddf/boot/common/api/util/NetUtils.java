@@ -20,6 +20,9 @@ import org.apache.commons.lang3.StringUtils;
 @Slf4j
 public final class NetUtils {
 
+    /**
+     * 本机地址解析失败时的占位主机标识
+     */
     public static final String UNKNOWN_HOST = "unknown";
 
     private static final long DEFAULT_FAILURE_RETRY_COOLDOWN_NANOS = TimeUnit.SECONDS.toNanos(30);

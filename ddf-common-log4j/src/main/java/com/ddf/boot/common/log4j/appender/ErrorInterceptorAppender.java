@@ -58,10 +58,23 @@ public class ErrorInterceptorAppender extends AbstractAppender {
     private final BooleanSupplier publishReadySupplier;
     private volatile String cachedApplicationName;
 
+    /**
+     * 构造不带自定义过滤器的错误日志拦截 Appender。
+     *
+     * @param name Appender 名称
+     * @param layout 日志布局
+     */
     protected ErrorInterceptorAppender(String name, Layout<? extends Serializable> layout) {
         this(name, null, layout);
     }
 
+    /**
+     * 构造带可选过滤器的错误日志拦截 Appender（默认向已激活的 Spring 容器发布 {@link LogErrorEvent}）。
+     *
+     * @param name Appender 名称
+     * @param filter 可选 Log4j2 过滤器
+     * @param layout 日志布局
+     */
     protected ErrorInterceptorAppender(String name, Filter filter, Layout<? extends Serializable> layout) {
         super(name, filter, layout, true, Property.EMPTY_ARRAY);
         this.eventConsumer = ErrorInterceptorAppender::publishToSpringContext;
@@ -148,6 +161,14 @@ public class ErrorInterceptorAppender extends AbstractAppender {
         }
     }
 
+    /**
+     * Log4j2 插件工厂方法：由 {@code log4j2.xml} 中的 {@code <ErrorInterceptor>} 标签实例化。
+     *
+     * @param name Appender 名称（必填）
+     * @param filter 可选 Log4j2 过滤器
+     * @param layout 日志输出布局
+     * @return 构造完成的 Appender；名称为空时返回 {@code null}
+     */
     @PluginFactory
     public static ErrorInterceptorAppender createAppender(
             @PluginAttribute("name") String name,

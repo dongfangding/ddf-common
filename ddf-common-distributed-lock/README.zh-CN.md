@@ -1,7 +1,7 @@
 # ddf-common-distributed-lock
 
 > 分布式锁模块。提供基于 Redis（Redisson）和 Zookeeper（Curator）的双实现，支持阻塞/非阻塞加锁、看门狗自动续期、失败回调等语义。
-> 业务工程按需直接依赖本模块，也可通过 `ddf-common-starter-default` 间接引入。
+> 业务工程按需显式依赖本模块；`redisson` 为 `<optional>true</optional>` 可选依赖，仅使用 ZK 锁时不会强拉 Redis/Redisson 依赖。
 
 [English](./README.md) · 简体中文
 
@@ -23,7 +23,7 @@
 
 ## 2. 依赖引入
 
-直接依赖本模块（不在 `starter-web` 中，需显式引入）：
+直接依赖本模块（不在 `starter-web` 或 `starter-default` 中，需按需显式引入）：
 
 ```xml
 <dependency>
@@ -33,20 +33,10 @@
 </dependency>
 ```
 
-或通过默认 starter：
+实现层面与依赖边界：
 
-```xml
-<dependency>
-    <groupId>io.github.dongfangding</groupId>
-    <artifactId>ddf-common-starter-default</artifactId>
-    <version>${ddf-common.version}</version>
-</dependency>
-```
-
-实现层面：
-
-- **Redis 锁**：依赖 `redisson`（由 `ddf-common-redis` 引入 `RedissonClient`）
-- **ZK 锁**：依赖 `curator-recipes`，模块自带 Curator 客户端初始化
+- **Redis 锁**：`org.redisson:redisson` 在本模块 POM 中声明为 `<optional>true</optional>`，且 `RedisLockConfiguration` 通过 `@ConditionalOnClass(RedissonClient.class)` 与 `@ConditionalOnBean(RedissonClient.class)` 保护；启用 Redis 锁时需由业务工程引入 `ddf-common-redis`（或自行提供 `RedissonClient` Bean）
+- **ZK 锁**：依赖 `curator-recipes`，模块自带 Curator 客户端初始化，无需引入 Redis / Redisson 即可独立使用
 
 ---
 
@@ -272,10 +262,9 @@ private DistributedLock zkLock;
 
 | 模块                           | 协作方式                                                                                |
 |------------------------------|-------------------------------------------------------------------------------------|
-| `ddf-common-redis`           | Redis 锁依赖 `RedissonClient` Bean，通常由 `ddf-common-redis` 提供                           |
+| `ddf-common-redis`           | 启用 Redis 锁时需显式引入以提供 `RedissonClient` Bean（`redisson` 为可选依赖）                      |
 | `ddf-common-zookeeper`       | ZK 锁依赖 Curator 客户端；若已引入 `ddf-common-zookeeper` 可复用其 `CuratorFramework`              |
-| `ddf-common-api`             | 异常体系 `LockingAcquireException`、`LockingBusinessException`、`LockingReleaseException` |
-| `ddf-common-starter-default` | 默认 starter 已包含本模块，业务无需额外声明依赖                                                        |
+| `ddf-common-starter-default` | 不包含本模块；常规业务若需分布式锁，可在 `starter-default` 基础上叠加本模块                                   |
 
 ---
 

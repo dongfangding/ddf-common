@@ -186,6 +186,7 @@
 - 根 `pom.xml` 移除 `maven-surefire-plugin` 的 `<testFailureIgnore>true</testFailureIgnore>`（单测失败立即阻断构建）并清理未使用的 `maven-site-plugin` / `maven-surefire-report-plugin`。
 
 ### 10.2 BOM 与公开模块边界收敛
+- 新增可选纯 POM 模块 **`ddf-common-log4j-bom`**（直接继承 `ddf-common-parent`，公开发布至 Maven Central）：通过 `<dependencyManagement>` 覆盖 `org.springframework.boot:spring-boot-starter` 一次性全局排除 `spring-boot-starter-logging`；业务方在 `ddf-common-dependency` / `spring-boot-dependencies` 之前导入即可零手工 `<exclusion>` 全面使用 Log4j2，同时同步移除 `ddf-common-api` 与 `ddf-common-es` 中零散的 `logging` 排除，让所有非日志原子模块保持彻底日志实现中立、不阻断默认 Logback 用户。
 - Maven Central 排除发布清单（`excludeArtifacts`）包含 8 个专用/内部模块：`ddf-common-script`、`ddf-common-netty-broker`、`ddf-common-zookeeper`、`ddf-common-websocket`、`ddf-common-mongo`、`ddf-common-third-party`、`ddf-common-es`、`ddf-common-vps`；`ddf-common-dependency` BOM 同步移除上述 8 个模块坐标，仅管理公开发布至 Maven Central 的模块。
 - `ddf-common-dependency` 移除 `spring-cloud-context`（业务方按需引入）并将 `org.mybatis:mybatis-spring` 替换为 `org.mybatis:mybatis:3.5.17`。
 

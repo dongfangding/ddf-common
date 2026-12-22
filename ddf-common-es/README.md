@@ -1,7 +1,8 @@
 # ddf-common-es
 
-> Elasticsearch dependency integration module. Aggregates `spring-boot-starter-data-elasticsearch` and provides a lightweight client wrapper,
-> serving as the foundational dependency layer for higher-level Elasticsearch business modules.
+> Elasticsearch dependency-aggregator module (pure dependency POM, no custom Java classes or custom auto-configuration).
+> Bundles Spring Boot's official `spring-boot-starter-data-elasticsearch` under `ddf-common-dependency` BOM version management
+> for standard Spring Data Elasticsearch and Java API Client usage.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -9,13 +10,13 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 1. When to Use This Module
 
-`ddf-common-es` solves the **"unified Elasticsearch client dependency management"** problem.
+`ddf-common-es` solves **"centralized Elasticsearch starter dependency alignment across modules"**.
 
-| Scenario              | Typical Problem                                                        | What the Module Provides                            |
-|-----------------------|------------------------------------------------------------------------|-----------------------------------------------------|
-| Multi-module ES usage | Each business module imports its own ES client with different versions | Unified version and configuration entry             |
-| Full-text search      | Need to develop based on Spring Data Elasticsearch                     | Auto-configuration and client wrapper               |
-| Log / metrics storage | Business data needs to be written to ES indices                        | `EsClient` simplifies index and document operations |
+| Scenario                     | Typical Problem                                        | What This Module Provides                                                       |
+|------------------------------|--------------------------------------------------------|---------------------------------------------------------------------------------|
+| Multi-module ES adoption     | Each module declares ES starters with drifting versions | Single dependency pulling `spring-boot-starter-data-elasticsearch` from the BOM |
+| Full-text search & analytics | Need `ElasticsearchOperations` / `ElasticsearchRepository` | Standard Spring Data Elasticsearch auto-configuration and APIs                  |
+| Logging stack freedom        | Hard-coded logging exclusions break Logback users      | Leaves logging choice open; pair with `ddf-common-log4j-bom` for global Log4j2  |
 
 ---
 
@@ -29,121 +30,98 @@ English · [简体中文](./README.zh-CN.md)
 </dependency>
 ```
 
+Transitive dependency:
+
+- `org.springframework.boot:spring-boot-starter-data-elasticsearch`
+
+> **Log4j2 Tip**: This module intentionally does **not** hard-exclude `spring-boot-starter-logging`. If your application uses Log4j2 globally (e.g. with `ddf-common-log4j` or `ddf-common-starter-web`), import `ddf-common-log4j-bom` first in `<dependencyManagement>` so Logback is globally replaced without manual `<exclusions>`.
+
 ---
 
 ## 3. Minimum Configuration
 
-```yaml
-ddf:
-  elasticsearch:
-    host: localhost
-    port: 9200
-```
-
-Or use Spring Boot standard configuration directly:
-
-```yaml
-spring:
-  elasticsearch:
-    uris: http://localhost:9200
-```
-
----
-
-## 4. Core API
-
-### 4.1 EsClient index operations
-
-```java
-@Autowired
-private EsClient esClient;
-
-// Create index
-esClient.createIndex("order_index");
-
-// Check index exists
-boolean exists = esClient.indexExists("order_index");
-
-// Delete index
-esClient.deleteIndex("order_index");
-```
-
-### 4.2 Spring Data Elasticsearch
-
-This module imports `spring-boot-starter-data-elasticsearch`, so you can use Spring Data Repository pattern directly:
-
-```java
-@Document(indexName = "products")
-public class Product {
-    @Id
-    private String id;
-    @Field(type = FieldType.Text)
-    private String name;
-    @Field(type = FieldType.Double)
-    private BigDecimal price;
-}
-
-public interface ProductRepository extends ElasticsearchRepository<Product, String> {
-    List<Product> findByNameContaining(String name);
-}
-```
-
----
-
-## 5. Advanced Usage / Extension Points
-
-### 5.1 Index templates and mappings
-
-Customize index settings and mappings via `EsClient`:
-
-```java
-esClient.createIndexWithMapping("logs", "{
-  \"mappings\": {
-    \"properties\": {
-      \"timestamp\": { \"type\": \"date\" },
-      \"level\": { \"type\": \"keyword\" },
-      \"message\": { \"type\": \"text\" }
-    }
-  }
-}");
-```
-
-### 5.2 Cluster configuration
+Use standard Spring Boot **`spring.elasticsearch.*`** properties directly:
 
 ```yaml
 spring:
   elasticsearch:
     uris:
-      - http://es-node1:9200
-      - http://es-node2:9200
-      - http://es-node3:9200
+      - http://localhost:9200
+    username: elastic
+    password: your-password
+    connection-timeout: 5s
+    socket-timeout: 30s
 ```
 
 ---
 
-## 6. Interplay with Other Modules
+## 4. Core API Guide
 
-| Module            | How They Cooperate                                                                   |
-|-------------------|--------------------------------------------------------------------------------------|
-| Business modules  | Build business-level indexing, querying, and aggregation logic on top of this module |
-| `ddf-common-core` | JSON serialization, date formatting, and other utility support                       |
+Use standard Spring Data Elasticsearch `ElasticsearchRepository`, `ElasticsearchOperations`, and `ElasticsearchClient` directly:
+
+### 4.1 Document & Repository
+
+```java
+@Document(indexName = "products")
+@Data
+public class ProductDocument {
+
+    @Id
+    private String id;
+
+    @Field(type = FieldType.Text)
+    private String name;
+
+    @Field(type = FieldType.Double)
+    private BigDecimal price;
+}
+
+public interface ProductRepository extends ElasticsearchRepository<ProductDocument, String> {
+    List<ProductDocument> findByNameContaining(String name);
+}
+```
+
+### 4.2 Index Management via `ElasticsearchOperations`
+
+```java
+@Service
+@RequiredArgsConstructor
+public class ProductSearchService {
+
+    private final ElasticsearchOperations elasticsearchOperations;
+
+    public boolean ensureIndex() {
+        IndexOperations indexOps = elasticsearchOperations.indexOps(ProductDocument.class);
+        if (!indexOps.exists()) {
+            indexOps.createWithMapping();
+        }
+        return indexOps.exists();
+    }
+}
+```
 
 ---
 
-## 7. FAQ
+## 5. Interplay with Other Modules
 
-**Q1: Is this module a full ES business SDK?**
-Currently it is primarily a dependency-layer wrapper with a lightweight client. Business-level index management, query DSL abstractions, and aggregation logic should be built in business modules or later dedicated modules.
-
-**Q2: ES version compatibility?**
-This module follows the ES client version bundled with Spring Boot 3.x. Ensure your server version is compatible with the client (usually ES 7.x/8.x are both fine).
-
-**Q3: Do I need to import RestHighLevelClient separately?**
-Spring Boot 3.x has migrated to the new Java API Client. This module automatically brings it in via `spring-boot-starter-data-elasticsearch`; no manual import of the legacy client is needed.
+| Module                  | How They Cooperate                                                                              |
+|-------------------------|-------------------------------------------------------------------------------------------------|
+| `ddf-common-dependency` | Manages Spring Boot and Elasticsearch client versions centrally                                 |
+| `ddf-common-log4j-bom`  | Pair in `<dependencyManagement>` when using Log4j2 globally to drop `spring-boot-starter-logging` |
 
 ---
 
-## 8. References
+## 6. FAQ
 
-- Source: `ElasticSearchProperties`, `EsClient`
-- Spring Data Elasticsearch: https://docs.spring.io/spring-data/elasticsearch/reference/
+**Q1: Does this module provide a custom `EsClient` or `ddf.elasticsearch.*` properties?**  
+No. It is a pure dependency aggregator over Spring Boot 3.x's official `spring-boot-starter-data-elasticsearch` and standard `spring.elasticsearch.*` properties.
+
+**Q2: Do I still need `RestHighLevelClient` on Spring Boot 3.x?**  
+No. Spring Boot 3.x uses the official Elasticsearch Java API Client automatically via `spring-boot-starter-data-elasticsearch`.
+
+---
+
+## 7. References
+
+- Module POM: `ddf-common-es/pom.xml`
+- Spring Data Elasticsearch docs: https://docs.spring.io/spring-data/elasticsearch/reference/

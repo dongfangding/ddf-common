@@ -2,95 +2,35 @@
 
 ## 模块简介
 
-提供基于 Netty 的自定义协议实现，包含 TCP 服务端/客户端、编解码器和 SSL 支持。
+基于 Netty 的自定义 TCP 协议通信模块，提供 `BrokerServer` 服务端、`TCPClient` 客户端、`RequestContent<T>` 报文协议与 SSL/TLS（JKS）支持。
 
 ## 核心类
 
-| 类路径                                                     | 功能     |
-|---------------------------------------------------------|--------|
-| `com.ddf.boot.netty.broker.server.BrokerServer`         | 服务端    |
-| `com.ddf.boot.netty.broker.client.TCPClient`            | 客户端    |
-| `com.ddf.boot.netty.broker.codec.RequestContentCodec`   | 编解码器   |
-| `com.ddf.boot.netty.broker.ssl.KeyManagerFactoryHelper` | SSL 工具 |
+| 类路径 | 功能 |
+|---|---|
+| `com.ddf.boot.netty.broker.config.NettyBrokerAutoConfiguration` | 自动绑定 `BrokerProperties` |
+| `com.ddf.boot.netty.broker.server.properties.BrokerProperties` | 服务端配置属性（前缀 `netty-broker`） |
+| `com.ddf.boot.netty.broker.server.BrokerServer` | Netty TCP 服务端（含优雅停机 `close()`） |
+| `com.ddf.boot.netty.broker.client.TCPClient` | Netty TCP 客户端 |
+| `com.ddf.boot.netty.broker.codec.RequestContentCodec` | 自定义协议编解码器 |
+| `com.ddf.boot.netty.broker.message.RequestContent` | 通道传输报文模型 |
+| `com.ddf.boot.netty.broker.ssl.KeyManagerFactoryHelper` | SSL JKS 证书加载辅助类 |
 
-## 使用说明
-
-### 1. 启动服务端
-
-```java
-@Autowired
-private BrokerServer brokerServer;
-
-@PostConstruct
-public void start() {
-    brokerServer.start();
-}
-
-@PreDestroy
-public void stop() {
-    brokerServer.close();
-}
-```
-
-### 2. 配置
+## 配置（`BrokerProperties`，前缀 `netty-broker`）
 
 ```yaml
-ddf:
-  netty-broker:
-    port: 8888                       # 服务端口
-    so-rec-buf: 65535                # 接收缓冲区
-    so-snd-buf: 65535                // 发送缓冲区
-    ssl:
-      enabled: false                 # 是否启用 SSL
-      server-jks-path:               # SSL 证书路径
-      server-jks-password:           # SSL 密码
-```
-
-### 3. 自定义消息
-
-```java
-// 定义消息请求
-RequestContent<Map<String, String>> request = RequestContent.request(
-    RequestContent.Cmd.ECHO.name(),  // 命令类型
-    data                              // 消息数据
-);
-request.addExtra("key", "value");    // 添加扩展字段
-
-// 发送消息
-client.write(request);
-```
-
-### 4. 消息类型
-
-```java
-// 支持的命令类型
-RequestContent.Cmd.ECHO      // 回显
-RequestContent.Cmd.BIZ       // 业务消息
-// 自定义命令...
-```
-
-## 协议格式
-
-```
-+------------------+------------------+------------------+
-|   Magic (4B)     |  Length (4B)     |   Cmd (4B)       |
-+------------------+------------------+------------------+
-|    Data (JSON)   |              Extra (JSON)          |
-+------------------+-------------------------------------+
-```
-
-## SSL 配置
-
-```java
-// 生成 SSL 证书
-// keytool -genkey -alias server_jks -keysize 2048 -validity 365 \
-// -keyalg RSA -dname "CN=localhost" -keypass your_password \
-// -storepass your_password -keystore server.jks
+netty-broker:
+  port: 8888
+  ssl: false
+  server-jks-path: ""
+  server-jks-password: ""
+  so-snd-buf: 1048576
+  so-rec-buf: 1048576
+  allow-idle-seconds: 60
 ```
 
 ## 注意事项
 
-1. **资源释放**：使用 `brokerServer.close()` 正确释放资源
-2. **连接管理**：客户端实现了重连机制，但有最大重试限制
-3. **SSL 密码**：生产环境禁止使用默认密码
-4. **线程模型**：Boss 处理连接，Worker 处理读写
+1. **配置前缀**：实际前缀为 `netty-broker`（非 `ddf.netty-broker`），`ssl` 为顶层布尔值（非 `ssl.enabled`）。
+2. **启动阻塞**：`BrokerServer#start()` 内部调用 `future.channel().closeFuture().sync()`，在 Spring 容器中需在独立线程启动并在 `@PreDestroy` 调用 `close()`。
+3. **无内置鉴权**：生产环境须部署在可信内网或在 `ServerInboundHandler` 中自行增加认证/白名单；开启 `ssl=true` 时必须提供真实 JKS 路径与密码。

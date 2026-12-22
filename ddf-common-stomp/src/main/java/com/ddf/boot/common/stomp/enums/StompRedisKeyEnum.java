@@ -18,8 +18,17 @@ public enum StompRedisKeyEnum implements RedisKeyConstraint {
      */
     BROADCAST("stomp:broadcast", null, RedisKeyTypeEnum.STRING);
 
+    /**
+     * Redis Key / Topic 模板
+     */
     private final String template;
+    /**
+     * Key 过期时长（Topic 场景为 {@code null}）
+     */
     private final Duration ttl;
+    /**
+     * Redis 数据结构类型
+     */
     private final RedisKeyTypeEnum keyType;
 
     StompRedisKeyEnum(String template, Duration ttl, RedisKeyTypeEnum keyType) {

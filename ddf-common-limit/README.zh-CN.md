@@ -1,7 +1,6 @@
 # ddf-common-limit
 
-> 接口限流与防重复提交模块。基于 Redis 令牌桶实现分布式限流，基于本地缓存实现单机防重提交校验。
-> 它是 `ddf-common-starter-web` 的组成部分，**业务工程一般通过 starter 间接引入**。
+> 接口限流与防重复提交模块。提供基于 Redis 的分布式多算法限流（**令牌桶 `tokenBucket` / 滑动窗口 `slidingWindow` / 漏桶 `leakyBucket`**，支持 `@RateLimit`、`@MultiRateLimit`、受限 SpEL 条件与自定义算法扩展）以及表单/接口防重（`@Repeatable`）。
 
 [English](./README.md) · 简体中文
 
@@ -9,46 +8,47 @@
 
 ## 1. 适用场景
 
-`ddf-common-limit` 解决的是 **"接口流量治理与表单安全"** 这一横切问题。
+`ddf-common-limit` 解决的是 **「接口流量治理与并发幂等保护」** 问题。
 
-| 场景    | 典型问题                  | 模块提供的能力                                               |
-|-------|-----------------------|-------------------------------------------------------|
-| 接口防刷  | 登录、短信验证码接口被高频调用       | `@RateLimit` 令牌桶限流，支持全局 / 用户级 / 自定义维度                 |
-| 多级限流  | 同一接口既要防总流量击穿，又要控单用户频率 | `@MultiRateLimit` 多规则叠加，一次校验多道闸门                      |
-| 条件限流  | 只有特定参数值才触发限流          | `@RateLimit(condition = "#type == 'VIP'")` SpEL 条件表达式 |
-| 防重复提交 | 用户快速双击导致订单重复创建        | `@Repeatable` 基于请求参数指纹的防重校验                           |
-| 压测开关  | 全局限流规则影响压测结果          | `@EnableRateLimit` / `@EnableRepeatable` 全局一键开关       |
-
-> ⚠️ 防重复提交的默认实现（`LocalRepeatableValidator`）基于**本地缓存**，不支持分布式集群场景。若业务部署多实例，需自行实现 `RepeatableValidator` 基于 Redis 做分布式防重。
+| 场景      | 典型问题               | 模块提供的能力                                                                 |
+|---------|--------------------|-------------------------------------------------------------------------|
+| 接口流量保护  | 突发流量打垮下游服务或数据库     | `@RateLimit` 支持令牌桶 / 滑动窗口 / 漏桶三种内置分布式算法                                 |
+| 多维组合限流  | 既要控全局 QPS，又要按用户/IP 限频 | `@MultiRateLimit` 组合多条规则，自动隔离不同算法/窗口的 Redis Key 命名空间                  |
+| 热点参数条件限流 | 仅针对特定参数或用户组生效      | `@RateLimit(condition = "#req.vip == false")` 受限只读 SpEL 条件求值          |
+| 防重复提交   | 用户连续点击造成重复下单 / 扣款  | `@Repeatable` 基于请求指纹（Redis 分布式锁/占位）在时间窗口内拦截重复请求                        |
+| 限流告警联动  | 触发限流时需要上报监控或推送告警   | 发布 `RateLimitTriggeredEvent` 事件（携带 `key` 与 `algorithm`）                  |
 
 ---
 
 ## 2. 依赖引入
 
-业务工程**不建议直接依赖**，请使用 starter：
-
 ```xml
 <dependency>
     <groupId>io.github.dongfangding</groupId>
-    <artifactId>ddf-common-starter-web</artifactId>
+    <artifactId>ddf-common-limit</artifactId>
     <version>${ddf-common.version}</version>
 </dependency>
 ```
 
-`ddf-common-limit` 本身依赖 `ddf-common-authentication` + `ddf-common-redis` + `ddf-common-mvc`。
-限流Key默认使用 `ApplicationNamedKeyGenerator` 生成（带应用名前缀），Redis 令牌桶算法由 `ddf-common-redis` 提供。
+> 本模块已包含在 `ddf-common-starter-web` 与 `ddf-common-starter-default` 中，且传递引入 `ddf-common-redis`。
+> `LimitAutoConfiguration` 会在 `RedisCustomizeAutoConfiguration` 之后且容器中存在 `RedisTemplateHelper` 时自动注册三种内置 `RateLimitAlgorithm` Bean。
 
 ---
 
 ## 3. 最小化配置
 
-### 3.1 启用限流
-
-在启动类或任意 `@Configuration` 上添加 `@EnableRateLimit`：
+在启动类或配置类上分别启用限流与防重：
 
 ```java
 @SpringBootApplication
-@EnableRateLimit   // 启用限流能力
+@EnableRateLimit(
+    globalKeyGenerator = GlobalRateLimitKeyGenerator.BEAN_NAME, // 默认全局维度
+    max = 100,                                                  // 默认桶容量 / 窗口上限
+    rate = 20                                                   // 默认每秒令牌恢复 / 放行速率
+)
+@EnableRepeatable(
+    interval = 3000                                             // 默认防重窗口 3000 毫秒
+)
 public class Application {
     public static void main(String[] args) {
         SpringApplication.run(Application.class, args);
@@ -56,249 +56,185 @@ public class Application {
 }
 ```
 
-`@EnableRateLimit` 属性（全局默认值）：
-
-| 属性             | 说明                                           | 默认值                           |
-|----------------|----------------------------------------------|-------------------------------|
-| `max`          | 令牌桶最大容量，`0` 表示不控制                            | `0`                           |
-| `rate`         | 令牌恢复速率（个/秒），`0` 表示不控制                        | `0`                           |
-| `keyGenerator` | 限流 Key 生成器 Bean 名称                           | `globalRateLimitKeyGenerator` |
-| `cloudRefresh` | 是否开启动态刷新（需外部实现 `RateLimitPropertiesCollect`） | `false`                       |
-
-### 3.2 启用防重复提交
-
-```java
-@SpringBootApplication
-@EnableRepeatable   // 启用防重复提交
-public class Application {
-    public static void main(String[] args) { ... }
-}
-```
-
-`@EnableRepeatable` 属性：
-
-| 属性                | 说明             | 默认值                        |
-|-------------------|----------------|----------------------------|
-| `interval`        | 同一次请求的间隔时间（毫秒） | `1000`                     |
-| `globalValidator` | 全局校验器 Bean 名称  | `localRepeatableValidator` |
-
-> 两个注解互相独立，可按需只启用其一。
+> 使用 `@RateLimit(condition = "...")` 时，请确保编译期已开启 `javac -parameters`（Spring Boot Maven Parent 默认已开启），以便解析方法参数名。
 
 ---
 
 ## 4. 核心 API 使用指南
 
-### 4.1 接口限流
+### 4.1 三种内置限流算法
 
-#### 基础用法
+| 算法标识（`algorithm`） | 实现类                              | 消费参数                      | 底层实现                          |
+|-------------------|----------------------------------|---------------------------|-------------------------------|
+| `tokenBucket`（默认） | `TokenBucketRateLimitAlgorithm`  | `max`、`rate`              | Redis Lua Hash 令牌桶脚本          |
+| `slidingWindow`   | `SlidingWindowRateLimitAlgorithm`| `max`、`windowSeconds`     | Redis Lua ZSet 滑动窗口脚本         |
+| `leakyBucket`     | `LeakyBucketRateLimitAlgorithm`  | `rate`、`windowSeconds`    | Redisson `RRateLimiter`       |
 
 ```java
 @RestController
-public class SmsController {
+@RequestMapping("/api")
+public class OrderController {
 
-    // 每分钟最多允许 100 次请求（令牌桶容量 100，每秒恢复 1.67 个 ≈ 100/60）
-    @RateLimit(max = 100, rate = 1)
-    @PostMapping("/api/sms/send")
-    public ResponseData<Void> send(@RequestBody SmsRequest request) {
+    // 1. 令牌桶（默认）：最大突发 100，每秒恢复 20 个令牌
+    @RateLimit(max = 100, rate = 20)
+    @GetMapping("/orders")
+    public ResponseData<List<OrderVO>> listOrders() {
+        return ResponseData.success(orderService.list());
+    }
+
+    // 2. 滑动窗口：每个用户每 60 秒最多 5 次
+    @RateLimit(
+        algorithm = SlidingWindowRateLimitAlgorithm.ALGORITHM,
+        keyGenerator = IdentityRateLimitKeyGenerator.BEAN_NAME,
+        max = 5,
+        windowSeconds = 60
+    )
+    @PostMapping("/sms/send")
+    public ResponseData<Void> sendSms(@RequestBody SmsRequest req) {
+        smsService.send(req);
+        return ResponseData.success();
+    }
+
+    // 3. 漏桶：按客户端 IP 每 10 秒均匀放行 3 次
+    @RateLimit(
+        algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM,
+        keyGenerator = IpRateLimitKeyGenerator.BEAN_NAME,
+        rate = 3,
+        windowSeconds = 10
+    )
+    @PostMapping("/export")
+    public ResponseData<Void> exportData() {
         return ResponseData.success();
     }
 }
 ```
 
-#### 多规则叠加
+### 4.2 多规则组合限流（`@MultiRateLimit`）与豁免（`@RateLimitIgnore`）
 
 ```java
-// 接口全局控 1000 QPS，同时单用户限 10 QPS
 @MultiRateLimit(rules = {
-    @RateLimit(max = 1000, rate = 1000, keyGenerator = "globalRateLimitKeyGenerator"),
-    @RateLimit(max = 10, rate = 10, keyGenerator = "identityRateLimitKeyGenerator")
+    // 规则 1：接口全局每秒令牌桶保护
+    @RateLimit(keyGenerator = GlobalRateLimitKeyGenerator.BEAN_NAME, max = 500, rate = 100),
+    // 规则 2：单用户 60 秒滑动窗口最多 10 次
+    @RateLimit(algorithm = "slidingWindow", keyGenerator = IdentityRateLimitKeyGenerator.BEAN_NAME,
+               max = 10, windowSeconds = 60),
+    // 规则 3：单 IP 10 秒漏桶最多放行 20 次
+    @RateLimit(algorithm = "leakyBucket", keyGenerator = IpRateLimitKeyGenerator.BEAN_NAME,
+               rate = 20, windowSeconds = 10)
 })
-@GetMapping("/api/search")
-public ResponseData<List<Item>> search(@RequestParam String keyword) {
-    return ResponseData.success(itemService.search(keyword));
+@PostMapping("/seckill")
+public ResponseData<Void> seckill(@RequestBody SeckillRequest req) {
+    seckillService.execute(req);
+    return ResponseData.success();
 }
 ```
 
-#### 条件限流
+> 当类上标注了 `@RateLimit` 时，可在个别无需限流的方法上标注 `@RateLimitIgnore` 豁免。
+> 在 `@MultiRateLimit` 中，某条规则不启用限流或 SpEL `condition` 为 `false` 时，仅跳过该条规则（`continue`），其余规则仍会顺序校验；不同非令牌桶算法及不同窗口/速率维度会自动追加 Key 后缀（`:<algorithm>:<dim>`）防止 Redis Key 冲突或 `WRONGTYPE`。
+
+### 4.3 条件限流（受限只读 SpEL）
 
 ```java
-// 仅当请求参数 type 等于 "GUEST" 时才限流
-@RateLimit(max = 10, rate = 1, condition = "#type == 'GUEST'")
-@GetMapping("/api/resource")
-public ResponseData<Resource> getResource(@RequestParam String type) {
-    return ResponseData.success(resourceService.get(type));
+// 仅对非 VIP 用户启用限流
+@RateLimit(max = 10, rate = 2, condition = "#request.vip == false")
+@PostMapping("/query")
+public ResponseData<String> query(@RequestBody QueryRequest request) {
+    return ResponseData.success("ok");
 }
 ```
 
-#### 忽略限流
+> 安全说明：条件求值采用 `SimpleEvaluationContext.forReadOnlyDataBinding()`，仅允许只读属性/集合/Map 访问，禁止任意方法调用、构造器及 `T(...)` 类型表达式。
+
+### 4.4 防重复提交（`@Repeatable`）
 
 ```java
-// 类上统一开启限流
-@RateLimit(max = 100, rate = 10)
-@RestController
-public class OrderController {
-
-    // 该接口跳过限流
-    @RateLimitIgnore
-    @GetMapping("/api/order/health")
-    public ResponseData<String> health() {
-        return ResponseData.success("ok");
-    }
+@Repeatable(interval = 5000, throwError = true)
+@PostMapping("/orders")
+public ResponseData<OrderVO> createOrder(@RequestBody CreateOrderRequest req) {
+    return ResponseData.success(orderService.create(req));
 }
 ```
 
-### 4.2 防重复提交
+- `interval`：重复提交判定时间窗（毫秒），默认取 `@EnableRepeatable(interval = ...)`
+- `throwError`：触发防重时是否抛出业务异常（默认 `true`）；设为 `false` 时静默拦截
 
-```java
-@RestController
-public class OrderController {
+### 4.5 内置 Key 生成器
 
-    // 5 秒内同一用户、同一参数视为重复提交
-    @Repeatable(interval = 5000)
-    @PostMapping("/api/order")
-    public ResponseData<OrderVO> create(@RequestBody CreateOrderRequest request) {
-        return ResponseData.success(orderService.create(request));
-    }
-
-    // 忽略防重（如查询类接口）
-    @RepeatableIgnore
-    @PostMapping("/api/order/query")
-    public ResponseData<OrderVO> query(@RequestBody QueryOrderRequest request) {
-        return ResponseData.success(orderService.query(request));
-    }
-}
-```
-
-`@Repeatable` 属性：
-
-| 属性           | 说明                                        | 默认值    |
-|--------------|-------------------------------------------|--------|
-| `interval`   | 间隔时间（毫秒），`0` 表示使用 `@EnableRepeatable` 全局值 | `0`    |
-| `validator`  | 校验器 Bean 名称，空串表示使用全局值                     | `""`   |
-| `throwError` | 检测到重复时是否抛异常；若为 `false` 则静默放行              | `true` |
-
-> `throwError = false` 的适用场景：重复请求到达时，若正常请求的响应可能慢于重复请求，前端收到异常会导致页面错误。设为 `false` 可让重复请求也走到业务层（由业务幂等兜底）。
-
-### 4.3 限流 Key 生成器
-
-模块内置两种 Key 生成器，决定限流维度：
-
-| 生成器   | Bean 名称                         | 维度                       | 适用场景    |
-|-------|---------------------------------|--------------------------|---------|
-| 全局方法级 | `globalRateLimitKeyGenerator`   | 类名 + 方法名                 | 接口总流量控制 |
-| 身份级别  | `identityRateLimitKeyGenerator` | userId / imei + 类名 + 方法名 | 单用户频率控制 |
-
-自定义 Key 生成器：
-
-```java
-@Component
-public class IpRateLimitKeyGenerator implements RateLimitKeyGenerator {
-
-    public static final String BEAN_NAME = "ipRateLimitKeyGenerator";
-
-    @Override
-    public String generateKey(JoinPoint joinPoint, RateLimit annotation, RateLimitProperties properties) {
-        String ip = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes())
-                .getRequest().getRemoteAddr();
-        return ApplicationNamedKeyGenerator.genKey(getPrefix(), ip,
-                AopUtil.getJoinPointClass(joinPoint).getName(),
-                AopUtil.getJoinPointMethod(joinPoint).getName());
-    }
-}
-```
-
-使用自定义生成器：
-
-```java
-@RateLimit(max = 50, rate = 5, keyGenerator = "ipRateLimitKeyGenerator")
-@GetMapping("/api/public/list")
-public ResponseData<List<Item>> list() { ... }
-```
+| Bean 名称（常量）                               | 说明                       |
+|-------------------------------------------|--------------------------|
+| `globalRateLimitKeyGenerator`             | 按应用名 + 类名 + 方法名全局限流（默认）  |
+| `identityRateLimitKeyGenerator`           | 按当前登录 `userId` / `imei` 限流 |
+| `ipRateLimitKeyGenerator`                 | 按客户端 IP（`WebUtil.getHost()`）限流 |
 
 ---
 
 ## 5. 进阶用法 / 扩展点
 
-### 5.1 动态刷新限流参数（Spring Cloud 环境）
+### 5.1 自定义限流 Key 生成器（`RateLimitKeyGenerator`）
 
-当配置中心（Nacos / Apollo）需要热刷新 `max` / `rate` 时：
-
-1. 业务层定义 `@RefreshScope` 配置类接收最新值
-2. 实现 `RateLimitPropertiesCollect` 接口：
+例如按请求参数中的租户 ID 限流：
 
 ```java
-@Component
-public class DynamicRateLimitProperties implements RateLimitPropertiesCollect {
-
-    @Autowired private RateLimitDynamicConfig config;  // @RefreshScope
+@Component("tenantRateLimitKeyGenerator")
+public class TenantRateLimitKeyGenerator implements RateLimitKeyGenerator {
 
     @Override
-    public void copyToProperties(RateLimitProperties properties) {
-        properties.setMax(config.getMax());
-        properties.setRate(config.getRate());
+    public String generateKey(JoinPoint joinPoint, RateLimit annotation, RateLimitProperties properties) {
+        String tenantId = TenantContext.getCurrentTenantId();
+        return ApplicationNamedKeyGenerator.genKey(
+            getPrefix(),
+            tenantId,
+            AopUtil.getJoinPointClass(joinPoint).getName(),
+            AopUtil.getJoinPointMethod(joinPoint).getName()
+        );
     }
 }
 ```
 
-3. `@EnableRateLimit(cloudRefresh = true)` 开启实时刷新
+在注解中指定 `keyGenerator = "tenantRateLimitKeyGenerator"` 即可生效。
 
-### 5.2 自定义防重复提交校验器
+### 5.2 自定义限流算法（`RateLimitAlgorithm`）
 
-实现分布式防重（基于 Redis）：
+实现 `RateLimitAlgorithm` 并以算法名称注册为 Spring Bean，即可通过 `@RateLimit(algorithm = "myAlgo")` 调用：
 
 ```java
-@Component
-public class RedisRepeatableValidator implements RepeatableValidator {
-
-    public static final String BEAN_NAME = "redisRepeatableValidator";
-
-    @Autowired private StringRedisTemplate redisTemplate;
+@Component("fixedWindow")
+public class FixedWindowRateLimitAlgorithm implements RateLimitAlgorithm {
 
     @Override
-    public boolean check(JoinPoint joinPoint, Repeatable repeatable,
-            String currentUid, RepeatableProperties properties) {
-        long interval = repeatable.interval() == 0 ? properties.getInterval() : repeatable.interval();
-        String key = "repeat:" + currentUid + ":"
-                + AopUtil.getJoinPointClass(joinPoint).getName() + ":"
-                + AopUtil.getJoinPointMethod(joinPoint).getName() + ":"
-                + AopUtil.serializeParam(joinPoint);
-        Boolean set = redisTemplate.opsForValue().setIfAbsent(key, "1", interval, TimeUnit.MILLISECONDS);
-        return Boolean.TRUE.equals(set);
+    public String getAlgorithm() {
+        return "fixedWindow";
+    }
+
+    @Override
+    public boolean isNotControlled(int max, int rate) {
+        return max <= RateLimitProperties.NOT_CONTROL;
+    }
+
+    @Override
+    public boolean tryAcquire(RateLimitContext context) {
+        // 自定义限流判定逻辑
+        return true;
     }
 }
 ```
 
-启用：
+### 5.3 动态配置刷新（`cloudRefresh = true`）
+
+当开启 `@EnableRateLimit(cloudRefresh = true)` 时，实现 `RateLimitPropertiesCollect` Bean 返回实时配置；`RateLimitExecutor` 每次请求会构建不可变 `RateLimitProperties` 快照并校验合法性，避免并发读写竞争。
+
+### 5.4 监听限流触发事件（`RateLimitTriggeredEvent`）
+
+触发限流时，`RateLimitExecutor` 会先发布 `RateLimitTriggeredEvent` 再抛出 `BusinessException(LimitExceptionCode.RATE_LIMIT)`：
 
 ```java
-@EnableRepeatable(globalValidator = RedisRepeatableValidator.BEAN_NAME)
-```
+@Component
+public class RateLimitAlertListener {
 
-或单接口覆盖：
-
-```java
-@Repeatable(validator = RedisRepeatableValidator.BEAN_NAME, interval = 3000)
-```
-
-### 5.3 全局默认 + 局部覆盖策略
-
-`@EnableRateLimit` 定义全局兜底值，`@RateLimit` 未显式指定的属性继承全局：
-
-```java
-@EnableRateLimit(max = 100, rate = 10)   // 全局默认
-
-@RestController
-public class ApiController {
-
-    // 继承全局：max=100, rate=10
-    @RateLimit
-    @GetMapping("/api/a")
-    public ResponseData<String> a() { ... }
-
-    // 局部覆盖：max=10, rate=1
-    @RateLimit(max = 10, rate = 1)
-    @GetMapping("/api/b")
-    public ResponseData<String> b() { ... }
+    @EventListener
+    public void onRateLimitTriggered(RateLimitTriggeredEvent event) {
+        log.warn("触发限流: algorithm={}, key={}", event.getAlgorithm(), event.getKey());
+    }
 }
 ```
 
@@ -306,47 +242,30 @@ public class ApiController {
 
 ## 6. 与其他模块协作
 
-| 模块                          | 协作方式                                                                                                   |
-|-----------------------------|--------------------------------------------------------------------------------------------------------|
-| `ddf-common-authentication` | `IdentityRateLimitKeyGenerator` 通过 `UserContextUtil.getUserId()` / `getImei()` 获取身份标识                  |
-| `ddf-common-redis`          | 令牌桶算法由 `RedisTemplateHelper.tokenBucketRateLimitAcquire` 提供；Key 前缀通过 `ApplicationNamedKeyGenerator` 拼接 |
-| `ddf-common-mvc`            | 限流异常 / 防重复异常由全局异常处理器统一捕获并包装为 `ResponseData`                                                            |
-| `ddf-common-api`            | 异常码 `LimitExceptionCode.RATE_LIMIT`、`LimitExceptionCode.REPEAT_SUBMIT` 实现 `BaseCallbackCode`           |
-| `ddf-common-starter-web`    | 本模块是 starter 的核心能力组成部分                                                                                 |
+| 模块                                  | 协作方式                                                                             |
+|-------------------------------------|----------------------------------------------------------------------------------|
+| `ddf-common-redis`                  | 提供 `RedisTemplateHelper`（令牌桶 Lua、滑动窗口 Lua、Redisson 漏桶）与 `ApplicationNamedKeyGenerator` |
+| `ddf-common-mvc`                    | 提供 `AopUtil` 与 `WebUtil`（解析切点注解与客户端 IP）                                         |
+| `ddf-common-api`                    | 提供 `UserContextUtil`（身份限流读取用户/设备标识）与 `BusinessException`                            |
+| `ddf-common-starter-web` / `default` | 已聚合本模块，添加 `@EnableRateLimit` / `@EnableRepeatable` 即可使用                           |
 
 ---
 
 ## 7. FAQ
 
-**Q1：限流算法是哪种？**  
-令牌桶（Token Bucket）。Redis 中以 Hash 结构维护当前令牌数，每次请求尝试获取一个令牌；获取失败即触发限流。令牌按 `rate`（个/秒）匀速恢复，桶容量为 `max`。
+**Q1：限流切面的执行顺序如何？**  
+`RateLimitAspect` 声明了 `@Order(Ordered.HIGHEST_PRECEDENCE + 20)`，优先于事务切面（`@Transactional`）执行，避免超限请求无效开启数据库连接或事务。
 
-**Q2：`max = 0` 或 `rate = 0` 是什么意思？**  
-`0` 是特殊值 `RateLimitProperties.NOT_CONTROL`，表示**不控制**。用于全局默认值关闭限流，或某条规则临时停用。
+**Q2：为什么只配了 `max` 没配 `rate`，使用 `slidingWindow` 仍然生效？**  
+不同算法按实际消费的参数覆写了 `RateLimitAlgorithm#isNotControlled(max, rate)`：`slidingWindow` 仅检查 `max > 0`，`leakyBucket` 仅检查 `rate > 0`，`tokenBucket` 要求 `max > 0 && rate > 0`。
 
-**Q3：为什么 `@RateLimit` 可以放在类上？**  
-类级 `@RateLimit` 会为该类所有 public 方法统一应用限流规则；若个别方法需要特殊处理，可用 `@RateLimit` 覆盖，或用 `@RateLimitIgnore` 跳过。
-
-**Q4：防重复提交在集群环境下失效怎么办？**  
-默认 `LocalRepeatableValidator` 基于 Hutool `TimedCache`（本地弱引用缓存），仅作用于单 JVM。多实例部署时，请按「5.2 自定义防重复提交校验器」实现基于 Redis 的分布式版本。
-
-**Q5：`condition` SpEL 表达式可以访问哪些变量？**  
-方法参数名作为变量名直接访问。例如方法签名为 `search(String type, Long categoryId)`，则表达式可写为 `"#type == 'GUEST' && #categoryId > 100"`。
-
-**Q6：压测时如何快速关闭所有限流和防重？**  
-移除启动类上的 `@EnableRateLimit` 和 `@EnableRepeatable` 即可。由于这两个注解负责注册 Aspect，移除后所有 `@RateLimit` / `@Repeatable` 将失效（不会抛异常，只是不执行逻辑）。
-
-**Q7：限流触发后返回什么错误？**  
-抛出 `BusinessException(LimitExceptionCode.RATE_LIMIT)`，默认前端收到 `{ "code": "rate_limit", "message": "接口已限流" }`。可在全局异常处理器中自定义该错误码的响应文案。
+**Q3：限流逻辑可以脱离 Spring AOP 单独做单元测试吗？**  
+可以。核心编排逻辑已收敛在深模块 `RateLimitExecutor` 中，单测可直接 `new RateLimitExecutor(...)` 注入内存版 `RateLimitAlgorithm` 与 `RateLimitKeyGenerator` 验证。
 
 ---
 
 ## 8. 参考
 
-- 源码：`ratelimit/annotation/RateLimit.java`、`ratelimit/annotation/MultiRateLimit.java`、`ratelimit/annotation/RateLimitIgnore.java`
-- 源码：`ratelimit/handler/RateLimitAspect.java`
-- 源码：`ratelimit/keygenerator/RateLimitKeyGenerator.java`、`ratelimit/keygenerator/GlobalRateLimitKeyGenerator.java`、`ratelimit/keygenerator/IdentityRateLimitKeyGenerator.java`
-- 源码：`ratelimit/config/RateLimitProperties.java`、`ratelimit/extra/RateLimitPropertiesCollect.java`
-- 源码：`repeatable/annotation/Repeatable.java`、`repeatable/annotation/RepeatableIgnore.java`、`repeatable/annotation/EnableRepeatable.java`
-- 源码：`repeatable/handler/RepeatAspect.java`、`repeatable/validator/RepeatableValidator.java`、`repeatable/validator/LocalRepeatableValidator.java`
-- 源码：`exception/LimitExceptionCode.java`
+- 源码：`LimitAutoConfiguration.java`、`ratelimit/handler/RateLimitAspect.java`、`ratelimit/handler/RateLimitExecutor.java`
+- 源码：`ratelimit/algorithm/RateLimitAlgorithm.java`、`TokenBucketRateLimitAlgorithm.java`、`SlidingWindowRateLimitAlgorithm.java`、`LeakyBucketRateLimitAlgorithm.java`
+- 源码：`ratelimit/keygenerator/RateLimitKeyGenerator.java`、`ratelimit/event/RateLimitTriggeredEvent.java`、`repeatable/annotation/Repeatable.java`

@@ -29,13 +29,26 @@ public abstract class AbstractExceptionHandler {
 
     private GlobalExceptionProcessor globalExceptionProcessor;
 
+    /**
+     * 无参构造器：供业务子类保持零参继承契约，由 Spring 通过 {@link #setGlobalExceptionProcessor} 注入处理器。
+     */
     protected AbstractExceptionHandler() {
     }
 
+    /**
+     * 显式构造器：直接注入 {@link GlobalExceptionProcessor}（适用于框架自动装配与单元测试）。
+     *
+     * @param globalExceptionProcessor 全局异常处理器
+     */
     protected AbstractExceptionHandler(GlobalExceptionProcessor globalExceptionProcessor) {
         this.globalExceptionProcessor = globalExceptionProcessor;
     }
 
+    /**
+     * 注入全局异常处理器（仅在构造阶段未显式传入时生效，避免覆盖显式注入实例）。
+     *
+     * @param globalExceptionProcessor 全局异常处理器
+     */
     @Autowired
     protected void setGlobalExceptionProcessor(GlobalExceptionProcessor globalExceptionProcessor) {
         if (this.globalExceptionProcessor == null) {
@@ -43,6 +56,14 @@ public abstract class AbstractExceptionHandler {
         }
     }
 
+    /**
+     * 统一拦截并委派 {@link GlobalExceptionProcessor} 处理控制器抛出的异常。
+     *
+     * @param exception 捕获的异常对象
+     * @param httpServletRequest 当前 HTTP 请求
+     * @param response 当前 HTTP 响应
+     * @return 统一封装的失败响应
+     */
     @ExceptionHandler(value = Exception.class)
     @ResponseBody
     public ResponseData<?> handlerException(Exception exception, HttpServletRequest httpServletRequest,

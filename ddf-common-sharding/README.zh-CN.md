@@ -31,6 +31,8 @@
 ```
 
 > 版本要求：Spring Boot 3.5.x、ShardingSphere 5.4.0、Java 17+。
+>
+> **Log4j2 注意事项**：ShardingSphere 5.4.0 的 `shardingsphere-logging-core` 硬绑定了 `logback-classic` 且其 SPI 会强转 `LoggerContext`。全量切换 Log4j2 并导入 `ddf-common-log4j-bom` 后，BOM 会自动排除 `shardingsphere-logging-core` 以彻底消除 Logback 透传与 `ClassCastException`；但 5.4.0 下排除该包后请使用编程式 `ShardingAutoConfiguration` / `ShardingSphereDataSourceFactory`，**不可**使用 `jdbc:shardingsphere:*.yaml`（`YamlJDBCConfiguration` 依赖 `YamlLoggingRuleConfiguration`）。若同时需要 Log4j2 与 YAML 驱动方式，需升级 ShardingSphere 至 `5.5.1+`。
 
 ---
 

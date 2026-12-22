@@ -22,12 +22,23 @@ public class LocalIdGenerator {
     private final LongSupplier workerIdSupplier;
     private final LongSupplier dataCenterIdSupplier;
 
+    /**
+     * 基于 {@link GlobalProperties} 构造发号器，动态读取节点坐标以支持配置热刷新。
+     *
+     * @param globalProperties 全局配置属性
+     */
     public LocalIdGenerator(GlobalProperties globalProperties) {
         Objects.requireNonNull(globalProperties, "globalProperties");
         this.workerIdSupplier = globalProperties::getSnowflakeWorkerId;
         this.dataCenterIdSupplier = globalProperties::getSnowflakeDataCenterId;
     }
 
+    /**
+     * 使用固定节点坐标构造发号器（适用于非 Spring 环境或单元测试）。
+     *
+     * @param workerId 工作节点 ID
+     * @param dataCenterId 数据中心 ID
+     */
     public LocalIdGenerator(long workerId, long dataCenterId) {
         this.workerIdSupplier = () -> workerId;
         this.dataCenterIdSupplier = () -> dataCenterId;

@@ -13,6 +13,12 @@ import org.apache.ibatis.session.SqlSessionFactoryBuilder;
 import org.apache.ibatis.transaction.TransactionFactory;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 
+/**
+ * 基于独立 MyBatis {@link SqlSessionFactory} 的 Leaf 号段数据访问实现，复用应用 Spring {@link DataSource}。
+ *
+ * @author Snowball
+ * @version 1.0
+ */
 public class IDAllocDaoImpl implements IDAllocDao {
     SqlSessionFactory sqlSessionFactory;
 

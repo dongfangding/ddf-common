@@ -42,14 +42,33 @@ public class SnowflakeIDGenImpl implements IDGen, DisposableBean {
     private long sequence = 0L;
     private long lastTimestamp = -1L;
 
+    /**
+     * 使用默认 {@link ZkWorkerIdAssigner} 与全局时钟 {@link DateUtils#CLOCK} 构造雪花发号器
+     * （本实例托管内部创建的 {@code ZkWorkerIdAssigner} 生命周期，调用前需显式执行 {@link #init()}）。
+     *
+     * @param idsProperties 发号服务配置属性
+     */
     public SnowflakeIDGenImpl(IdsProperties idsProperties) {
         this(idsProperties, new ZkWorkerIdAssigner(idsProperties), DateUtils.CLOCK, true);
     }
 
+    /**
+     * 使用自定义 {@link WorkerIdAssigner} 与全局时钟 {@link DateUtils#CLOCK} 构造雪花发号器。
+     *
+     * @param idsProperties 发号服务配置属性
+     * @param workerIdAssigner 工作节点 ID 分配器（生命周期由外部容器管理）
+     */
     public SnowflakeIDGenImpl(IdsProperties idsProperties, WorkerIdAssigner workerIdAssigner) {
         this(idsProperties, workerIdAssigner, DateUtils.CLOCK, false);
     }
 
+    /**
+     * 使用自定义 {@link WorkerIdAssigner} 与 {@link Clock} 构造雪花发号器（适用于单元测试固定时钟与回拨验证）。
+     *
+     * @param idsProperties 发号服务配置属性
+     * @param workerIdAssigner 工作节点 ID 分配器
+     * @param clock 时钟实例
+     */
     public SnowflakeIDGenImpl(IdsProperties idsProperties, WorkerIdAssigner workerIdAssigner, Clock clock) {
         this(idsProperties, workerIdAssigner, clock, false);
     }

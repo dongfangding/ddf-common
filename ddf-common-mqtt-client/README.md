@@ -1,7 +1,8 @@
 # ddf-common-mqtt-client
 
-> Higher-level business wrapper module built on top of `ddf-common-mqtt`. Provides business-oriented Topic definitions,
-> message body abstractions, and REST controllers for rapid MQTT publishing integration.
+> Higher-level business model wrapper built on `ddf-common-mqtt`. Provides typed Topic abstractions
+> (`MqttTopicDefine` and point-to-point / chat-room implementations), structured message bodies
+> (`MessageBody` / `TextMessageBody`), and an example REST endpoint (`MqttClientController` at `POST /mqtt/client/publish`).
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -9,14 +10,13 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 1. When to Use This Module
 
-`ddf-common-mqtt-client` solves the **"how to quickly and standardize MQTT message publishing at the business layer"** problem.
+`ddf-common-mqtt-client` solves **"standardizing MQTT topic conventions and typed message payloads in business services"**.
 
-| Scenario                                | Typical Problem                                        | What the Module Provides                                    |
-|-----------------------------------------|--------------------------------------------------------|-------------------------------------------------------------|
-| Business system pushing device commands | Don't want to touch low-level MQTT APIs directly       | Controller wrapper — HTTP call triggers publish             |
-| Multi-business-line Topic management    | Topic naming is chaotic and hard to maintain           | `MqttTopicDefine` enumeration for centralized management    |
-| Structured message bodies               | Passing raw JSON strings is error-prone                | `TextMessageBody` and other business message wrappers       |
-| Integrate with existing web services    | Already have Spring MVC endpoints, want to extend MQTT | Auto-injected `MqttClientController` exposes REST endpoints |
+| Scenario                 | Typical Problem                                        | What This Module Provides                                                                            |
+|--------------------------|--------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| Standardized MQTT topics | Hard-coded string topics drift and collide easily      | `MqttTopicDefine` plus `Im2PointMqttTopic`, `ImChatRoomMqttTopic`, `Notice2PointMqttTopic`, `NoticeChatRoomMqttTopic` |
+| Typed message payloads   | Hand-building raw JSON strings is error-prone          | `MqttMessageRequest<T extends MessageBody>` and `AbstractMessageBody` / `TextMessageBody`            |
+| HTTP publish facade      | Triggering MQTT publish from internal HTTP services    | `MqttClientAutoConfiguration` imports `MqttClientController` (`POST /mqtt/client/publish`)           |
 
 ---
 
@@ -30,159 +30,97 @@ English · [简体中文](./README.zh-CN.md)
 </dependency>
 ```
 
-> This module transitively depends on `ddf-common-mqtt`; no need to add it separately.
+> Transitively includes `ddf-common-mqtt`.
 
 ---
 
 ## 3. Minimum Configuration
 
-Connection settings reuse `ddf-common-mqtt` configuration. The business layer only needs to define Topics and message bodies:
+Reuses `ddf-common-mqtt`'s **`customizer.infra.mqtt`** (`EmqConnectionProperties`):
 
 ```yaml
 customizer:
   infra:
     mqtt:
       enable: true
-      server-host: localhost
-      server-port: 1883
-      client-id: "ddf-client-001"
-      username: admin
-      password: password
+      connection-urls:
+        - protocol: mqtt_tcp
+          url: tcp://localhost:1883
+        - protocol: mqtt_ws
+          url: ws://localhost:8083/mqtt
+      client:
+        client-id-prefix: DefaultClientId
+        username: admin
+        password: password
 ```
 
 ---
 
-## 4. Core API
+## 4. Core API Guide
 
-### 4.1 Define Business Topics
+### 4.1 Built-in Topics & Message Bodies
 
-Use `MqttTopicDefine` enum for unified Topic management:
+Four built-in `MqttTopicDefine` implementations are included:
 
-```java
-public enum BizMqttTopic implements MqttTopicDefine {
-    DEVICE_COMMAND("device/{deviceId}/command"),
-    DEVICE_STATUS("device/{deviceId}/status"),
-    ALERT_NOTIFICATION("alert/notification");
-
-    private final String topic;
-
-    BizMqttTopic(String topic) {
-        this.topic = topic;
-    }
-
-    @Override
-    public String getTopic() {
-        return topic;
-    }
-}
-```
-
-### 4.2 Build Business Message Body
-
-```java
-TextMessageBody message = TextMessageBody.builder()
-    .topic(BizMqttTopic.DEVICE_COMMAND.getTopic())
-    .content("{\"action\":\"reboot\",\"delay\":0}")
-    .build();
-```
-
-### 4.3 Publish via Controller (REST Call)
-
-The module auto-exposes `MqttClientController`, supporting MQTT publish triggered by HTTP requests:
+- `Im2PointMqttTopic` — point-to-point private chat topic
+- `ImChatRoomMqttTopic` — chat-room group topic
+- `Notice2PointMqttTopic` — point-to-point notification topic
+- `NoticeChatRoomMqttTopic` — chat-room notification topic
 
 ```java
 @Autowired
 private MqttClientController mqttClientController;
 
-// Send device reboot command
-MqttMessageRequest request = MqttMessageRequest.builder()
-    .topic("device/001/command")
-    .payLoad("{\"action\":\"reboot\"}")
-    .qos(1)
-    .async(true)
-    .build();
+public ResponseData<MqttMessageResponse> sendPrivateText(String targetUserId, String text) {
+    TextMessageBody body = new TextMessageBody();
+    body.setMsgTitle("New Message");
+    body.setMsg(text);
 
-ResponseData<?> response = mqttClientController.publish(request);
-```
+    MqttMessageControl control = new MqttMessageControl();
+    control.setQos(MqttQosEnum.AT_LAST_ONCE);
+    control.setAsync(true);
 
-### 4.4 Directly Use Underlying Client
+    MqttMessageRequest<TextMessageBody> request = new MqttMessageRequest<>();
+    request.setTopic(new Im2PointMqttTopic(targetUserId));
+    request.setBizType("im_chat");
+    request.setMessageCode("TEXT");
+    request.setBody(body);
+    request.setControl(control);
 
-For more flexible control, inject the base module's `MqttPublishClient`:
-
-```java
-@Autowired
-private MqttPublishClient mqttClient;
-
-ResponseData<MqttMessageResponse> response = mqttClient.publish(
-    InnerMqttMessageRequest.builder()
-        .topic(BizMqttTopic.ALERT_NOTIFICATION.getTopic())
-        .payLoad(alertData)
-        .control(MqttMessageControl.builder()
-            .async(false)
-            .qos(MqttQosEnum.AT_LAST_ONCE)
-            .build())
-        .build()
-);
-```
-
----
-
-## 5. Advanced Usage / Extension Points
-
-### 5.1 Custom Message Body Types
-
-Extend the module's message body interface for business-specific formats:
-
-```java
-@Data
-@Builder
-public class DeviceCommandBody implements MqttMessageBody {
-    private String deviceId;
-    private String action;
-    private Map<String, Object> params;
-
-    @Override
-    public String toPayload() {
-        return JsonUtil.toJson(this);
-    }
+    return mqttClientController.publish(request);
 }
 ```
 
-### 5.2 Topic Template Parameter Substitution
+> `MqttClientController#publish` converts `request.getTopic().getFullTopic()` and `JsonUtil.toJson(request.getBody())` into an `InnerMqttMessageRequest` and delegates to `MqttPublishClient#publish`.
 
-Supports `{variable}` placeholder replacement:
+### 4.2 Custom Topics & Payloads
 
-```java
-String topic = BizMqttTopic.DEVICE_COMMAND.getTopic()
-    .replace("{deviceId}", "DEV-001");
-```
+- Extend `AbstractPoint2PointTopic` or `AbstractGroupMqttTopic` (or implement `MqttTopicDefine`) for custom topic prefixes and `convertTopicObj(fullTopic)` parsing.
+- Extend `AbstractMessageBody` (or implement `MessageBody`) for domain-specific payload types.
 
 ---
 
-## 6. Interplay with Other Modules
+## 5. Interplay with Other Modules
 
-| Module            | How They Cooperate                                                                             |
-|-------------------|------------------------------------------------------------------------------------------------|
-| `ddf-common-mqtt` | Underlying MQTT connection and publishing capability; this module adds business-layer wrapping |
-| `ddf-common-core` | JSON serialization and utility support                                                         |
-| `ddf-common-mvc`  | REST controller exposure and unified response format                                           |
-
----
-
-## 7. FAQ
-
-**Q1: What's the difference between this module and `ddf-common-mqtt`?**
-`ddf-common-mqtt` is protocol-layer (connection, publish, QoS); this module is business-layer (Topic definitions, message body models, REST controllers). They are layered vertically.
-
-**Q2: Does this module support MQTT subscription/consumption?**
-The default implementation focuses on the publishing flow. Subscription/consumption should be implemented in the business layer using the Paho client directly, or by extending `ddf-common-mqtt` subscription capabilities.
-
-**Q3: Should the controller endpoints be access-controlled?**
-In production, it is recommended to add authentication or restrict `MqttClientController` endpoints to internal networks to prevent unauthorized message publishing.
+| Module            | How They Cooperate                                                               |
+|-------------------|----------------------------------------------------------------------------------|
+| `ddf-common-mqtt` | Provides `EmqConnectionProperties` and `MqttPublishClient`                       |
+| `ddf-common-core` | Supplies `BeanCopierUtils` and `JsonUtil`                                        |
 
 ---
 
-## 8. References
+## 6. FAQ
 
-- Source: `MqttClientController`, `MqttMessageRequest`, `MqttTopicDefine`, `TextMessageBody`
-- Dependency module: `ddf-common-mqtt`
+**Q1: How does this module differ from `ddf-common-mqtt`?**  
+`ddf-common-mqtt` handles broker connection management, QoS thread pools, retries, and `MqttPublishClient`. `ddf-common-mqtt-client` layers typed Topic/MessageBody abstractions and `MqttClientController` on top.
+
+**Q2: Should `MqttClientController` be exposed publicly?**  
+No. `POST /mqtt/client/publish` is an example endpoint — protect it with authentication/internal network rules in production, or inject `MqttPublishClient` directly inside your service layer.
+
+---
+
+## 7. References
+
+- Source: `config/MqttClientAutoConfiguration.java`, `controller/MqttClientController.java`, `model/request/MqttMessageRequest.java`
+- Source: `model/support/topic/MqttTopicDefine.java`, `model/support/body/MessageBody.java`, `model/support/body/TextMessageBody.java`
+- Base module: [ddf-common-mqtt](../ddf-common-mqtt/README.md)

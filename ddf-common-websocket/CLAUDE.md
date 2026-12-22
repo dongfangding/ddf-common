@@ -19,18 +19,26 @@
 
 ## 使用说明
 
-### 1. 配置
+### 1. 配置（`WebSocketProperties`，前缀 `customize.websocket.properties`）
 
 ```yaml
-ddf:
+customize:
   websocket:
-    endpoint: /ws                      # WebSocket 端点
-    allowed-origins: "*"               # 允许的来源（生产环境建议指定）
-    max-text-message-buffer-size: 8192 # 文本消息缓冲区大小
-    max-session-idle-timeout: 60000    # 会话空闲超时（毫秒）
-    message-secret: "your-msg-secret"  # 消息加密密钥
-    rsa-private-key: "..."             # RSA 私钥（消息签名）
-    rsa-public-key: "..."              # RSA 公钥
+    properties:
+      end-point: ddf-ws                     # WebSocket 端点路径，默认 ddf-ws
+      max-text-message-buffer-size: 8192    # 最大文本消息缓冲区（字节），默认 8192
+      max-binary-message-buffer-size: 8192  # 最大二进制消息缓冲区（字节），默认 8192
+      max-session-idle-timeout: 60000       # 会话空闲超时（毫秒），默认 60000
+      send-time-limit: 3000                 # 发送超时（毫秒），默认 3000
+      buffer-size-limit: 102400             # 装饰器发送缓冲上限（字节），默认 102400
+      valid-auth-time-stamp: 300000         # 握手时间戳有效窗口（毫秒），默认 5 分钟
+      ignore-auth-timestamp: false          # 是否忽略握手时间戳校验（仅调试用）
+      handshake-token-secret: false         # 握手认证参数是否加密
+      message-secret: false                 # 是否加密传输消息
+      secret-bean-name: RSAEncryptProcessor # 加解密处理器 Bean 名称
+      rsa-private-key: "..."                # RSA 私钥
+      rsa-public-key: "..."                 # RSA 公钥（调试用，可选）
+      max-sync-block-millions: 600000       # 同步阻塞等待响应最大毫秒数，默认 600000
 ```
 
 ### 2. 连接 WebSocket

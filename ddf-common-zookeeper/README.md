@@ -1,7 +1,9 @@
 # ddf-common-zookeeper
 
-> Zookeeper utility and node listener support module. Provides Curator client auto-configuration, node event listening,
-> service registration, and configuration management. Serves as the underlying support for higher-level capabilities such as distributed locks and distributed IDs.
+> Apache Curator–based ZooKeeper node registration and liveness monitoring module. Automatically
+> registers ephemeral child nodes via `MonitorRegistryConfig`, watches create/change/delete events
+> with `CuratorCache`, optionally uploads periodic heartbeat timestamps, and coordinates cluster-wide
+> offline checks using `ddf-common-distributed-lock` before invoking ordered `NodeEventListener` callbacks.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -9,14 +11,14 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 1. When to Use This Module
 
-`ddf-common-zookeeper` solves the **"distributed coordination and state synchronization"** problem.
+`ddf-common-zookeeper` solves **"ephemeral node liveness registration, heartbeat reporting, and cluster offline detection on ZooKeeper"**.
 
-| Scenario                   | Typical Problem                                   | What the Module Provides                                   |
-|----------------------------|---------------------------------------------------|------------------------------------------------------------|
-| Configuration center       | Config changes require restarting every instance  | ZK node watching for hot config reloads                    |
-| Service registry/discovery | Microservice up/down events are not auto-detected | Ephemeral node registration with automatic deregistration  |
-| Distributed coordination   | Leader election, counters, queues needed          | Curator Recipes (LeaderLatch, DistributedAtomicLong, etc.) |
-| Distributed lock primitive | Need strongly consistent locks                    | ZK-based `InterProcessMutex`                               |
+| Scenario                          | Typical Problem                                        | What This Module Provides                                                                            |
+|-----------------------------------|--------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| Instance online/offline detection | Crashed instances leave stale routing/session entries  | Ephemeral nodes (`CreateMode.EPHEMERAL`) + `CuratorCache` watch + periodic offline sweep             |
+| Ordered multi-listener hooks      | Multiple components need node lifecycle notifications  | Implement `NodeEventListener` beans ordered ascending by `getSort()`                                 |
+| Heartbeat timestamp updates       | Need live timestamp signals and auto-recreation        | `use-default-time-stamp-upload: true` updates node timestamps every 10 s and recreates missing nodes |
+| Cluster sweep deduplication       | Multiple nodes checking offline peers simultaneously   | `MonitorRegistryConfig` acquires `zookeeperDistributedLock` before running the 6 s check loop        |
 
 ---
 
@@ -30,160 +32,93 @@ English · [简体中文](./README.zh-CN.md)
 </dependency>
 ```
 
+> **Prerequisite**: `ZookeeperAutoConfiguration` injects `@Qualifier("zookeeperDistributedLock") DistributedLock` into `MonitorRegistryConfig`. Ensure Zookeeper distributed locking is enabled (`customizer.infra.distributed.lock.zookeeper.enable: true`).
+
 ---
 
 ## 3. Minimum Configuration
 
+Properties bind to `com.ddf.boot.zookeeper.monitor.properties.MonitorProperties` under **`customizer.infra.zookeeper.monitor`**:
+
 ```yaml
-ddf:
-  zookeeper:
-    server-address: localhost:2181
-    session-timeout: 60000
-    connection-timeout: 15000
-    namespace: /ddf
+customizer:
+  infra:
+    distributed:
+      lock:
+        zookeeper:
+          enable: true
+          connect-string: "127.0.0.1:2181"
+          root: "/distributed_lock"
+    zookeeper:
+      monitor:
+        connect-address: "127.0.0.1:2181"      # ZK address (comma-separated cluster supported)
+        session-timeout-ms: 60000              # Session timeout in ms, default 60000
+        connection-timeout-ms: 15000           # Connection timeout in ms, default 15000
+        monitors:
+          - monitor-path: "/app/nodes"         # Parent path to watch (must start with /)
+            monitor-host: "AUTO"               # Default AUTO -> <localIp>:<server.port>
+            use-default-time-stamp-upload: true # Upload timestamp every 10 s
 ```
 
 ---
 
-## 4. Core API
+## 4. Core API Guide
 
-### 4.1 Auto-injected CuratorFramework
+### 4.1 Implement `NodeEventListener`
 
-After importing the dependency and configuring it, the `CuratorFramework` bean is available automatically:
-
-```java
-@Autowired
-private CuratorFramework curatorFramework;
-
-public void createNode(String path, String data) throws Exception {
-    curatorFramework.create()
-        .creatingParentsIfNeeded()
-        .forPath(path, data.getBytes(StandardCharsets.UTF_8));
-}
-```
-
-### 4.2 Node watching
+Register one or more `NodeEventListener` Spring beans; `MonitorRegistryConfig` invokes them in ascending `getSort()` order:
 
 ```java
 @Component
-public class ConfigWatcher {
+@Slf4j
+public class WsNodeOfflineListener implements NodeEventListener {
 
-    @Autowired
-    private CuratorFramework curatorFramework;
+    @Override
+    public int getSort() {
+        return 10; // Lower value = higher priority (default Integer.MAX_VALUE)
+    }
 
-    @PostConstruct
-    public void watchConfig() throws Exception {
-        String path = "/ddf/config/app";
-        NodeCache nodeCache = new NodeCache(curatorFramework, path);
-        nodeCache.getListenable().addListener(() -> {
-            byte[] data = nodeCache.getCurrentData().getData();
-            // Handle config change
-        });
-        nodeCache.start();
+    @Override
+    public void nodeCreate(CuratorFramework client, String path, ChildData oldData, ChildData data) {
+        log.info("Monitored node online: {}", path);
+    }
+
+    @Override
+    public void nodeChange(CuratorFramework client, String path, ChildData oldData, ChildData data) {
+        log.debug("Monitored node updated: {}", path);
+    }
+
+    @Override
+    public void nodeDeleted(CuratorFramework client, String path, ChildData oldData, ChildData data) {
+        log.warn("Detected node offline, cleaning up routes: {}", path);
     }
 }
 ```
 
-### 4.3 Service registration
+---
 
-```java
-public void registerService(String serviceName, String address) throws Exception {
-    String path = "/ddf/services/" + serviceName + "/" + address;
-    if (curatorFramework.checkExists().forPath(path) == null) {
-        curatorFramework.create()
-            .creatingParentsIfNeeded()
-            .withMode(CreateMode.EPHEMERAL)
-            .forPath(path, address.getBytes());
-    }
-}
-```
+## 5. Interplay with Other Modules
 
-### 4.4 Distributed lock (direct usage)
-
-```java
-InterProcessMutex lock = new InterProcessMutex(curatorFramework, "/ddf/locks/order");
-if (lock.acquire(10, TimeUnit.SECONDS)) {
-    try {
-        // Execute business logic
-    } finally {
-        lock.release();
-    }
-}
-```
-
-> It is recommended to use the `DistributedLock` interface from `ddf-common-distributed-lock`, which unifies ZK and Redis implementations under one API.
+| Module                        | How They Cooperate                                                                              |
+|-------------------------------|-------------------------------------------------------------------------------------------------|
+| `ddf-common-distributed-lock` | Required: supplies `zookeeperDistributedLock` for cluster-wide offline sweep coordination       |
+| `ddf-common-websocket`        | Implements `NodeEventListener` to detect WebSocket node crashes and clear stale cluster routes  |
+| `ddf-common-core`             | Supplies `EnvironmentHelper` to resolve the local server port for `AUTO` node paths             |
 
 ---
 
-## 5. Advanced Usage / Extension Points
+## 6. FAQ
 
-### 5.1 Leader election
+**Q1: Does this module register a general-purpose `CuratorFramework` bean?**  
+No. `ZookeeperAutoConfiguration` registers `MonitorRegistryConfig`, which manages its own internal `CuratorFramework` lifecycle (`afterPropertiesSet` / `@PreDestroy`). Access `client` inside `NodeEventListener` callbacks or declare your own bean if needed.
 
-```java
-LeaderLatch leaderLatch = new LeaderLatch(curatorFramework, "/ddf/leader", "instance-1");
-leaderLatch.start();
-
-if (leaderLatch.hasLeadership()) {
-    // Current instance is leader; run scheduled jobs, etc.
-}
-```
-
-### 5.2 Distributed counter
-
-```java
-DistributedAtomicLong counter = new DistributedAtomicLong(
-    curatorFramework, "/ddf/counter/seq",
-    new RetryNTimes(3, 100)
-);
-AtomicValue<Long> value = counter.increment();
-```
-
-### 5.3 Hierarchical config management
-
-Recommended ZK data layout:
-
-```
-/ddf
-├── config          # Configuration center
-│   ├── app
-│   ├── db
-│   └── redis
-├── services        # Service registry
-│   ├── service-a
-│   └── service-b
-└── locks           # Distributed locks
-```
+**Q2: What node path does `monitor-host: AUTO` create?**  
+With `monitor-path: /app/nodes` and `monitor-host: AUTO`, the ephemeral child path resolves to `/app/nodes/<localIp>:<server.port>`.
 
 ---
 
-## 6. Interplay with Other Modules
+## 7. References
 
-| Module                        | How They Cooperate                                                                                         |
-|-------------------------------|------------------------------------------------------------------------------------------------------------|
-| `ddf-common-distributed-lock` | Higher-level wrapper for ZK distributed locks; business code should prefer the `DistributedLock` interface |
-| `ddf-common-ids-service`      | Distributed IDs may use ZK as a segment allocator coordinator                                              |
-| `ddf-common-core`             | JSON serialization, string utilities, and other fundamentals                                               |
-
----
-
-## 7. FAQ
-
-**Q1: Curator and ZooKeeper version compatibility?**
-This module uses Curator 5.3.0, which requires ZooKeeper server 3.4.x or higher.
-
-**Q2: Do I need to manually release resources on application shutdown?**
-The `CuratorFramework` bean is managed by Spring's destruction lifecycle and usually needs no manual cleanup. However, if you create `NodeCache`, `LeaderLatch`, etc. yourself, close them in `@PreDestroy`.
-
-**Q3: What happens when the ZK connection drops?**
-Curator has built-in reconnection. If the connection recovers within `session-timeout`, ephemeral nodes are preserved; after timeout they are automatically deleted, causing registered services to deregister.
-
-**Q4: Recommended ZK cluster size for production?**
-A 3-node or 5-node odd-numbered deployment is recommended to ensure proper election and provide fault tolerance.
-
----
-
-## 8. References
-
-- Source: `ZookeeperAutoConfiguration`, `NodeEventListener`
-- Curator docs: https://curator.apache.org/
-- ZooKeeper docs: https://zookeeper.apache.org/doc/current/
+- Source: `ZookeeperAutoConfiguration.java`, `monitor/config/MonitorRegistryConfig.java`
+- Source: `monitor/properties/MonitorProperties.java`, `monitor/properties/MonitorNode.java`, `listener/NodeEventListener.java`
+- Apache Curator docs: https://curator.apache.org/

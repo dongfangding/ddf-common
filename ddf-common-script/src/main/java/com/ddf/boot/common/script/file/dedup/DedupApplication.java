@@ -19,6 +19,12 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
 
+/**
+ * JavaFX 桌面端文件工具箱启动入口，聚合文件去重、照片/视频归档、目录压缩、视频检测及 iOS 迁移等功能面板。
+ *
+ * @author Snowball
+ * @version 1.0
+ */
 public class DedupApplication extends Application {
 
     private static final String[] FUNCTION_NAMES =

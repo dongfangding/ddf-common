@@ -30,6 +30,11 @@
 </dependency>
 ```
 
+依赖边界说明：
+
+- `spring-boot-starter-web` 在本模块 POM 中声明为 `<optional>true</optional>`；非 Web 消费端 / 定时任务服务引入本模块时**不会**被动拉入 Servlet/Tomcat 依赖
+- 内置控制台 `OnsConsoleController`（`/ons/console/**`）使用 `@ConditionalOnWebApplication` 保护，仅在 Web 应用环境中自动暴露
+
 ---
 
 ## 3. 最小化配置

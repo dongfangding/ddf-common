@@ -1,8 +1,9 @@
 # ddf-common-limit
 
-> Rate limiting and repeat-submission protection module. Distributed rate limiting via Redis token bucket,
-> single-node repeat-submit validation via local cache.
-> It is part of `ddf-common-starter-web`; **application services normally pull it in transitively through the starter**.
+> API rate-limiting and anti-duplicate-submission module. Provides Redis-backed distributed rate limiting
+> with three built-in algorithms (**Token Bucket `tokenBucket` / Sliding Window `slidingWindow` / Leaky Bucket `leakyBucket`**),
+> `@RateLimit` / `@MultiRateLimit`, read-only SpEL conditions, pluggable `RateLimitAlgorithm` & `RateLimitKeyGenerator` SPIs,
+> and `@Repeatable` anti-replay protection.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -10,48 +11,47 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 1. When to Use This Module
 
-`ddf-common-limit` answers the cross-cutting question **"how do I govern API traffic and form safety?"**
+`ddf-common-limit` solves **"API traffic throttling and duplicate-submission protection"**.
 
-| Category                     | Typical Problem                                            | What the Module Provides                                                      |
-|------------------------------|------------------------------------------------------------|-------------------------------------------------------------------------------|
-| API anti-scraping            | Login / SMS endpoints bombarded by high-frequency calls    | `@RateLimit` token-bucket limiting with global / per-user / custom dimensions |
-| Multi-level limiting         | Same endpoint needs both total-traffic and per-user caps   | `@MultiRateLimit` stacks multiple rules as layered gates                      |
-| Conditional limiting         | Limiting should trigger only for specific parameter values | `@RateLimit(condition = "#type == 'GUEST'")` SpEL expression                  |
-| Repeat-submission protection | Double-click creates duplicate orders                      | `@Repeatable` request-parameter fingerprint deduplication                     |
-| Load-test toggle             | Global limiting rules skew load-test results               | `@EnableRateLimit` / `@EnableRepeatable` global on/off switch                 |
-
-> ⚠️ The default repeat-submit implementation (`LocalRepeatableValidator`) is **local-cache based** and does
-> not support distributed clusters. For multi-instance deployments, implement `RepeatableValidator` with Redis.
+| Scenario                       | Typical Problem                                            | What This Module Provides                                                              |
+|--------------------------------|------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| Endpoint traffic protection    | Traffic bursts overwhelm downstream services or databases  | `@RateLimit` supporting token-bucket, sliding-window, and leaky-bucket algorithms      |
+| Multi-dimensional throttling   | Need both global QPS limits and per-user/IP quotas         | `@MultiRateLimit` evaluates rules sequentially with isolated per-algorithm Redis keys  |
+| Conditional parameter limits   | Limit only non-VIP callers or specific request parameters  | `@RateLimit(condition = "#req.vip == false")` using sandboxed read-only SpEL           |
+| Duplicate submission defense   | Rapid double-clicks cause duplicate orders or charges      | `@Repeatable` blocks duplicate requests within a configurable millisecond window       |
+| Observability & alerting hooks | Need metrics or alerts when throttling triggers            | Publishes `RateLimitTriggeredEvent` carrying `key` and `algorithm`                     |
 
 ---
 
 ## 2. Maven Dependency
 
-Application services should **not** depend on this module directly; use the starter:
-
 ```xml
 <dependency>
     <groupId>io.github.dongfangding</groupId>
-    <artifactId>ddf-common-starter-web</artifactId>
+    <artifactId>ddf-common-limit</artifactId>
     <version>${ddf-common.version}</version>
 </dependency>
 ```
 
-`ddf-common-limit` itself depends on `ddf-common-authentication` + `ddf-common-redis` + `ddf-common-mvc`.
-Rate-limit keys are generated via `ApplicationNamedKeyGenerator` (prefixed with application name);
-the token-bucket algorithm is provided by `ddf-common-redis`.
+> Bundled in both `ddf-common-starter-web` and `ddf-common-starter-default`, transitively bringing `ddf-common-redis`.
+> `LimitAutoConfiguration` runs after `RedisCustomizeAutoConfiguration` and auto-registers all three built-in `RateLimitAlgorithm` beans when `RedisTemplateHelper` is present.
 
 ---
 
 ## 3. Minimum Configuration
 
-### 3.1 Enable rate limiting
-
-Add `@EnableRateLimit` on the main class or any `@Configuration`:
+Enable rate limiting and anti-replay on your Spring Boot application or configuration class:
 
 ```java
 @SpringBootApplication
-@EnableRateLimit   // Enable rate limiting
+@EnableRateLimit(
+    globalKeyGenerator = GlobalRateLimitKeyGenerator.BEAN_NAME, // Default global dimension
+    max = 100,                                                  // Default bucket capacity / window limit
+    rate = 20                                                   // Default refill / outflow rate per window
+)
+@EnableRepeatable(
+    interval = 3000                                             // Default deduplication window in ms
+)
 public class Application {
     public static void main(String[] args) {
         SpringApplication.run(Application.class, args);
@@ -59,251 +59,185 @@ public class Application {
 }
 ```
 
-`@EnableRateLimit` attributes (global defaults):
-
-| Attribute      | Description                                                         | Default                       |
-|----------------|---------------------------------------------------------------------|-------------------------------|
-| `max`          | Token bucket capacity; `0` means unlimited                          | `0`                           |
-| `rate`         | Token refill rate (tokens/second); `0` means unlimited              | `0`                           |
-| `keyGenerator` | Rate-limit key generator bean name                                  | `globalRateLimitKeyGenerator` |
-| `cloudRefresh` | Enable dynamic refresh (requires `RateLimitPropertiesCollect` impl) | `false`                       |
-
-### 3.2 Enable repeat-submission protection
-
-```java
-@SpringBootApplication
-@EnableRepeatable   // Enable repeat-submit protection
-public class Application {
-    public static void main(String[] args) { ... }
-}
-```
-
-`@EnableRepeatable` attributes:
-
-| Attribute         | Description                                                 | Default                    |
-|-------------------|-------------------------------------------------------------|----------------------------|
-| `interval`        | Interval for treating requests as duplicates (milliseconds) | `1000`                     |
-| `globalValidator` | Global validator bean name                                  | `localRepeatableValidator` |
-
-> The two annotations are independent; enable either or both as needed.
+> When using `@RateLimit(condition = "...")`, ensure `javac -parameters` is enabled at compile time (enabled by default in Spring Boot parent POMs) so method parameter names are discoverable.
 
 ---
 
 ## 4. Core API Guide
 
-### 4.1 Rate limiting
+### 4.1 Three Built-in Rate-Limiting Algorithms
 
-#### Basic usage
+| Algorithm (`algorithm`) | Implementation                    | Parameters Used         | Backing Primitive               |
+|-------------------------|-----------------------------------|-------------------------|---------------------------------|
+| `tokenBucket` (default) | `TokenBucketRateLimitAlgorithm`   | `max`, `rate`           | Redis Lua Hash token bucket     |
+| `slidingWindow`         | `SlidingWindowRateLimitAlgorithm` | `max`, `windowSeconds`  | Redis Lua ZSet sliding window   |
+| `leakyBucket`           | `LeakyBucketRateLimitAlgorithm`   | `rate`, `windowSeconds` | Redisson `RRateLimiter`         |
 
 ```java
 @RestController
-public class SmsController {
+@RequestMapping("/api")
+public class OrderController {
 
-    // Max 100 requests per minute (bucket capacity 100, refill ~1.67 tokens/sec)
-    @RateLimit(max = 100, rate = 1)
-    @PostMapping("/api/sms/send")
-    public ResponseData<Void> send(@RequestBody SmsRequest request) {
+    // 1. Token bucket (default): capacity 100, refills 20 tokens/sec
+    @RateLimit(max = 100, rate = 20)
+    @GetMapping("/orders")
+    public ResponseData<List<OrderVO>> listOrders() {
+        return ResponseData.success(orderService.list());
+    }
+
+    // 2. Sliding window: max 5 calls per user per 60 seconds
+    @RateLimit(
+        algorithm = SlidingWindowRateLimitAlgorithm.ALGORITHM,
+        keyGenerator = IdentityRateLimitKeyGenerator.BEAN_NAME,
+        max = 5,
+        windowSeconds = 60
+    )
+    @PostMapping("/sms/send")
+    public ResponseData<Void> sendSms(@RequestBody SmsRequest req) {
+        smsService.send(req);
+        return ResponseData.success();
+    }
+
+    // 3. Leaky bucket: steady 3 requests per client IP per 10 seconds
+    @RateLimit(
+        algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM,
+        keyGenerator = IpRateLimitKeyGenerator.BEAN_NAME,
+        rate = 3,
+        windowSeconds = 10
+    )
+    @PostMapping("/export")
+    public ResponseData<Void> exportData() {
         return ResponseData.success();
     }
 }
 ```
 
-#### Multi-rule stacking
+### 4.2 Multi-Rule Composition (`@MultiRateLimit`) & Exemption (`@RateLimitIgnore`)
 
 ```java
-// Global cap 1000 QPS + per-user cap 10 QPS
 @MultiRateLimit(rules = {
-    @RateLimit(max = 1000, rate = 1000, keyGenerator = "globalRateLimitKeyGenerator"),
-    @RateLimit(max = 10, rate = 10, keyGenerator = "identityRateLimitKeyGenerator")
+    // Rule 1: Global token bucket
+    @RateLimit(keyGenerator = GlobalRateLimitKeyGenerator.BEAN_NAME, max = 500, rate = 100),
+    // Rule 2: Per-user 60s sliding window
+    @RateLimit(algorithm = "slidingWindow", keyGenerator = IdentityRateLimitKeyGenerator.BEAN_NAME,
+               max = 10, windowSeconds = 60),
+    // Rule 3: Per-IP 10s leaky bucket
+    @RateLimit(algorithm = "leakyBucket", keyGenerator = IpRateLimitKeyGenerator.BEAN_NAME,
+               rate = 20, windowSeconds = 10)
 })
-@GetMapping("/api/search")
-public ResponseData<List<Item>> search(@RequestParam String keyword) {
-    return ResponseData.success(itemService.search(keyword));
+@PostMapping("/seckill")
+public ResponseData<Void> seckill(@RequestBody SeckillRequest req) {
+    seckillService.execute(req);
+    return ResponseData.success();
 }
 ```
 
-#### Conditional limiting
+> Annotate individual methods with `@RateLimitIgnore` to opt out of a class-level `@RateLimit`.
+> Inside `@MultiRateLimit`, an uncontrolled rule or a `false` SpEL `condition` skips only that rule (`continue`) without aborting subsequent rules. Non-`tokenBucket` algorithms automatically append `:<algorithm>:<dim>` suffixes to Redis keys to avoid key overwrites or `WRONGTYPE` errors across combined rules.
+
+### 4.3 Conditional Rate Limiting (Read-Only SpEL)
 
 ```java
-// Only limit when request param type equals "GUEST"
-@RateLimit(max = 10, rate = 1, condition = "#type == 'GUEST'")
-@GetMapping("/api/resource")
-public ResponseData<Resource> getResource(@RequestParam String type) {
-    return ResponseData.success(resourceService.get(type));
+// Apply rate limiting only to non-VIP requests
+@RateLimit(max = 10, rate = 2, condition = "#request.vip == false")
+@PostMapping("/query")
+public ResponseData<String> query(@RequestBody QueryRequest request) {
+    return ResponseData.success("ok");
 }
 ```
 
-#### Ignore limiting
+> Security note: SpEL expressions evaluate inside `SimpleEvaluationContext.forReadOnlyDataBinding()`, permitting only read-only property/collection/map lookups and blocking arbitrary method invocations, constructors, and `T(...)` type expressions.
+
+### 4.4 Anti-Duplicate Submission (`@Repeatable`)
 
 ```java
-// Class-level统一开启限流
-@RateLimit(max = 100, rate = 10)
-@RestController
-public class OrderController {
-
-    // This endpoint skips limiting
-    @RateLimitIgnore
-    @GetMapping("/api/order/health")
-    public ResponseData<String> health() {
-        return ResponseData.success("ok");
-    }
+@Repeatable(interval = 5000, throwError = true)
+@PostMapping("/orders")
+public ResponseData<OrderVO> createOrder(@RequestBody CreateOrderRequest req) {
+    return ResponseData.success(orderService.create(req));
 }
 ```
 
-### 4.2 Repeat-submission protection
+- `interval`: deduplication window in milliseconds (defaults to `@EnableRepeatable#interval`)
+- `throwError`: whether to throw a business exception on duplicate submission (default `true`)
 
-```java
-@RestController
-public class OrderController {
+### 4.5 Built-in Key Generators
 
-    // Same user + same parameters within 5 seconds are treated as duplicate
-    @Repeatable(interval = 5000)
-    @PostMapping("/api/order")
-    public ResponseData<OrderVO> create(@RequestBody CreateOrderRequest request) {
-        return ResponseData.success(orderService.create(request));
-    }
-
-    // Skip repeat protection (e.g. query endpoints)
-    @RepeatableIgnore
-    @PostMapping("/api/order/query")
-    public ResponseData<OrderVO> query(@RequestBody QueryOrderRequest request) {
-        return ResponseData.success(orderService.query(request));
-    }
-}
-```
-
-`@Repeatable` attributes:
-
-| Attribute    | Description                                                              | Default |
-|--------------|--------------------------------------------------------------------------|---------|
-| `interval`   | Interval in ms; `0` means inherit from `@EnableRepeatable`               | `0`     |
-| `validator`  | Validator bean name; empty string means inherit global                   | `""`    |
-| `throwError` | Whether to throw exception on duplicate; `false` silently passes through | `true`  |
-
-> `throwError = false` use case: when the original request response may be slower than the duplicate,
-> the frontend could receive an error and render a failure page. Setting `false` lets the duplicate
-> proceed to the business layer (relying on business-level idempotency).
-
-### 4.3 Rate-limit key generators
-
-Two built-in generators control the limiting dimension:
-
-| Generator           | Bean name                       | Dimension                      | Use case                        |
-|---------------------|---------------------------------|--------------------------------|---------------------------------|
-| Global method-level | `globalRateLimitKeyGenerator`   | Class name + Method name       | Total interface traffic control |
-| Identity-level      | `identityRateLimitKeyGenerator` | userId / imei + Class + Method | Per-user frequency control      |
-
-Custom key generator:
-
-```java
-@Component
-public class IpRateLimitKeyGenerator implements RateLimitKeyGenerator {
-
-    public static final String BEAN_NAME = "ipRateLimitKeyGenerator";
-
-    @Override
-    public String generateKey(JoinPoint joinPoint, RateLimit annotation, RateLimitProperties properties) {
-        String ip = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes())
-                .getRequest().getRemoteAddr();
-        return ApplicationNamedKeyGenerator.genKey(getPrefix(), ip,
-                AopUtil.getJoinPointClass(joinPoint).getName(),
-                AopUtil.getJoinPointMethod(joinPoint).getName());
-    }
-}
-```
-
-Usage:
-
-```java
-@RateLimit(max = 50, rate = 5, keyGenerator = "ipRateLimitKeyGenerator")
-@GetMapping("/api/public/list")
-public ResponseData<List<Item>> list() { ... }
-```
+| Bean Name (Constant)            | Scope                                             |
+|---------------------------------|---------------------------------------------------|
+| `globalRateLimitKeyGenerator`   | Application + class + method (default)            |
+| `identityRateLimitKeyGenerator` | Current `userId` / `imei` from `UserContextUtil`  |
+| `ipRateLimitKeyGenerator`       | Client IP via `WebUtil.getHost()`                 |
 
 ---
 
 ## 5. Advanced Usage / Extension Points
 
-### 5.1 Dynamic rate-limit refresh (Spring Cloud)
+### 5.1 Custom Key Generator (`RateLimitKeyGenerator`)
 
-When using a config center (Nacos / Apollo) for hot refresh of `max` / `rate`:
-
-1. Define a `@RefreshScope` config class in your application to receive latest values
-2. Implement `RateLimitPropertiesCollect`:
+For example, rate-limiting per tenant:
 
 ```java
-@Component
-public class DynamicRateLimitProperties implements RateLimitPropertiesCollect {
-
-    @Autowired private RateLimitDynamicConfig config;  // @RefreshScope
+@Component("tenantRateLimitKeyGenerator")
+public class TenantRateLimitKeyGenerator implements RateLimitKeyGenerator {
 
     @Override
-    public void copyToProperties(RateLimitProperties properties) {
-        properties.setMax(config.getMax());
-        properties.setRate(config.getRate());
+    public String generateKey(JoinPoint joinPoint, RateLimit annotation, RateLimitProperties properties) {
+        String tenantId = TenantContext.getCurrentTenantId();
+        return ApplicationNamedKeyGenerator.genKey(
+            getPrefix(),
+            tenantId,
+            AopUtil.getJoinPointClass(joinPoint).getName(),
+            AopUtil.getJoinPointMethod(joinPoint).getName()
+        );
     }
 }
 ```
 
-3. Enable with `@EnableRateLimit(cloudRefresh = true)`
+Reference it with `@RateLimit(keyGenerator = "tenantRateLimitKeyGenerator", ...)`.
 
-### 5.2 Custom repeat-submit validator
+### 5.2 Custom Algorithm (`RateLimitAlgorithm`)
 
-Implement distributed repeat protection with Redis:
+Register a `RateLimitAlgorithm` bean under your algorithm name and reference it via `@RateLimit(algorithm = "fixedWindow")`:
 
 ```java
-@Component
-public class RedisRepeatableValidator implements RepeatableValidator {
-
-    public static final String BEAN_NAME = "redisRepeatableValidator";
-
-    @Autowired private StringRedisTemplate redisTemplate;
+@Component("fixedWindow")
+public class FixedWindowRateLimitAlgorithm implements RateLimitAlgorithm {
 
     @Override
-    public boolean check(JoinPoint joinPoint, Repeatable repeatable,
-            String currentUid, RepeatableProperties properties) {
-        long interval = repeatable.interval() == 0 ? properties.getInterval() : repeatable.interval();
-        String key = "repeat:" + currentUid + ":"
-                + AopUtil.getJoinPointClass(joinPoint).getName() + ":"
-                + AopUtil.getJoinPointMethod(joinPoint).getName() + ":"
-                + AopUtil.serializeParam(joinPoint);
-        Boolean set = redisTemplate.opsForValue().setIfAbsent(key, "1", interval, TimeUnit.MILLISECONDS);
-        return Boolean.TRUE.equals(set);
+    public String getAlgorithm() {
+        return "fixedWindow";
+    }
+
+    @Override
+    public boolean isNotControlled(int max, int rate) {
+        return max <= RateLimitProperties.NOT_CONTROL;
+    }
+
+    @Override
+    public boolean tryAcquire(RateLimitContext context) {
+        // Custom throttling logic
+        return true;
     }
 }
 ```
 
-Enable:
+### 5.3 Dynamic Refresh (`cloudRefresh = true`)
+
+When `@EnableRateLimit(cloudRefresh = true)` is set, implement a `RateLimitPropertiesCollect` bean. `RateLimitExecutor` builds and validates an immutable per-request `RateLimitProperties` snapshot to prevent concurrent mutation races.
+
+### 5.4 Listening to `RateLimitTriggeredEvent`
+
+When a request is throttled, `RateLimitExecutor` publishes `RateLimitTriggeredEvent` before throwing `BusinessException(LimitExceptionCode.RATE_LIMIT)`:
 
 ```java
-@EnableRepeatable(globalValidator = RedisRepeatableValidator.BEAN_NAME)
-```
+@Component
+public class RateLimitAlertListener {
 
-Or override per endpoint:
-
-```java
-@Repeatable(validator = RedisRepeatableValidator.BEAN_NAME, interval = 3000)
-```
-
-### 5.3 Global defaults + local override strategy
-
-`@EnableRateLimit` defines global fallback values; `@RateLimit` inherits unspecified attributes:
-
-```java
-@EnableRateLimit(max = 100, rate = 10)   // Global defaults
-
-@RestController
-public class ApiController {
-
-    // Inherit global: max=100, rate=10
-    @RateLimit
-    @GetMapping("/api/a")
-    public ResponseData<String> a() { ... }
-
-    // Local override: max=10, rate=1
-    @RateLimit(max = 10, rate = 1)
-    @GetMapping("/api/b")
-    public ResponseData<String> b() { ... }
+    @EventListener
+    public void onRateLimitTriggered(RateLimitTriggeredEvent event) {
+        log.warn("Rate limit triggered: algorithm={}, key={}", event.getAlgorithm(), event.getKey());
+    }
 }
 ```
 
@@ -311,56 +245,30 @@ public class ApiController {
 
 ## 6. Interplay with Other Modules
 
-| Module                      | How They Cooperate                                                                                                          |
-|-----------------------------|-----------------------------------------------------------------------------------------------------------------------------|
-| `ddf-common-authentication` | `IdentityRateLimitKeyGenerator` reads `UserContextUtil.getUserId()` / `getImei()` for identity keys                         |
-| `ddf-common-redis`          | Token-bucket algorithm via `RedisTemplateHelper.tokenBucketRateLimitAcquire`; key prefix via `ApplicationNamedKeyGenerator` |
-| `ddf-common-mvc`            | Limit / repeat exceptions caught by the global exception handler and wrapped into `ResponseData`                            |
-| `ddf-common-api`            | `LimitExceptionCode.RATE_LIMIT` and `LimitExceptionCode.REPEAT_SUBMIT` implement `BaseCallbackCode`                         |
-| `ddf-common-starter-web`    | This module is a core capability of that starter                                                                            |
+| Module                               | How They Cooperate                                                                              |
+|--------------------------------------|-------------------------------------------------------------------------------------------------|
+| `ddf-common-redis`                   | Supplies `RedisTemplateHelper` (token-bucket Lua, sliding-window Lua, Redisson leaky bucket) & `ApplicationNamedKeyGenerator` |
+| `ddf-common-mvc`                     | Supplies `AopUtil` and `WebUtil` (annotation extraction and client IP resolution)               |
+| `ddf-common-api`                     | Supplies `UserContextUtil` (identity key generation) and `BusinessException`                    |
+| `ddf-common-starter-web` / `default` | Bundles this module; activate with `@EnableRateLimit` / `@EnableRepeatable`                     |
 
 ---
 
 ## 7. FAQ
 
-**Q1: What rate-limiting algorithm is used?**  
-Token Bucket. Redis stores the current token count in a Hash; each request attempts to acquire one token.
-Failure triggers rate limiting. Tokens refill at `rate` (tokens/second) with a bucket capacity of `max`.
+**Q1: What is the execution order of the rate-limiting aspect?**  
+`RateLimitAspect` runs at `@Order(Ordered.HIGHEST_PRECEDENCE + 20)`, ahead of `@Transactional`, ensuring throttled requests do not acquire DB connections or start transactions.
 
-**Q2: What does `max = 0` or `rate = 0` mean?**  
-`0` is the special value `RateLimitProperties.NOT_CONTROL`, meaning **unlimited**. Used to disable
-limiting globally or temporarily deactivate a rule.
+**Q2: Why does `slidingWindow` work when only `max` is set and `rate` is omitted?**  
+Each algorithm overrides `RateLimitAlgorithm#isNotControlled(max, rate)` according to the parameters it actually uses: `slidingWindow` checks `max > 0`, `leakyBucket` checks `rate > 0`, and `tokenBucket` requires `max > 0 && rate > 0`.
 
-**Q3: Why can `@RateLimit` be placed on a class?**  
-Class-level `@RateLimit` applies to all public methods of that class. Individual methods can override
-with their own `@RateLimit`, or use `@RateLimitIgnore` to skip.
-
-**Q4: Repeat protection fails in a cluster — why?**  
-The default `LocalRepeatableValidator` uses Hutool `TimedCache` (local weak-reference cache) and only
-works within a single JVM. For multi-instance deployments, implement a Redis-based `RepeatableValidator`
-as shown in section 5.2.
-
-**Q5: What variables are available in `condition` SpEL expressions?**  
-Method parameter names are exposed as variables. For a signature like `search(String type, Long categoryId)`,
-the expression can be `"#type == 'GUEST' && #categoryId > 100"`.
-
-**Q6: How do I quickly disable all limiting and repeat protection for load testing?**  
-Remove `@EnableRateLimit` and `@EnableRepeatable` from the main class. Since these annotations register
-the Aspects, removing them disables all `@RateLimit` / `@Repeatable` processing (no exceptions thrown;
-annotations simply become no-ops).
-
-**Q7: What error is returned when rate limiting triggers?**  
-`BusinessException(LimitExceptionCode.RATE_LIMIT)` is thrown. By default the frontend receives
-`{ "code": "rate_limit", "message": "接口已限流" }`. Customize the message in your global exception handler.
+**Q3: Can rate-limiting rules be unit-tested without Spring AOP or Redis?**  
+Yes. All rule orchestration lives in `RateLimitExecutor`, which can be instantiated directly in plain JUnit tests with in-memory `RateLimitAlgorithm` and `RateLimitKeyGenerator` fakes.
 
 ---
 
 ## 8. References
 
-- Source: `ratelimit/annotation/RateLimit.java`, `ratelimit/annotation/MultiRateLimit.java`, `ratelimit/annotation/RateLimitIgnore.java`
-- Source: `ratelimit/handler/RateLimitAspect.java`
-- Source: `ratelimit/keygenerator/RateLimitKeyGenerator.java`, `ratelimit/keygenerator/GlobalRateLimitKeyGenerator.java`, `ratelimit/keygenerator/IdentityRateLimitKeyGenerator.java`
-- Source: `ratelimit/config/RateLimitProperties.java`, `ratelimit/extra/RateLimitPropertiesCollect.java`
-- Source: `repeatable/annotation/Repeatable.java`, `repeatable/annotation/RepeatableIgnore.java`, `repeatable/annotation/EnableRepeatable.java`
-- Source: `repeatable/handler/RepeatAspect.java`, `repeatable/validator/RepeatableValidator.java`, `repeatable/validator/LocalRepeatableValidator.java`
-- Source: `exception/LimitExceptionCode.java`
+- Source: `LimitAutoConfiguration.java`, `ratelimit/handler/RateLimitAspect.java`, `ratelimit/handler/RateLimitExecutor.java`
+- Source: `ratelimit/algorithm/RateLimitAlgorithm.java`, `TokenBucketRateLimitAlgorithm.java`, `SlidingWindowRateLimitAlgorithm.java`, `LeakyBucketRateLimitAlgorithm.java`
+- Source: `ratelimit/keygenerator/RateLimitKeyGenerator.java`, `ratelimit/event/RateLimitTriggeredEvent.java`, `repeatable/annotation/Repeatable.java`

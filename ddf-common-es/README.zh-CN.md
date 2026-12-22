@@ -1,7 +1,6 @@
 # ddf-common-es
 
-> Elasticsearch 依赖集成模块。聚合 `spring-boot-starter-data-elasticsearch` 并提供轻量客户端封装，
-> 作为上层 Elasticsearch 业务模块的基础依赖层。
+> Elasticsearch 依赖集成模块（纯依赖聚合，无自定义 Java 源码与自定义自动配置）。统一引入 Spring Boot 官方 `spring-boot-starter-data-elasticsearch`，版本由 `ddf-common-dependency` BOM 集中管控，便于各业务模块开箱接入 Spring Data Elasticsearch 与官方 Java API Client。
 
 [English](./README.md) · 简体中文
 
@@ -9,13 +8,13 @@
 
 ## 1. 适用场景
 
-`ddf-common-es` 解决的是 **"Elasticsearch 客户端依赖统一管理"** 问题。
+`ddf-common-es` 解决的是 **「多业务模块统一管理 Elasticsearch Spring Boot Starter 依赖版本」** 问题。
 
-| 场景       | 典型问题                              | 模块提供的能力              |
-|----------|-----------------------------------|----------------------|
-| 多模块共用 ES | 各业务模块各自引入 ES 客户端，版本不一致            | 统一版本、统一配置入口          |
-| 全文检索业务   | 需要基于 Spring Data Elasticsearch 开发 | 提供自动配置与客户端封装         |
-| 日志/指标存储  | 业务数据需要写入 ES 索引                    | `EsClient` 简化索引与文档操作 |
+| 场景       | 典型问题                              | 模块提供的能力                                                |
+|----------|-----------------------------------|--------------------------------------------------------|
+| 多模块共用 ES | 各业务模块各自声明 ES 依赖，版本容易漂移            | 统一聚合 `spring-boot-starter-data-elasticsearch`，由 BOM 管控版本 |
+| 全文检索业务   | 需要使用 `ElasticsearchOperations` / `ElasticsearchRepository` | 直接使用 Spring Data Elasticsearch 标准自动配置与 API             |
+| 日志栈解耦    | 不强制排除 `spring-boot-starter-logging` | 保留使用 Logback 的自由；需全局切换 Log4j2 时搭配 `ddf-common-log4j-bom` |
 
 ---
 
@@ -29,121 +28,98 @@
 </dependency>
 ```
 
+传递依赖：
+
+- `org.springframework.boot:spring-boot-starter-data-elasticsearch`
+
+> **Log4j2 提示**：本模块不硬编码排除 `spring-boot-starter-logging`。如果业务工程全量采用 Log4j2（如同时引入了 `ddf-common-log4j` 或 `ddf-common-starter-web`），请在 `<dependencyManagement>` 最前 import `ddf-common-log4j-bom` 以统一屏蔽 Logback，无需在每个模块手动写 `<exclusions>`。
+
 ---
 
 ## 3. 最小化配置
 
-```yaml
-ddf:
-  elasticsearch:
-    host: localhost
-    port: 9200
-```
-
-或直接使用 Spring Boot 标准配置：
-
-```yaml
-spring:
-  elasticsearch:
-    uris: http://localhost:9200
-```
-
----
-
-## 4. 核心 API
-
-### 4.1 EsClient 操作索引
-
-```java
-@Autowired
-private EsClient esClient;
-
-// 创建索引
-esClient.createIndex("order_index");
-
-// 检查索引是否存在
-boolean exists = esClient.indexExists("order_index");
-
-// 删除索引
-esClient.deleteIndex("order_index");
-```
-
-### 4.2 Spring Data Elasticsearch
-
-模块已引入 `spring-boot-starter-data-elasticsearch`，可直接使用 Spring Data 的 Repository 模式：
-
-```java
-@Document(indexName = "products")
-public class Product {
-    @Id
-    private String id;
-    @Field(type = FieldType.Text)
-    private String name;
-    @Field(type = FieldType.Double)
-    private BigDecimal price;
-}
-
-public interface ProductRepository extends ElasticsearchRepository<Product, String> {
-    List<Product> findByNameContaining(String name);
-}
-```
-
----
-
-## 5. 进阶用法 / 扩展点
-
-### 5.1 索引模板与映射
-
-通过 `EsClient` 自定义索引设置和映射：
-
-```java
-esClient.createIndexWithMapping("logs", "{
-  \"mappings\": {
-    \"properties\": {
-      \"timestamp\": { \"type\": \"date\" },
-      \"level\": { \"type\": \"keyword\" },
-      \"message\": { \"type\": \"text\" }
-    }
-  }
-}");
-```
-
-### 5.2 集群配置
+直接使用 Spring Boot 原生 **`spring.elasticsearch.*`** 配置即可：
 
 ```yaml
 spring:
   elasticsearch:
     uris:
-      - http://es-node1:9200
-      - http://es-node2:9200
-      - http://es-node3:9200
+      - http://localhost:9200
+    username: elastic
+    password: your-password
+    connection-timeout: 5s
+    socket-timeout: 30s
 ```
 
 ---
 
-## 6. 与其他模块协作
+## 4. 核心 API 使用指南
 
-| 模块                | 协作方式                 |
-|-------------------|----------------------|
-| 业务模块              | 在本模块之上构建业务索引、查询、聚合逻辑 |
-| `ddf-common-core` | JSON 序列化、日期格式化等工具支撑  |
+引入后可直接使用 Spring Data Elasticsearch 的 `ElasticsearchRepository` 与 `ElasticsearchOperations`（以及底层 `ElasticsearchClient`）：
+
+### 4.1 声明文档与 Repository
+
+```java
+@Document(indexName = "products")
+@Data
+public class ProductDocument {
+
+    @Id
+    private String id;
+
+    @Field(type = FieldType.Text)
+    private String name;
+
+    @Field(type = FieldType.Double)
+    private BigDecimal price;
+}
+
+public interface ProductRepository extends ElasticsearchRepository<ProductDocument, String> {
+    List<ProductDocument> findByNameContaining(String name);
+}
+```
+
+### 4.2 使用 `ElasticsearchOperations` 管理索引与查询
+
+```java
+@Service
+@RequiredArgsConstructor
+public class ProductSearchService {
+
+    private final ElasticsearchOperations elasticsearchOperations;
+
+    public boolean ensureIndex() {
+        IndexOperations indexOps = elasticsearchOperations.indexOps(ProductDocument.class);
+        if (!indexOps.exists()) {
+            indexOps.createWithMapping();
+        }
+        return indexOps.exists();
+    }
+}
+```
 
 ---
 
-## 7. FAQ
+## 5. 与其他模块协作
 
-**Q1：本模块是完整的 ES 业务 SDK 吗？**
-目前主要是依赖层封装和轻量客户端。业务层的索引管理、查询 DSL 封装、聚合逻辑等建议在业务模块或后续专用模块中构建。
-
-**Q2：ES 版本兼容性？**
-模块跟随 Spring Boot 3.x 的 ES 客户端版本。请确保服务端版本与客户端兼容（通常 ES 7.x/8.x 均可）。
-
-**Q3：是否需要额外引入 RestHighLevelClient？**
-Spring Boot 3.x 已迁移到新版 Java API Client，本模块通过 `spring-boot-starter-data-elasticsearch` 自动引入，无需手动添加旧版客户端。
+| 模块                     | 协作方式                                                         |
+|------------------------|--------------------------------------------------------------|
+| `ddf-common-dependency`| 统一声明 Spring Boot / ES 客户端版本                                 |
+| `ddf-common-log4j-bom` | 与 `ddf-common-log4j` 组合使用时，通过 BOM 统一排除 `spring-boot-starter-logging` |
 
 ---
 
-## 8. 参考
+## 6. FAQ
 
-- 源码：`ElasticSearchProperties`、`EsClient`
-- Spring Data Elasticsearch：https://docs.spring.io/spring-data/elasticsearch/reference/
+**Q1：本模块是否包含自定义的 `EsClient` 或 `ddf.elasticsearch.*` 配置？**  
+不包含。本模块是轻量纯依赖聚合模块，直接复用 Spring Boot 3.x 官方 `spring-boot-starter-data-elasticsearch` 与 `spring.elasticsearch.*` 配置，避免重复造轮子。
+
+**Q2：Spring Boot 3.x 是否还需要 `RestHighLevelClient`？**  
+不需要。Spring Boot 3.x 已全面迁移至新版 Elasticsearch Java API Client，本模块通过 `spring-boot-starter-data-elasticsearch` 自动引入。
+
+---
+
+## 7. 参考
+
+- 模块定义：`ddf-common-es/pom.xml`
+- Spring Data Elasticsearch 文档：https://docs.spring.io/spring-data/elasticsearch/reference/

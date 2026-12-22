@@ -1,7 +1,7 @@
 # ddf-common-data-mysql-starter
 
-> MySQL 数据基础设施 starter。统一聚合 `spring-boot-starter-jdbc` + `mysql-connector-j` + `druid-spring-boot-3-starter`，
-> 将数据接入技术栈固化到一个依赖中，业务服务无需手工拼装。
+> MySQL 数据基础设施 starter。统一聚合 `spring-boot-starter-jdbc` + `mysql-connector-j` + `druid-spring-boot-3-starter` + `mybatis-spring-boot-starter` + `pagehelper-spring-boot-starter`，
+> 将数据接入技术栈与 MyBatis PageHelper 分页工具固化到一个依赖中，业务服务无需手工拼装。
 
 [English](./README.md) · 简体中文
 
@@ -16,7 +16,7 @@
 | 新项目启动      | 每次都要手写 jdbc/mysql/druid 三件套依赖                      | 一个 starter 引入全部数据层基础组件                 |
 | 技术栈统一      | 团队各项目 Druid / MySQL 驱动版本不一致                        | 版本在 `ddf-common-dependency` BOM 中集中管理  |
 | Druid 兼容性  | Spring Boot 3.x 下 Druid 的 `usePingMethod` 引发连接检测异常 | 自动设置 `druid.mysql.usePingMethod=false` |
-| MyBatis 集成 | 需要额外引入 MyBatis Spring Boot Starter                 | 已作为传递依赖引入，开箱即用                         |
+| MyBatis 集成 | 需要额外引入 MyBatis / PageHelper Starter             | 已作为传递依赖引入，并提供 `PageHelperUtil` 分页桥接工具     |
 
 > ⚠️ 本模块**不包含** ORM 映射、代码生成或分库分表能力。如需分片，请额外引入 `ddf-common-sharding`。
 
@@ -50,6 +50,7 @@
 - `mysql-connector-j`
 - `druid-spring-boot-3-starter`
 - `mybatis-spring-boot-starter`
+- `pagehelper-spring-boot-starter`
 
 ---
 
@@ -121,12 +122,16 @@ spring:
 2. **MyBatis 就绪**：`SqlSessionFactory`、`SqlSessionTemplate`、`MapperScannerConfigurer` 自动配置
 3. **JDBC Template 就绪**：`JdbcTemplate`、`NamedParameterJdbcTemplate` 可直接 `@Autowired` 使用
 4. **Druid 监控**：访问 `/druid/index.html` 查看连接池状态（需开启 `stat-view-servlet`）
+5. **PageHelper 分页桥接**：内置 `PageHelperUtil`（从 `ddf-common-core` 拆出以保持 core 零 JDBC 依赖），可直接将 MyBatis 查询转为统一 `PageResult<T>`
 
 ```java
 @Mapper
 public interface UserMapper {
     @Select("SELECT * FROM user WHERE id = #{id}")
     User selectById(Long id);
+
+    @Select("SELECT * FROM user WHERE status = #{status}")
+    List<User> listByStatus(Integer status);
 }
 
 @Service
@@ -139,6 +144,16 @@ public class UserService {
 
     public User getById(Long id) {
         return userMapper.selectById(id);
+    }
+
+    public PageResult<UserVO> pageUsers(UserPageRequest request) {
+        // 使用 PageHelperUtil 执行分页并自动完成 PO -> VO 转换
+        return PageHelperUtil.startPage(
+            request,
+            () -> userMapper.listByStatus(request.getStatus()),
+            User.class,
+            UserVO.class
+        );
     }
 
     public List<User> queryByJdbc(String name) {
@@ -248,6 +263,6 @@ spring:
 
 ## 8. 参考
 
-- 源码：`config/DataMysqlAutoConfiguration.java`、`config/DataMysqlProperties.java`
+- 源码：`config/DataMysqlAutoConfiguration.java`、`config/DataMysqlProperties.java`、`util/PageHelperUtil.java`
 - Druid 官方文档：https://github.com/alibaba/druid
 - MyBatis Spring Boot Starter 文档：https://mybatis.org/spring-boot-starter/

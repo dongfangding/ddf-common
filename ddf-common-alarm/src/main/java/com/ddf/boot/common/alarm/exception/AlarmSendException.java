@@ -8,10 +8,21 @@ package com.ddf.boot.common.alarm.exception;
  */
 public class AlarmSendException extends RuntimeException {
 
+    /**
+     * 使用错误描述构造告警投递异常。
+     *
+     * @param message 错误描述
+     */
     public AlarmSendException(String message) {
         super(message);
     }
 
+    /**
+     * 使用错误描述与根因构造告警投递异常。
+     *
+     * @param message 错误描述
+     * @param cause 底层异常根因
+     */
     public AlarmSendException(String message, Throwable cause) {
         super(message, cause);
     }

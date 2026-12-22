@@ -59,10 +59,25 @@ public class LarkAlarmChannel implements AlarmChannel {
     private final LarkTransport transport;
     private final Clock clock;
 
+    /**
+     * 使用系统默认时钟构造飞书告警渠道。
+     *
+     * @param properties 飞书机器人配置属性
+     * @param applicationName 当前应用名称
+     * @param transport 飞书消息传输器
+     */
     public LarkAlarmChannel(LarkProperties properties, String applicationName, LarkTransport transport) {
         this(properties, applicationName, transport, Clock.systemDefaultZone());
     }
 
+    /**
+     * 使用自定义时钟构造飞书告警渠道（便于单元测试固定签名时间戳）。
+     *
+     * @param properties 飞书机器人配置属性
+     * @param applicationName 当前应用名称
+     * @param transport 飞书消息传输器
+     * @param clock 时钟实例
+     */
     public LarkAlarmChannel(LarkProperties properties, String applicationName, LarkTransport transport, Clock clock) {
         this.properties = Objects.requireNonNull(properties, "properties");
         this.applicationName = applicationName;

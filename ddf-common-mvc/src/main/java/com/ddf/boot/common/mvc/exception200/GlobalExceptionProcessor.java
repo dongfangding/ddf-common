@@ -55,6 +55,15 @@ public class GlobalExceptionProcessor {
     private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
 
+    /**
+     * 使用全局默认时钟 {@link DateUtils#CLOCK} 构造全局异常处理器。
+     *
+     * @param globalProperties 全局配置属性
+     * @param i18nMessageResolver 国际化消息解析器
+     * @param exceptionHandlerMapping 可选业务异常映射与接管扩展点
+     * @param environmentHelper 可选环境辅助组件
+     * @param applicationEventPublisher 可选 Spring 事件发布器
+     */
     public GlobalExceptionProcessor(GlobalProperties globalProperties, I18nMessageResolver i18nMessageResolver,
             @Nullable ExceptionHandlerMapping exceptionHandlerMapping,
             @Nullable EnvironmentHelper environmentHelper,
@@ -63,6 +72,16 @@ public class GlobalExceptionProcessor {
                 applicationEventPublisher, DateUtils.CLOCK);
     }
 
+    /**
+     * 使用自定义时钟构造全局异常处理器（便于单元测试固定异常事件时间戳）。
+     *
+     * @param globalProperties 全局配置属性
+     * @param i18nMessageResolver 国际化消息解析器
+     * @param exceptionHandlerMapping 可选业务异常映射与接管扩展点
+     * @param environmentHelper 可选环境辅助组件
+     * @param applicationEventPublisher 可选 Spring 事件发布器
+     * @param clock 时钟实例，不能为空
+     */
     public GlobalExceptionProcessor(GlobalProperties globalProperties, I18nMessageResolver i18nMessageResolver,
             @Nullable ExceptionHandlerMapping exceptionHandlerMapping,
             @Nullable EnvironmentHelper environmentHelper,

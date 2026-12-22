@@ -23,6 +23,11 @@ public class IdGenRegistry {
                 : idGens.stream().filter(IDGen::supportsKey).collect(Collectors.toList());
     }
 
+    /**
+     * 判断当前注册表中是否存在至少一个按业务 key 发号的 {@link IDGen} 策略。
+     *
+     * @return 存在可用 key-based 发号器返回 {@code true}
+     */
     public boolean hasKeyBasedGen() {
         return !idGens.isEmpty();
     }

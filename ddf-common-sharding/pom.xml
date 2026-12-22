@@ -14,9 +14,6 @@
     <version>${revision}</version>
     <name>ddf-common-sharding</name>
     <description>Database sharding module with ShardingSphere-based integration support.</description>
-    <properties>
-        <sharding-jdbc.version>5.4.0</sharding-jdbc.version>
-    </properties>
 
     <dependencies>
         <!-- ShardingSphere 5.4.0 Spring Boot 3.x 适配依赖 -->

@@ -43,6 +43,9 @@ import org.springframework.lang.Nullable;
 @Slf4j
 public class RateLimitExecutor {
 
+    /**
+     * 默认注册的限流执行器 Spring Bean 名称
+     */
     public static final String BEAN_NAME = "rateLimitExecutor";
 
     private final RateLimitProperties rateLimitProperties;

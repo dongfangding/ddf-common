@@ -17,15 +17,24 @@
 
 ### 1. 配置
 
+核心收发配置前缀为 **`customizer.infra.ons`**（`OnsProperties`），多环境控制台前缀为 **`customizer.infra.ons.console`**（`EnvClientProperties`）：
+
 ```yaml
-ddf:
-  ons:
-    access-key: your-access-key
-    secret-key: your-secret-key
-    producer:
-      group-id: "GID_PRODUCER_GROUP"
-    consumer:
-      group-id: "GID_CONSUMER_GROUP"
+customizer:
+  infra:
+    ons:
+      access-key: your-access-key
+      secret-key: your-secret-key
+      name-server-addr: http://your-ons-endpoint.cn-hangzhou.mq-internal.aliyuncs.com:8080
+      producer:
+        timeout-millis: "3000"
+        retry-enabled: false
+        retry-times: 0
+        log-successful-enabled: false
+        log-failure-enabled: true
+      consumer:
+        log-successful-enabled: false
+        log-failure-enabled: true
 ```
 
 ### 2. 发送消息
@@ -147,5 +156,5 @@ public class BatchConsumer extends AbstractBatchOnsMessageListener<OrderEvent> {
 
 1. **顺序消息**：消费失败返回 `Suspend` 会挂起队列，建议做好幂等处理
 2. **批量消费**：一条消息失败会导致整批重试，建议业务层拆分处理
-3. **身份认证**：需要配置阿里云 AccessKey 和 SecretKey
-4. **网络隔离**：阿里云 ONS 有公网和 VPC 内网两种接入方式
+3. **身份认证**：需要配置阿里云 `access-key`、`secret-key` 与 `name-server-addr`
+4. **Web 依赖边界**：`spring-boot-starter-web` 在 `pom.xml` 中为 `<optional>true</optional>`，`OnsConsoleController` 使用 `@ConditionalOnWebApplication` 保护，非 Web 消费者不会被动引入 Servlet 容器

@@ -28,8 +28,17 @@ public enum AlarmRedisKeyEnum implements RedisKeyConstraint {
 
     ;
 
+    /**
+     * Redis Key 模板
+     */
     private final String template;
+    /**
+     * Key 过期时长
+     */
     private final Duration ttl;
+    /**
+     * Redis 数据结构类型
+     */
     private final RedisKeyTypeEnum keyType;
 
     AlarmRedisKeyEnum(String template, Duration ttl, RedisKeyTypeEnum keyType) {

@@ -1,7 +1,8 @@
 # ddf-common-script
 
-> Development helper scripts and offline tools module. Provides Apache POI-based Excel processing capabilities and
-> common DevOps scripts for batch data processing and operations during development.
+> Developer offline utilities and scripts module. Includes a **JavaFX 17** desktop "File Toolbox"
+> (6 panels, including the new **iOS Migration** panel), CLI file archiving/renaming utilities,
+> Apache POI Excel multi-language i18n generators, and local middleware Docker Compose / logging templates.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -9,134 +10,106 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 1. When to Use This Module
 
-`ddf-common-script` solves the **"development process needs batch data processing or ops script support"** problem.
+`ddf-common-script` is a standalone offline utility module for developers and local media/data workflows.
+It registers **no Spring Boot auto-configuration** and is excluded from all starters and Maven Central publishing.
 
-| Scenario                               | Typical Problem                                          | What the Module Provides                            |
-|----------------------------------------|----------------------------------------------------------|-----------------------------------------------------|
-| Batch data import/export               | Need to read/write Excel files for data migration        | Apache POI encapsulation, supports .xlsx read/write |
-| Development environment initialization | Repetitive database initialization and config generation | Scripted batch execution                            |
-| Offline data statistics                | Process local data files without starting the service    | Standalone command-line tool entry                  |
-| Ops script accumulation                | Team ops operations are scattered and hard to reuse      | Unified script directory, version-controlled        |
+| Area                             | Core Components                                          | Purpose                                                                               |
+|----------------------------------|----------------------------------------------------------|---------------------------------------------------------------------------------------|
+| JavaFX Desktop File Toolbox      | `DedupApplication` / `Launcher` (6 panels)               | GUI deduplication, photo/surveillance video archiving, folder compression, video validation, and **safe monthly iOS migration** |
+| CLI File Archiving & Renaming    | `FileRestore`, `FileNamePrefixReplacer`                  | Headless CLI monthly archiving, video archiving, folder compression, recursive file/class prefix replacement |
+| Excel i18n Property Generators   | `ExcelLocalTranslatorHelper` / `...ToDeckApi`            | Read `.xlsx` translation workbooks via Apache POI and incrementally generate `messages*.properties` |
+| Local Middleware & Log Templates | `src/main/resources/middleware-compose/`, `log4j/`, `logback/` | Docker Compose stacks (MySQL, Redis, Nacos, MongoDB, ES, RocketMQ, ZK, MinIO, etc.) and log configs |
 
-> **Note**: This module is **not** in the default Maven Central release set (see `excludeArtifacts` in parent `pom.xml`),
-> and is **not** included in any starter. For use, build locally or configure separately.
-
----
-
-## 2. Maven Dependency
-
-```xml
-<dependency>
-    <groupId>io.github.dongfangding</groupId>
-    <artifactId>ddf-common-script</artifactId>
-    <version>${ddf-common.version}</version>
-</dependency>
-```
+> **Note**: Excluded from Maven Central deployment (`excludeArtifacts` in root `pom.xml`). Do **not** add this module as a runtime dependency of production services.
 
 ---
 
-## 3. Minimum Configuration
+## 2. Module Components
 
-This module has no Spring Boot auto-configuration; use it as a pure utility library. Invoke relevant utility classes directly after adding the dependency.
+### 2.1 JavaFX File Toolbox (`com.ddf.boot.common.script.file.dedup`)
 
----
+The left navigation sidebar provides **6 panels**:
 
-## 4. Core API
+| Panel             | UI Class                 | Core Service / Capabilities                                                                            |
+|-------------------|--------------------------|--------------------------------------------------------------------------------------------------------|
+| File Dedup        | `ui.DedupPanel`          | `DedupService` / `DedupResult`: content-hash duplicate scan keeping higher-priority copies             |
+| Photo Archive     | `ui.PhotoArchivePanel`   | `FileRestore`: archive photos/media into `yyyyMM` folders by capture/modified date                     |
+| Video Archive     | `ui.VideoArchivePanel`   | `FileRestore`: archive surveillance video files                                                        |
+| Folder Compress   | `ui.FolderCompressPanel` | `FileRestore`: consolidate and compress scattered surveillance video folders                           |
+| Video Detect      | `ui.VideoDetectPanel`    | Inspect video directories for anomalies and structural integrity                                       |
+| **iOS Migration** | `ui.IosMigrationPanel`   | `IosMigrationService`: scan & preview by mtime/media type (image/video) → monthly copy → verify physical target & size before batch source deletion |
 
-### 4.1 Read Excel
+Supporting utility: `SafeMoveService` (verifies destination existence after moving files).
 
-```java
-// Read Excel file into data list
-List<List<String>> data = ExcelUtil.readExcel(fileInputStream);
+### 2.2 CLI File Utilities (`com.ddf.boot.common.script.file`)
 
-// Read specified sheet
-List<Map<String, Object>> sheetData = ExcelUtil.readExcel(
-    fileInputStream,
-    0,           // Sheet index
-    true         // Whether to treat the first row as header
-);
-```
+- `FileRestore`: CLI entrypoint supporting `month` (monthly archiving), `video` (surveillance video archiving), and `compress` (directory compression).
+- `FileNamePrefixReplacer`: Recursively renames filename prefixes and corresponding class-name prefixes inside source files.
 
-### 4.2 Write Excel
+### 2.3 Apache POI Excel i18n Generators (`com.ddf.boot.common.script.i18n`)
 
-```java
-// Build headers and data
-List<String> headers = Arrays.asList("ID", "Name", "Status");
-List<List<Object>> rows = Arrays.asList(
-    Arrays.asList(1, "Item A", "Active"),
-    Arrays.asList(2, "Item B", "Inactive")
-);
+- `ExcelLocalTranslatorHelper`: Reads multi-language `.xlsx` sheets and incrementally generates `messages*.properties`.
+- `ExcelLocalTranslatorHelperToDeckApi`: Generates `biz_messages*.properties` from `.xlsx` sheets.
 
-// Write to output stream
-ExcelUtil.writeExcel(outputStream, headers, rows, "Sheet1");
-```
+### 2.4 Local Middleware & Config Templates (`src/main/resources`)
 
-### 4.3 Large Data Write
-
-```java
-// Use SXSSF mode for large datasets (prevents OOM)
-ExcelUtil.writeLargeExcel(
-    outputStream,
-    headers,
-    dataSupplier,    // Data provider, paginated fetch
-    "Sheet1"
-);
-```
+- `middleware-compose/`: Ready-to-use Docker Compose setups for MySQL, Redis, Nacos, MongoDB, Elasticsearch, RocketMQ, ZooKeeper, MinIO, Nginx, and Prometheus/Grafana.
+- `log4j/`, `logback/`: Reference logging templates and notes.
 
 ---
 
-## 5. Advanced Usage / Extension Points
+## 3. Running & Packaging
 
-### 5.1 Custom Cell Styles
-
-```java
-CellStyle style = workbook.createCellStyle();
-style.setFillForegroundColor(IndexedColors.YELLOW.getIndex());
-style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-
-ExcelUtil.writeWithStyle(outputStream, headers, rows, cellStyleMap);
-```
-
-### 5.2 Script Execution
-
-Module scripts are located in `src/main/script/` and can be executed as follows:
+### 3.1 Launch the JavaFX Desktop App
 
 ```bash
-# Database migration script
-sh ddf-common-script/src/main/script/db-migrate.sh
+mvn javafx:run -pl ddf-common-script
+```
 
-# Grant execute permission before running
-chmod +x ddf-common-script/src/main/script/*.sh
+### 3.2 Package Distribution & Native App Image (`jpackage`)
+
+```bash
+# 1. Build distribution folder (ddf-common-script/target/ddf-common-script-dist/)
+mvn clean package -pl ddf-common-script -DskipTests
+
+# 2. Package as a native desktop app using JDK 17+ jpackage
+jpackage --input ddf-common-script/target/ddf-common-script-dist \
+  --main-jar ddf-common-script.jar \
+  --main-class com.ddf.boot.common.script.file.dedup.Launcher \
+  --name DupTool --type app-image --dest .out
+```
+
+### 3.3 Run Headless CLI Archiving
+
+```bash
+java -cp ddf-common-script/target/classes \
+  com.ddf.boot.common.script.file.FileRestore month <sourceDirs(comma-separated)> <outputDir>
 ```
 
 ---
 
-## 6. Interplay with Other Modules
+## 4. iOS Migration Safety Guarantees
 
-| Module                          | How They Cooperate                                        |
-|---------------------------------|-----------------------------------------------------------|
-| `ddf-common-core`               | Utility reuse and foundational support                    |
-| `ddf-common-data-mysql-starter` | Script-generated data can be directly imported into MySQL |
+`IosMigrationService` is hardened for cross-drive / NAS photo & video migrations:
 
----
-
-## 7. FAQ
-
-**Q1: Why is this module not in any starter?**
-`script` is a development helper and offline tool module, not suitable for bundling with business services, so it is excluded from all starter aggregations.
-
-**Q2: Does Excel processing support .xls format?**
-Currently based on Apache POI's `poi-ooxml`, primarily targeting `.xlsx` (Office Open XML). For `.xls` (BIFF8) compatibility, add the `poi` dependency separately.
-
-**Q3: How to avoid OOM when exporting large Excel files?**
-Use the `writeLargeExcel` method, which uses SXSSF streaming under the hood — only a configured number of rows are cached in memory; the rest is written to temporary disk files.
-
-**Q4: How are script files version-controlled?**
-Scripts are placed in the Git repository alongside source code and managed through the Maven module for versioning, ensuring scripts correspond to code versions.
+1. **Nested-directory guard**: `validateTargetDirectory` rejects targets equal to the source directory, nested inside the source directory, or where the source directory is directly a `yyyyMM` child of the target directory.
+2. **Verify-before-delete**: Before deleting any source file, every migrated entry is checked to confirm the destination exists, is **not the same physical file** (`!Files.isSameFile`), and matches exact byte size. Any single check failure aborts the batch without deleting any source files.
+3. **Cross-filesystem mtime tolerance**: Tolerates up to `<= 2000ms` timestamp granularity differences on FAT32/exFAT/SMB, and logs read-only `setLastModifiedTime` failures as warnings without failing an already completed copy.
 
 ---
 
-## 8. References
+## 5. FAQ
 
-- Source: `ExcelUtil` and related script files
-- Apache POI docs: https://poi.apache.org/
+**Q1: Why shouldn't `ddf-common-script` be added to business services?**  
+It bundles JavaFX GUI, Apache POI, and offline script dependencies with no Spring Boot auto-configuration; it is strictly a local desktop/CLI utility module.
+
+**Q2: Why does `jpackage` use `Launcher` instead of `DedupApplication` as `--main-class`?**  
+Launching a subclass of `javafx.application.Application` directly on the non-modular classpath fails the JavaFX runtime launcher check. Delegating through `Launcher.main` ensures compatibility with fat JARs and `jpackage`.
+
+---
+
+## 6. References
+
+- Source: `file/dedup/DedupApplication.java`, `file/dedup/Launcher.java`, `file/dedup/IosMigrationService.java`, `file/dedup/ui/IosMigrationPanel.java`
+- Source: `file/FileRestore.java`, `file/FileNamePrefixReplacer.java`, `i18n/ExcelLocalTranslatorHelper.java`
+- Module guide: [CLAUDE.md](./CLAUDE.md)

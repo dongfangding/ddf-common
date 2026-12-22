@@ -12,8 +12,17 @@ import org.springframework.context.ApplicationEvent;
 @Getter
 public class LogErrorEvent extends ApplicationEvent {
 
+    /**
+     * 错误日志事件载荷
+     */
     private final LogErrorEventPayload payload;
 
+    /**
+     * 构造错误日志事件。
+     *
+     * @param source 事件发布源
+     * @param payload 错误日志事件载荷
+     */
     public LogErrorEvent(Object source, LogErrorEventPayload payload) {
         super(source);
         this.payload = payload;

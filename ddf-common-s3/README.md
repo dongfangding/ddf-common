@@ -121,11 +121,13 @@ public String getDownloadUrl(String objectKey) {
 @Autowired
 private FileUploadHelper fileUploadHelper;
 
-public UploadResult uploadWithThumbnail(MultipartFile image) throws IOException {
-    // Auto-validates image type, generates thumbnail, uploads both original and thumbnail
-    return fileUploadHelper.uploadImage(image, "products/");
+public UploadResult uploadWithThumbnail(MultipartFile image) {
+    // Validates extension/size, enforces safe Content-Type (blocks stored XSS), generates platform/yyyy/MM/dd/identity/uuid key & 200x200 thumbnail
+    return fileUploadHelper.upload("app", "products", image, true);
 }
 ```
+
+> `FileUploadHelper` is conditionally registered by `S3AutoConfiguration` only when `MultipartFile` is on the classpath, and also provides `upload(platform, identity, file, generateThumb, allowVideo)` and `batchUpload(...)`. Non-whitelisted `Content-Type` values (e.g. `text/html`, `image/svg+xml`) automatically fall back to `application/octet-stream` to prevent stored XSS.
 
 ### 4.4 Delete Object
 
@@ -148,26 +150,40 @@ Only configuration changes are needed to switch compatible implementations; zero
 | Alibaba Cloud OSS | `https://oss-cn-hangzhou.aliyuncs.com`  | `false`           |
 | Tencent Cloud COS | `https://cos.ap-guangzhou.myqcloud.com` | `false`           |
 
-### 5.2 Automatic Bucket Creation
+### 5.2 Multi-Bucket & Custom Domain Configuration
 
-The module checks whether the Bucket exists before upload and auto-creates it if missing. To disable:
+In addition to a single `bucket-name`, you can configure multiple buckets via `buckets` (at most one `primary: true`; defaults to the first entry), set `custom-domain` (automatically disables path-style URLs), and adjust `max-file-size` (default 10 MB):
 
 ```yaml
 customizer:
   infra:
     s3:
-      auto-create-bucket: false
+      custom-domain: https://cdn.example.com
+      max-file-size: 20971520             # Max file size in bytes (20 MB)
+      buckets:
+        - bucket-name: prod-public
+          primary: true
+          access-policy: public-read
+        - bucket-name: prod-private
+          primary: false
+          access-policy: private
 ```
 
 ### 5.3 File Type Whitelist
 
-`FileUploadHelper` only allows image types by default. To support documents, videos, etc.:
+`FileUploadHelper` allows common image extensions by default (plus common video extensions when `allowVideo=true`). Override explicitly via `allowed-file-types`:
 
 ```yaml
 customizer:
   infra:
     s3:
-      allowed-file-types: jpg,jpeg,png,gif,pdf,doc,docx,mp4
+      allowed-file-types:
+        - jpg
+        - jpeg
+        - png
+        - gif
+        - pdf
+        - mp4
 ```
 
 ### 5.4 Temporary Credentials (Session Token)
@@ -190,8 +206,7 @@ customizer:
 | Module            | How They Cooperate                                                                                                        |
 |-------------------|---------------------------------------------------------------------------------------------------------------------------|
 | `ddf-common-vps`  | VPS module provides FastDFS file storage; S3 module provides cloud object storage. Choose one by scenario or combine them |
-| `ddf-common-core` | JSON serialization and utility support                                                                                    |
-| `ddf-common-api`  | Response DTO definitions such as `UploadResult`, `PresignedUrlResult`                                                     |
+| `ddf-common-core` | Core utility support (`UploadResult`, `PresignedUrlResult`, and `S3StatObject` are defined directly in `ddf-common-s3`)    |
 
 ---
 

@@ -119,9 +119,13 @@ To avoid collisions when multiple applications share a Redis instance, the conve
 every key with `spring.application.name`:
 
 ```java
-// Assume spring.application.name=user-service
+// Assume spring.application.name=user-service (resolved dynamically on demand, never frozen to "unknown" during early bootstrap)
 String key = ApplicationNamedKeyGenerator.genKey("user", "info", String.valueOf(userId));
 // → user-service:user:info:1001
+
+// Explicit application name (zero Spring container dependency; ideal for constructor-injected modules & unit tests)
+String explicitKey = ApplicationNamedKeyGenerator.genKeyWithApp("order-service", "lock", "1001");
+// → order-service:lock:1001
 
 // Cross-application keys (e.g. global feature flags) use the "global" prefix
 String globalKey = ApplicationNamedKeyGenerator.genKey(true, "config", "feature-flag");
@@ -163,7 +167,7 @@ public enum UserRedisKeyEnum implements RedisKeyConstraint {
 }
 ```
 
-> `RedisKeyConstraint` lives in `ddf-common-core`. See the [core module key conventions](../ddf-common-core/CLAUDE.md).
+> `RedisKeyConstraint` lives in `ddf-common-api` (`com.ddf.boot.common.api.constraint.redis.RedisKeyConstraint`).
 
 ### 4.2 Standard Commands: `RedisCommandHelper`
 
@@ -224,7 +228,9 @@ public void sendSms(String mobile) {
 ```
 
 The response carries the current hit count and the max — handy for showing "remaining attempts" to
-the user.
+the user. Under the hood, `sliderWindowCount.lua` unconditionally renews the key TTL via `PEXPIRE`
+on every write to keep the sliding window accurate. Use `sliderWindowAccessCheckException(...)` when
+you want overflow to throw `BusinessException` directly.
 
 #### 4.3.2 Token Bucket (Hash-backed, no Redisson dependency)
 
@@ -261,16 +267,21 @@ boolean acquired = redisTemplateHelper.leakyBucketRateLimitAcquire(
 );
 ```
 
+> Internally, leaky-bucket throttling uses Redisson 3.52's 4-arg `trySetRate`/`setRate` (with
+> `keepAliveTime` to prevent stale-key leaks) and a bounded local config snapshot cache (max
+> `10,000` keys) to skip redundant remote syncs in steady state. Invalid arguments (blank `key`,
+> non-positive `rate`/`rateIntervalSeconds`/`permits`, or `permits > rate`) throw
+> `IllegalArgumentException`, and blank keys are never prefixed into `rate_limit:null`.
+
 ### 4.4 Counters with Boundary Checks
 
 #### 4.4.1 Increment with TTL (set expiry on first call)
 
 ```java
-// Limit a user to 100 posts per day
-long current = redisTemplateHelper.incrementKeyExpire(
+// Limit a user to 100 posts per day (fixed step +1, sets TTL = 1 day on first increment)
+Long current = redisTemplateHelper.incrementKeyExpire(
     "user:post-count:" + LocalDate.now(),
-    1,                      // step
-    86400                   // set TTL = 1 day on first increment
+    86400L                  // TTL in seconds
 );
 if (current > 100) {
     throw new BusinessException("Daily post limit reached");
@@ -283,31 +294,30 @@ The Lua script below guarantees that exceeding the limit also rolls back the inc
 concurrent traffic:
 
 ```java
-HashIncrementCheckResponse resp = redisTemplateHelper.hashIncreaseCheck(
+AccessLimitResponse resp = redisTemplateHelper.hashIncreaseCheck(
     "user:quota:" + userId,
     "monthly-export",
-    1,
-    50    // monthly export ceiling = 50
+    1L,
+    50L,                    // monthly export ceiling = 50
+    86400L * 30             // TTL in seconds
 );
-if (!resp.isSuccess()) {
-    throw new BusinessException(
-        "Monthly export limit (" + resp.getLimitValue() + ") reached");
+if (resp.isLimited()) {
+    throw new BusinessException("Monthly export limit reached");
 }
 ```
 
-#### 4.4.3 Increment That Throws on Overflow
-
-When hitting the ceiling should immediately abort the business flow, use the `*CheckException`
-variants:
+#### 4.4.3 Atomic String Counter with Ceiling
 
 ```java
-redisTemplateHelper.stringIncrWithLimitCheckException(
+AccessLimitResponse resp = redisTemplateHelper.stringIncrWithLimit(
     "ip:attempt:" + clientIp,
-    1,
-    10,                              // ceiling = 10
-    300,                             // TTL = 300 seconds
-    ErrorCodeEnum.LOGIN_TOO_FREQUENT // BusinessException thrown on overflow
+    1L,                     // increment step
+    10L,                    // ceiling = 10
+    300L                    // TTL = 300 seconds
 );
+if (resp.isLimited()) {
+    throw new BusinessException(BaseErrorCallbackCode.REQUEST_TOO_MANY);
+}
 ```
 
 ### 4.5 Safe Delete (CAS-style)
@@ -315,39 +325,43 @@ redisTemplateHelper.stringIncrWithLimitCheckException(
 Avoid the classic "read → compare → delete" race:
 
 ```java
-boolean removed = redisTemplateHelper.stringDeleteWithCheckValue(
+Boolean removed = redisTemplateHelper.stringDeleteWithCheckValue(
     "session:" + sessionId, expectedToken);
-boolean hashRemoved = redisTemplateHelper.hashDeleteWithCheckValue(
+// Returns 1 when matched and deleted, 0 when missing or mismatched
+Integer hashRemoved = redisTemplateHelper.hashDeleteWithCheckValue(
     "user:lock", userId, expectedOwner);
 ```
 
 ### 4.6 Business Leaderboards (Stable Order on Score Ties)
 
 The helper ships a set of zset utilities that handle the classic "tie-break by submit time" problem
-by packing milliseconds into the fractional part of the score:
+using the fractional portion of the score:
 
 ```java
-// Earlier submissions rank higher when scores tie
-redisTemplateHelper.zSetAddWithMaxCheckSupportBiz(
-    ZSetAddDoubleWithMaxCheckCommand.builder()
-        .key("leaderboard:weekly")
-        .member("user:1001")
-        .score(99.5)
-        .build()
-);
+// Write: updates ranking ZSet + detail Hash + aggregate sum key
+ZSetAddDoubleWithMaxCheckCommand command = new ZSetAddDoubleWithMaxCheckCommand();
+command.setRankingKey("leaderboard:weekly");
+command.setDetailKey("leaderboard:weekly:detail");
+command.setSumKey("leaderboard:weekly:sum");
+command.setElement("user:1001");
+command.setScore(BigDecimal.valueOf(99.5));
+command.setScoreFactory(100);
+command.setExpireSeconds(86400L * 7);
+redisTemplateHelper.zSetAddWithMaxCheckSupportBiz(command);
 
 // Top N
-ZRevRangeBizRankingResponse top = redisTemplateHelper.zSetRevRangeBizRankingQuery(
-    ZRevRangeBizRankingQuery.builder()
-        .key("leaderboard:weekly")
-        .start(0L)
-        .end(9L)
-        .build()
-);
+ZRevRangeBizRankingQuery query = new ZRevRangeBizRankingQuery();
+query.setRankingKey("leaderboard:weekly");
+query.setDetailKey("leaderboard:weekly:detail");
+query.setSumKey("leaderboard:weekly:sum");
+query.setStartIndex(0L);
+query.setEndIndex(9L);
+query.setScoreFactory(100);
+ZRevRangeBizRankingResponse top = redisTemplateHelper.zSetRevRangeBizRankingQuery(query);
 
-// Rank around a target user (3 above + target + 3 below)
-RankResponse around = redisTemplateHelper.rankAround(
-    "leaderboard:weekly", "user:1001", 3);
+// Rank around a target user (3 above + target + 3 below; enlargeMultiple must be 1 or a multiple of 10)
+List<RankResponse> around = redisTemplateHelper.rankAround(
+    "leaderboard:weekly", "user:1001", 3, 3, 1);
 ```
 
 ### 4.7 Bloom Filter
@@ -457,13 +471,15 @@ The module ships 30+ scripts already:
 
 ## 6. Interplay with Other Modules
 
-| Module                      | How They Cooperate                                                                                                                                   |
-|-----------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `ddf-common-core`           | Supplies `RedisKeyConstraint`, `BusinessException`, `SpringContextHolder` (used by `ApplicationNamedKeyGenerator` to read `spring.application.name`) |
-| `ddf-common-limit`          | Annotation-based rate limiting (`@RateLimit`) delegates to `RedisTemplateHelper.sliderWindowAccess`                                                  |
-| `ddf-common-alarm`          | Alarm dedup / suppression windows rely on `AlarmRedisKeyEnum` + `hashIncreaseCheck`                                                                  |
-| `ddf-common-authentication` | Token / captcha storage; login-failure counters typically use `stringIncrWithLimitCheckException`                                                    |
-| `ddf-common-mq`             | Cross-instance broadcasts can ride on `RedisTopic` instead of pulling in a full message broker                                                       |
+| Module                        | How They Cooperate                                                                                                                               |
+|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`              | Provides `RedisKeyConstraint` and `BusinessException`                                                                                            |
+| `ddf-common-core`             | Provides `SpringContextHolder` (used dynamically by `ApplicationNamedKeyGenerator` to resolve `spring.application.name`)                         |
+| `ddf-common-limit`            | `@RateLimit` algorithms delegate to `tokenBucketRateLimitAcquire`, `sliderWindowAccess`, and `leakyBucketRateLimitAcquire`                       |
+| `ddf-common-alarm`            | Alarm silence dedup (`ALARM_SILENCE_WINDOW` / `setIfAbsent`) and daily channel quota (`CHANNEL_DAILY_QUOTA` / `stringIncrWithLimit`)             |
+| `ddf-common-captcha`          | Supplies `RedisTemplateHelper` for atomic Lua answer/token verification when `cache-type: redis`                                                 |
+| `ddf-common-stomp`            | Cross-instance STOMP broadcasts via `RedisTopic` + `ApplicationNamedKeyGenerator` app-isolated topics; token auth via `RedisCommandHelper`       |
+| `ddf-common-distributed-lock` | Supplies the `RedissonClient` bean required by Redis distributed locks                                                                           |
 
 ---
 

@@ -1,7 +1,8 @@
 # ddf-common-ids-service
 
-> Distributed ID generation service module. Supports both Snowflake and Segment modes,
-> providing high-performance, highly available globally unique IDs for distributed systems.
+> Distributed ID generation service module. Inspired by Meituan Leaf, providing both **Snowflake** and
+> **Database Double-Buffer Segment** modes, with batch allocation, composite IDs, Snowflake decoding,
+> and pluggable `WorkerIdAssigner` and `IDGen` extension points.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -9,14 +10,15 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 1. When to Use This Module
 
-`ddf-common-ids-service` solves the **"how to generate globally unique IDs in distributed environments"** problem.
+`ddf-common-ids-service` solves **"globally unique, high-throughput, extensible ID generation in distributed systems"**.
 
-| Scenario                      | Typical Problem                                  | What the Module Provides                                  |
-|-------------------------------|--------------------------------------------------|-----------------------------------------------------------|
-| Sharded database primary keys | Auto-increment IDs conflict after sharding       | Snowflake generates globally unique, trend-increasing IDs |
-| Order number generation       | Need short, ordered, non-repeating order numbers | Segment mode allocates in batches by business code        |
-| High-concurrency writes       | Database auto-increment becomes a bottleneck     | Local cache of ID segments reduces DB access              |
-| Data migration                | ID conflicts after merging multiple data centers | Snowflake isolates via data-center bits                   |
+| Scenario             | Typical Problem                                        | What This Module Provides                                                 |
+|----------------------|--------------------------------------------------------|---------------------------------------------------------------------------|
+| Distributed PKs      | Sharded databases cannot rely on auto-increment IDs    | Lock-free 64-bit trend-increasing Snowflake IDs                           |
+| Order / serial IDs   | Need strictly increasing, readable IDs per business    | DB segment mode (double-buffer async preload isolated by `biz_tag`)       |
+| Bulk imports/writes  | Per-record ID generation creates overhead              | `getSnowflakeIds` / `getSegmentIds` (up to `10,000` per batch)            |
+| Hybrid IDs           | Need both a Snowflake ID and a business sequence ID    | `getMultiId` / `getMultiIds` composite API                                |
+| Ops diagnostics      | Need to inspect timestamp/node or segment buffer state | `decodeSnowflakeId` + `getSegmentCache` / `getDb`                         |
 
 ---
 
@@ -30,130 +32,173 @@ English · [简体中文](./README.zh-CN.md)
 </dependency>
 ```
 
+Key transitive dependencies:
+
+- `ddf-common-core`
+- `org.mybatis:mybatis` (reads/updates `leaf_alloc` using the application's Spring `DataSource`)
+- Apache Curator (`curator-framework`, `curator-client`, `curator-recipes`, used by the default `ZkWorkerIdAssigner`)
+
 ---
 
 ## 3. Minimum Configuration
 
-### Snowflake mode
+All properties live under **`customizer.infra.ids`** (`IdsProperties`):
 
 ```yaml
 customizer:
   infra:
     ids:
-      snowflakeEnable: true
-      beginTimestamp: 1609430400000
-      zkAddress: 127.0.0.1:2181
-      port: 2181
+      name: customizer.infra.ids         # ZK persistent path & local workerId cache prefix
+      begin-timestamp: 1609430400000     # Snowflake epoch timestamp in ms (default 2021-01-01 00:00:00)
+      zk-address: localhost:2181         # ZooKeeper address (supports cluster list)
+      port: 2181                         # Instance identifier port (for distinguishing pseudo-cluster nodes)
+      snowflake-enable: true             # Enable Snowflake mode (default false)
+      segment-enable: true               # Enable DB segment mode (default false)
 ```
 
-### Segment mode
-
-```yaml
-customizer:
-  infra:
-    ids:
-      segmentEnable: true
-      # Segment mode requires a data source; configure DB connection
-```
+> When `segment-enable: true`, the module reuses the application's Spring `DataSource` and reads/updates the `leaf_alloc` table (`biz_tag`, `max_id`, `step`, `fill_Length`, `description`, `update_time`).
 
 ---
 
-## 4. Core API
+## 4. Core API Guide
 
-### 4.1 Snowflake ID
+### 4.1 Snowflake Generation & Decoding
 
 ```java
 @Autowired
 private IdsApi idsApi;
 
-// Single ID
-String id = idsApi.getSnowflakeId();   // e.g. 1785643298765432123
+// Single Snowflake ID
+String id = idsApi.getSnowflakeId();
 
-// Batch IDs
+// Batch Snowflake IDs (max 10,000 per call)
 List<String> ids = idsApi.getSnowflakeIds(100);
+
+// Decode timestamp, workerId, and sequence from a Snowflake ID
+DecodeSnowflakeIdData decoded = idsApi.decodeSnowflakeId(id);
 ```
 
-### 4.2 Segment ID
+### 4.2 Segment Mode, Composite IDs & Diagnostics
 
 ```java
-// Single ID by business type
-String orderId = idsApi.getSegmentId("order");
+// Single segment ID (key maps to biz_tag in leaf_alloc)
+String orderSeq = idsApi.getSegmentId("order");
 
-// Batch IDs
-List<String> orderIds = idsApi.getSegmentIds("order", 100);
+// Batch segment IDs (max 10,000 per call)
+List<String> orderSeqs = idsApi.getSegmentIds("order", 100);
 
-// Using business code enum
-String id = idsApi.getSegmentId(BizCode.ORDER);
+// Fetch segment ID + Snowflake ID together
+IdsMultiData multiId = idsApi.getMultiId("order");
+IdsMultiListData multiIds = idsApi.getMultiIds("order", 50);
+
+// Diagnostics: inspect in-memory segment buffers and DB allocations
+Map<String, SegmentBufferView> cache = idsApi.getSegmentCache();
+List<LeafAlloc> dbAllocs = idsApi.getDb();
 ```
+
+> Calling a disabled generator fails fast with `BusinessException` (`IDS_009` when Snowflake is disabled, `IDS_005` when Segment is disabled).
+
+### 4.3 Snowflake Bit Layout
+
+```text
+| 1-bit sign | 41-bit timestamp delta | 10-bit workerId | 12-bit sequence |
+|     0      |        41 bits         |     10 bits     |     12 bits     |
+```
+
+- **Sign bit (1 bit)**: always `0` (positive values)
+- **Timestamp delta (41 bits)**: milliseconds since `begin-timestamp` (~69 years)
+- **Worker ID (10 bits)**: range `0 ~ 1023` (up to 1,024 nodes), assigned by `WorkerIdAssigner`
+- **Sequence (12 bits)**: up to `4,096` IDs per millisecond per worker
 
 ---
 
 ## 5. Advanced Usage / Extension Points
 
-### 5.1 Algorithm comparison
+### 5.1 Custom `WorkerIdAssigner` (Remove ZooKeeper Coupling)
 
-| Feature           | Snowflake                         | Segment                                      |
-|-------------------|-----------------------------------|----------------------------------------------|
-| Dependency        | Zookeeper                         | Database                                     |
-| Performance       | Extremely high (local generation) | High (local segment cache)                   |
-| Ordering          | Trend-increasing                  | Strictly increasing                          |
-| Suitable for      | High concurrency, distributed     | Medium concurrency, strict continuity needed |
-| Clock sensitivity | Sensitive (needs handling)        | Not sensitive                                |
-
-### 5.2 Snowflake structure
-
-```
-| 1 sign bit | 41 timestamp bits | 5 data-center bits | 5 worker bits | 12 sequence bits |
-```
-
-- Timestamp range: ~69 years
-- Data centers: 32
-- Workers: 32 per data center
-- Sequence: 4096 per millisecond
-
-### 5.3 Custom segment table
-
-Segment mode can use a custom `IDAllocDao` to plug in your own segment allocation table:
+By default, `ZkWorkerIdAssigner` is registered when `snowflake-enable: true`. Register your own `WorkerIdAssigner` bean to source node IDs from Kubernetes StatefulSets, a database, or a static configuration:
 
 ```java
 @Component
-public class CustomIDAllocDao implements IDAllocDao {
+public class StaticWorkerIdAssigner implements WorkerIdAssigner {
+
     @Override
-    public SegmentBuffer getBuffer(String bizTag) {
-        // Query segment from custom table
+    public long assignWorkerId() {
+        // Return a workerId in [0, 1023]
+        return 1L;
     }
 }
 ```
+
+### 5.2 Custom `IDGen` Strategy (Routed by `IdGenRegistry`)
+
+Implement `IDGen` and register it as a Spring bean; `IdGenRegistry` collects key-based implementations via `supportsKey()` and routes requests via `supports(String key)`:
+
+```java
+@Component
+public class CustomPrefixIDGen implements IDGen {
+
+    @Override
+    public boolean supportsKey() {
+        return true; // true for key-based generators; false for keyless generators like Snowflake
+    }
+
+    @Override
+    public boolean supports(String key) {
+        return key != null && key.startsWith("custom:");
+    }
+
+    @Override
+    public Result get(String key) {
+        return new Result(nextId(key), Status.SUCCESS);
+    }
+
+    @Override
+    public ResultList list(String key, int number) {
+        return new ResultList(nextIds(key, number), Status.SUCCESS);
+    }
+
+    @Override
+    public boolean init() {
+        return true;
+    }
+}
+```
+
+### 5.3 Explicit Spring Lifecycle Management
+
+`IdsServiceAutoConfiguration` manages generator lifecycles explicitly: `SegmentIDGenImpl` uses `initMethod = "init", destroyMethod = "destroy"` (gracefully shutting down background buffer-refresh threads on exit) and `SnowflakeIDGenImpl` uses `initMethod = "init"`.
 
 ---
 
 ## 6. Interplay with Other Modules
 
-| Module                          | How They Cooperate                                            |
-|---------------------------------|---------------------------------------------------------------|
-| `ddf-common-zookeeper`          | Snowflake depends on ZK to allocate worker machine IDs        |
-| `ddf-common-data-mysql-starter` | Segment mode depends on DB to store segments                  |
-| `ddf-common-core`               | Time utilities, concurrency utilities, and other fundamentals |
+| Module                          | How They Cooperate                                                               |
+|---------------------------------|----------------------------------------------------------------------------------|
+| `ddf-common-core`               | Provides core utilities and exception support                                    |
+| `ddf-common-data-mysql-starter` | Provides the Spring `DataSource` consumed by `IDAllocDaoImpl` in segment mode    |
+| `ddf-common-api`                | Supplies `BusinessException`                                                     |
 
 ---
 
 ## 7. FAQ
 
-**Q1: How does Snowflake handle clock rollback?**
-If a clock rollback exceeding 5ms is detected, the module throws an exception. It is recommended to use NTP with alerting configured.
+**Q1: How does Snowflake handle clock rollback?**  
+Rollbacks within 5 ms wait briefly for the clock to catch up; rollbacks exceeding 5 ms throw `BusinessException` (`CLOCK_BACK`) to prevent duplicate IDs.
 
-**Q2: Are segment-mode IDs wasted?**
-Possibly. Each time `step` IDs are fetched from the database and cached locally; unused segments at application restart are lost.
+**Q2: Why do segment IDs skip numbers after an application restart?**  
+Segment mode prefetches ranges of size `leaf_alloc.step` into memory double-buffers. Unconsumed numbers in memory are discarded on restart — an expected trade-off for high throughput.
 
-**Q3: Can both modes be enabled at the same time?**
-Yes. Business code can choose `getSnowflakeId()` or `getSegmentId()` depending on the scenario.
+**Q3: How should I choose between Snowflake and Segment mode?**  
+Choose **Snowflake** for maximum throughput with zero DB write load; choose **Segment** when you need strictly monotonic sequences, configurable step sizes, or zero-padded lengths (`fill_Length`).
 
-**Q4: What open-source designs influenced this module?**
-Inspired by Meituan Leaf, adapted and integrated into the current project.
+**Q4: What is the maximum batch size per call?**  
+`getSnowflakeIds`, `getSegmentIds`, and `getMultiIds` all enforce a maximum of `10,000` IDs per call.
 
 ---
 
 ## 8. References
 
-- Source: `IdsApi`, `SnowflakeIDGenImpl`, `SegmentIDGenImpl`
-- Leaf docs: https://github.com/Meituan-Dianping/Leaf
+- Source: `api/IdsApi.java`, `api/impl/IdsApiImpl.java`, `config/IdsServiceAutoConfiguration.java`, `config/properties/IdsProperties.java`
+- Source: `service/IDGen.java`, `service/IdGenRegistry.java`, `service/impl/snowflake/WorkerIdAssigner.java`, `service/impl/snowflake/SnowflakeIDGenImpl.java`, `service/impl/segment/SegmentIDGenImpl.java`
+- Meituan Leaf architecture: https://tech.meituan.com/2017/04/21/mt-leaf.html

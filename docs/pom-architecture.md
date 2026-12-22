@@ -2,7 +2,7 @@
 
 [English](./pom-architecture.md) | [中文](./pom-architecture.zh-CN.md)
 
-This document explains the responsibilities and inheritance relationships of ddf-common's three POM modules, and how release plugins are maintained in a single place while being reused by internal modules and external consumers.
+This document explains the responsibilities and inheritance relationships of ddf-common's four POM modules, and how release plugins are maintained in a single place while being reused by internal modules and external consumers.
 
 ## Overview
 
@@ -14,21 +14,24 @@ ddf-common-parent (standalone pom, published to Central on release)
   └─ release profile: source / javadoc / gpg / central-publishing (single source of truth)
        │
        ├─ ddf-common (aggregator root pom, parent = ddf-common-parent)
-       │    ├─ <modules>: ddf-common-parent, ddf-common-dependency, and all business modules
+       │    ├─ <modules>: ddf-common-parent, ddf-common-dependency, ddf-common-log4j-bom, and all business modules
        │    ├─ imports ddf-common-dependency BOM + internal optional baseline spring-cloud-context
        │    ├─ pluginManagement: spring-boot / enforcer / jar / dependency / surefire
        │    └─ business modules (core, mvc, redis ...) have parent = ddf-common
        │
-       └─ ddf-common-dependency (BOM, parent = ddf-common-parent, pure dependencyManagement)
+       ├─ ddf-common-dependency (main BOM, parent = ddf-common-parent, pure dependencyManagement)
+       │
+       └─ ddf-common-log4j-bom (optional Log4j2 switch BOM, parent = ddf-common-parent, excludes spring-boot-starter-logging only)
 ```
 
-## Responsibilities of the Three POMs
+## Responsibilities of the Four POMs
 
 | pom | Responsibility | External role |
 |---|---|---|
 | `ddf-common-parent` | Unified compiler config (compiler + lombok/configuration-metadata processors), release plugins, flatten, shared metadata (license / scm / developers), release profile, `spring-boot.version` baseline | Optional: external projects inherit build config via `<parent>` |
 | `ddf-common` | Module aggregation, day-to-day pluginManagement, enforcer environment checks, internal optional baseline (`spring-cloud-context`) | Published alongside business modules as their `<parent>` (not recommended for direct external inheritance) |
-| `ddf-common-dependency` | Dependency version management (BOM), including all public module coordinates | The only entry point for external `import` |
+| `ddf-common-dependency` | Dependency version management (main BOM), including all public module coordinates | Main entry point for external version `import` |
+| `ddf-common-log4j-bom` | Optional Log4j2 BOM: overrides `spring-boot-starter` to globally exclude `spring-boot-starter-logging` | Optional: import before main BOM for full-project Log4j2 without per-dependency exclusions (see `ddf-common-log4j/README.md`) |
 
 ## Why the duplication problem is solved here
 
@@ -93,5 +96,5 @@ See [Publishing to Maven Central](./releasing-to-maven-central.md) and [Versioni
 1. Release plugins (javadoc / gpg / central-publishing / flatten) AND the compiler configuration are maintained ONLY in `ddf-common-parent`. Do not copy them into the root pom or the BOM.
 2. To bump the version, change the `revision` property in `ddf-common-parent` only (single source of truth for the whole repository); the same applies to `spring-boot.version`.
 3. Never add `ddf-common-parent` to `excludeArtifacts`: the BOM's parent points to it, and Central must be able to resolve the same version of the parent when external users import the BOM, otherwise resolution fails.
-4. Keep `ddf-common-dependency` as pure dependencyManagement; do not add build / plugins to it.
+4. Keep `ddf-common-dependency` and `ddf-common-log4j-bom` as pure dependencyManagement inheriting directly from `ddf-common-parent` (never `ddf-common`); do not add build / plugins to them.
 5. Keep `ddf-common-parent` as the first entry in the aggregator's `<modules>` so the release reactor always includes it.

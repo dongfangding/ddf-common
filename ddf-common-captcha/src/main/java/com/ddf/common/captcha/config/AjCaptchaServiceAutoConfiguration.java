@@ -29,6 +29,12 @@ import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.lang.Nullable;
 import org.springframework.util.FileCopyUtils;
 
+/**
+ * AJ-Captcha 核心 {@link CaptchaService} 装配配置：负责加载滑块/点选底图资源并初始化主/辅验证码服务实例。
+ *
+ * @author Snowball
+ * @version 1.0
+ */
 @Configuration
 @Slf4j
 public class AjCaptchaServiceAutoConfiguration {

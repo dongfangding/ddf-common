@@ -129,14 +129,33 @@ public class AlarmMessage {
      */
     @Value
     public static class Field {
+        /**
+         * 字段标签名称
+         */
         String label;
+        /**
+         * 字段展示值（为 {@code null} 时归一化为 {@code "-"}）
+         */
         String value;
 
+        /**
+         * 构造键值对字段并规范化空值。
+         *
+         * @param label 字段标签名称
+         * @param value 字段展示值
+         */
         public Field(String label, String value) {
             this.label = label == null ? "" : label;
             this.value = value == null ? "-" : value;
         }
 
+        /**
+         * 静态工厂方法：快速构造键值对字段。
+         *
+         * @param label 字段标签名称
+         * @param value 字段展示值
+         * @return 不可变字段对象
+         */
         public static Field of(String label, String value) {
             return new Field(label, value);
         }
@@ -147,10 +166,26 @@ public class AlarmMessage {
      */
     @Value
     public static class Section {
+        /**
+         * 区块标题
+         */
         String title;
+        /**
+         * 区块条目行列表
+         */
         List<String> items;
+        /**
+         * 区块键值对行列表（每行可包含多个并排展示的 {@link Field}）
+         */
         List<List<Field>> fieldRows;
 
+        /**
+         * 构造不可变结构化区块（自动过滤 {@code null} 元素并做防御性拷贝）。
+         *
+         * @param title 区块标题
+         * @param items 条目行列表
+         * @param fieldRows 键值对行列表
+         */
         public Section(String title, List<String> items, List<List<Field>> fieldRows) {
             this.title = title;
             this.items = copyNonNull(items);
@@ -168,14 +203,34 @@ public class AlarmMessage {
             }
         }
 
+        /**
+         * 构造仅包含条目行列表的内容区块。
+         *
+         * @param title 区块标题
+         * @param items 条目行列表
+         * @return 不可变内容区块
+         */
         public static Section ofItems(String title, List<String> items) {
             return new Section(title, items, Collections.emptyList());
         }
 
+        /**
+         * 构造仅包含键值对行的内容区块。
+         *
+         * @param title 区块标题
+         * @param fieldRows 键值对行列表
+         * @return 不可变内容区块
+         */
         public static Section ofFieldRows(String title, List<List<Field>> fieldRows) {
             return new Section(title, Collections.emptyList(), fieldRows);
         }
 
+        /**
+         * 构造仅含标题的分组头区块。
+         *
+         * @param title 区块标题
+         * @return 不可变标题区块
+         */
         public static Section heading(String title) {
             return new Section(title, Collections.emptyList(), Collections.emptyList());
         }

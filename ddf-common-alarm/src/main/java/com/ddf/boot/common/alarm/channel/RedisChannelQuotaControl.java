@@ -22,10 +22,21 @@ public class RedisChannelQuotaControl implements ChannelQuotaControl {
     private final RedisTemplateHelper redisTemplateHelper;
     private final Clock clock;
 
+    /**
+     * 使用全局默认时钟 {@link DateUtils#CLOCK} 构造渠道每日配额控制器。
+     *
+     * @param redisTemplateHelper Redis 辅助组件
+     */
     public RedisChannelQuotaControl(RedisTemplateHelper redisTemplateHelper) {
         this(redisTemplateHelper, DateUtils.CLOCK);
     }
 
+    /**
+     * 使用指定时钟构造渠道每日配额控制器（便于单元测试固定自然日）。
+     *
+     * @param redisTemplateHelper Redis 辅助组件
+     * @param clock 用于计算当日日期分片的时钟
+     */
     public RedisChannelQuotaControl(RedisTemplateHelper redisTemplateHelper, Clock clock) {
         this.redisTemplateHelper = Objects.requireNonNull(redisTemplateHelper, "redisTemplateHelper");
         this.clock = Objects.requireNonNull(clock, "clock");

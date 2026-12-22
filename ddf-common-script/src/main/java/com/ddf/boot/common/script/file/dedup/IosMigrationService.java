@@ -370,14 +370,35 @@ public class IosMigrationService {
         return null;
     }
 
+    /**
+     * 执行单文件拷贝并尝试保留原始文件属性（不覆盖已有目标文件；子类或测试可覆写以模拟 IO 行为）。
+     *
+     * @param source 源文件路径
+     * @param target 目标文件路径
+     * @throws IOException 拷贝失败时抛出
+     */
     protected void copyFile(Path source, Path target) throws IOException {
         Files.copy(source, target, StandardCopyOption.COPY_ATTRIBUTES);
     }
 
+    /**
+     * 读取指定路径的最后修改时间（子类或测试可覆写）。
+     *
+     * @param path 目标路径
+     * @return 文件最后修改时间
+     * @throws IOException 读取失败时抛出
+     */
     protected FileTime readLastModifiedTime(Path path) throws IOException {
         return Files.getLastModifiedTime(path);
     }
 
+    /**
+     * 回写指定路径的最后修改时间（子类或测试可覆写）。
+     *
+     * @param path 目标路径
+     * @param time 待写入的最后修改时间
+     * @throws IOException 写入失败时抛出
+     */
     protected void writeLastModifiedTime(Path path, FileTime time) throws IOException {
         Files.setLastModifiedTime(path, time);
     }

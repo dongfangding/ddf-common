@@ -28,6 +28,7 @@ It is not a runnable business application template. It is intended to be a reusa
 - `ddf-common-mvc`
 - `ddf-common-authentication`
 - `ddf-common-limit`
+- `ddf-common-log4j`
 
 ### 2. Infrastructure Layer
 
@@ -51,6 +52,7 @@ It is not a runnable business application template. It is intended to be a reusa
 - `ddf-common-mqtt`
 - `ddf-common-mqtt-client`
 - `ddf-common-websocket`
+- `ddf-common-stomp`
 - `ddf-common-netty-broker`
 - `ddf-common-third-party`
 - `ddf-common-s3`
@@ -62,6 +64,7 @@ It is not a runnable business application template. It is intended to be a reusa
 ### 4. Aggregation And Dependency Management Layer
 
 - `ddf-common-dependency`
+- `ddf-common-log4j-bom`
 - `ddf-common-starter-web`
 - `ddf-common-starter-default`
 
@@ -73,7 +76,7 @@ It is not a runnable business application template. It is intended to be a reusa
 |-----------------------------|---------------------------------------------------------------------------------------------------------------------------------|
 | `ddf-common-api`            | Shared constants, context models, validation contracts, common enums, base interfaces, and reusable DTO conventions.            |
 | `ddf-common-core`           | Core utilities, cache and crypto support, global properties, event models, and foundational supporting components.              |
-| `ddf-common-mvc`            | MVC auto-configuration, unified response wrapping, global exception handling, filters, access logs, and web foundation support. |
+| `ddf-common-mvc`            | MVC auto-configuration, global exception handling, i18n, `@RequestSign` verification, filters, and repeatable body caching. |
 | `ddf-common-authentication` | Authentication filters, token validation extension points, authentication properties, and login-state cache integration.        |
 | `ddf-common-limit`          | Rate limiting and repeat-submission protection, including annotations, aspects, key generators, and related configuration.      |
 
@@ -84,7 +87,7 @@ It is not a runnable business application template. It is intended to be a reusa
 | `ddf-common-redis`              | Redis and Redisson auto-configuration, cache manager support, local cache support, and Redis helper utilities.                          |
 | `ddf-common-distributed-lock`   | Distributed lock implementations based on Redis and Zookeeper.                                                                          |
 | `ddf-common-log4j`              | Log4j2 logging integration support.                                                                                                     |
-| `ddf-common-data-mysql-starter` | Aggregates JDBC, MySQL, and Druid as the MySQL data-access starter.                                                                     |
+| `ddf-common-data-mysql-starter` | Aggregates JDBC, MySQL, Druid, MyBatis, PageHelper, and `PageHelperUtil` as the MySQL data-access starter. |
 | `ddf-common-governance-starter` | Aggregates Mail, Actuator, and Prometheus registry support as the entry point for governance, alerting, and observability capabilities. |
 | `ddf-common-sharding`           | Sharding auto-configuration and rule packaging.                                                                                         |
 | `ddf-common-zookeeper`          | Zookeeper listeners, monitoring support, and related helpers.                                                                           |
@@ -103,6 +106,7 @@ It is not a runnable business application template. It is intended to be a reusa
 | `ddf-common-mqtt`         | Core MQTT client connectivity, publishing support, and related connection settings.                              |
 | `ddf-common-mqtt-client`  | Higher-level topic and message model abstractions on top of `ddf-common-mqtt`.                                   |
 | `ddf-common-websocket`    | WebSocket configuration, handshake support, message handling, and related business support points.               |
+| `ddf-common-stomp`        | STOMP over WebSocket endpoint, Redis `im_token` authentication, and cross-instance Redis Pub/Sub broadcasting.   |
 | `ddf-common-netty-broker` | Netty-based broker or message proxy samples and foundational implementation.                                     |
 | `ddf-common-third-party`  | Third-party integration utilities, currently focused on Alibaba Cloud OSS and SMS support.                       |
 | `ddf-common-s3`           | Object storage abstractions compatible with the S3 protocol.                                                     |
@@ -116,6 +120,7 @@ It is not a runnable business application template. It is intended to be a reusa
 | Module                       | Description                                                                                        |
 |------------------------------|----------------------------------------------------------------------------------------------------|
 | `ddf-common-dependency`      | Centralized dependency version management suitable for BOM import.                                 |
+| `ddf-common-log4j-bom`       | Optional pure-POM BOM imported before the main BOM to exclude Logback across all `spring-boot-starter-*` globally. |
 | `ddf-common-starter-web`     | Aggregates common web foundation modules as the starting point for lightweight web services.       |
 | `ddf-common-starter-default` | Aggregates web, MySQL, governance, and other baseline capabilities for standard business services. |
 
@@ -187,6 +192,7 @@ Aggregated modules:
 - `ddf-common-mvc`
 - `ddf-common-authentication`
 - `ddf-common-limit`
+- `ddf-common-log4j`
 
 Typical scenarios:
 
@@ -201,6 +207,8 @@ Aggregated dependencies:
 - `spring-boot-starter-jdbc`
 - `mysql-connector-j`
 - `druid-spring-boot-3-starter`
+- `mybatis-spring-boot-starter`
+- `pagehelper-spring-boot-starter`
 
 Unified configuration prefix:
 
@@ -210,7 +218,7 @@ customizer:
     mysql:
       enabled: true
       druid:
-        usePingMethod: false
+        use-ping-method: false
 ```
 
 ### `ddf-common-governance-starter`

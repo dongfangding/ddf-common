@@ -41,10 +41,21 @@ public class TableNotifyImpl implements TableNotify {
     private final AlarmDispatcher alarmDispatcher;
     private final Supplier<String> mappingCodeSupplier;
 
+    /**
+     * 构造分表巡检通知实现（未指定路由键时走渠道默认 {@code bizResource} 配置）。
+     *
+     * @param alarmDispatcher 统一告警分发器
+     */
     public TableNotifyImpl(AlarmDispatcher alarmDispatcher) {
         this(alarmDispatcher, () -> null);
     }
 
+    /**
+     * 构造分表巡检通知实现，并支持动态提供业务资源路由键 {@code mappingCode}。
+     *
+     * @param alarmDispatcher 统一告警分发器
+     * @param mappingCodeSupplier 可选业务资源路由键提供器
+     */
     public TableNotifyImpl(AlarmDispatcher alarmDispatcher, Supplier<String> mappingCodeSupplier) {
         this.alarmDispatcher = Objects.requireNonNull(alarmDispatcher, "alarmDispatcher must not be null");
         this.mappingCodeSupplier = mappingCodeSupplier != null ? mappingCodeSupplier : () -> null;

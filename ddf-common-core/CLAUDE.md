@@ -117,7 +117,7 @@ public class MyTokenGenerator implements TokenGenerator {
 }
 ```
 
-> `TokenUtil` 已 `@Deprecated`，内部委托给 `TokenGenerator`，新代码请注入 `TokenGenerator` 使用。
+> 请统一注入 `TokenGenerator`（默认实现 `DefaultTokenGenerator`）进行 Token 签发、解析与续期。
 
 ### 认证事件
 

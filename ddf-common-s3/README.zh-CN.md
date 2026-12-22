@@ -120,11 +120,13 @@ public String getDownloadUrl(String objectKey) {
 @Autowired
 private FileUploadHelper fileUploadHelper;
 
-public UploadResult uploadWithThumbnail(MultipartFile image) throws IOException {
-    // 自动校验图片类型、生成缩略图、上传原图和缩略图
-    return fileUploadHelper.uploadImage(image, "products/");
+public UploadResult uploadWithThumbnail(MultipartFile image) {
+    // 自动校验扩展名/大小、过滤危险 Content-Type（防存储型 XSS）、按 platform/yyyy/MM/dd/identity/uuid 命名并生成 200x200 缩略图
+    return fileUploadHelper.upload("app", "products", image, true);
 }
 ```
+
+> `FileUploadHelper` 仅在 classpath 存在 `MultipartFile`（Web 环境）时由 `S3AutoConfiguration` 条件注册，还提供 `upload(platform, identity, file, generateThumb, allowVideo)` 与 `batchUpload(...)`。为防止存储型 XSS，非白名单 `Content-Type`（如 `text/html`、`image/svg+xml`）会自动回退为 `application/octet-stream`。
 
 ### 4.4 删除对象
 
@@ -147,26 +149,40 @@ s3Api.delete(objectKey);
 | 阿里云 OSS | `https://oss-cn-hangzhou.aliyuncs.com`  | `false`           |
 | 腾讯云 COS | `https://cos.ap-guangzhou.myqcloud.com` | `false`           |
 
-### 5.2 Bucket 自动创建
+### 5.2 多 Bucket 与自定义域名配置
 
-模块默认会在上传前检查 Bucket 是否存在，不存在时自动创建。如需关闭：
+除单 Bucket（`bucket-name`）外，还支持通过 `buckets` 配置多 Bucket（至多指定一个 `primary: true`，未指定时默认取第一个），以及 `custom-domain`（配置后自动切换非 path-style URL）与 `max-file-size`（默认 10MB）：
 
 ```yaml
 customizer:
   infra:
     s3:
-      auto-create-bucket: false
+      custom-domain: https://cdn.example.com
+      max-file-size: 20971520             # 单文件最大 20MB（字节）
+      buckets:
+        - bucket-name: prod-public
+          primary: true
+          access-policy: public-read
+        - bucket-name: prod-private
+          primary: false
+          access-policy: private
 ```
 
 ### 5.3 文件类型白名单
 
-`FileUploadHelper` 默认只放行图片类型；如需支持文档、视频等，显式配置：
+`FileUploadHelper` 默认放行常见图片扩展名（`allowVideo=true` 时额外放行常见视频扩展名）；如需自定义扩展名集合，显式配置 `allowed-file-types`：
 
 ```yaml
 customizer:
   infra:
     s3:
-      allowed-file-types: jpg,jpeg,png,gif,pdf,doc,docx,mp4
+      allowed-file-types:
+        - jpg
+        - jpeg
+        - png
+        - gif
+        - pdf
+        - mp4
 ```
 
 ### 5.4 临时凭证（Session Token）
@@ -188,9 +204,8 @@ customizer:
 
 | 模块                | 协作方式                                            |
 |-------------------|-------------------------------------------------|
-| `ddf-common-vps`  | VPS 模块提供 FastDFS 文件存储；S3 模块提供云对象存储，可按场景二选一或组合使用 |
-| `ddf-common-core` | JSON 序列化、工具类支撑                                  |
-| `ddf-common-api`  | `UploadResult`、`PresignedUrlResult` 等响应 DTO 定义  |
+| `ddf-common-vps`  | VPS 模块提供 FastDFS 文件存储；S3 模块提供云对象存储，可按场景二选一或组合使用         |
+| `ddf-common-core` | 工具类支撑（`UploadResult`、`PresignedUrlResult`、`S3StatObject` 位于本模块自身） |
 
 ---
 

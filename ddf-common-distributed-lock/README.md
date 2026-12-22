@@ -2,7 +2,7 @@
 
 > Distributed locking module. Provides dual implementations based on Redis (Redisson) and Zookeeper (Curator),
 > supporting blocking / non-blocking acquisition, watchdog auto-renewal, and failure callbacks.
-> Application services depend on this module directly, or pull it in transitively through `ddf-common-starter-default`.
+> Add this module explicitly as needed; `redisson` is `<optional>true</optional>`, so ZK-only consumers do not pull in Redis/Redisson.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -24,7 +24,7 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 2. Maven Dependency
 
-Depend on this module directly (not included in `starter-web`; must be explicit):
+Depend on this module explicitly (not bundled in `starter-web` or `starter-default`):
 
 ```xml
 <dependency>
@@ -34,20 +34,10 @@ Depend on this module directly (not included in `starter-web`; must be explicit)
 </dependency>
 ```
 
-Or through the default starter:
+Implementation dependency boundaries:
 
-```xml
-<dependency>
-    <groupId>io.github.dongfangding</groupId>
-    <artifactId>ddf-common-starter-default</artifactId>
-    <version>${ddf-common.version}</version>
-</dependency>
-```
-
-Implementation requirements:
-
-- **Redis lock**: depends on `redisson` (`RedissonClient` bean provided by `ddf-common-redis`)
-- **ZK lock**: depends on `curator-recipes`; the module initializes its own Curator client
+- **Redis lock**: `org.redisson:redisson` is declared `<optional>true</optional>`, and `RedisLockConfiguration` is guarded by `@ConditionalOnClass(RedissonClient.class)` + `@ConditionalOnBean(RedissonClient.class)`. To use Redis locks, also add `ddf-common-redis` (or supply your own `RedissonClient` bean)
+- **ZK lock**: depends on `curator-recipes` and initializes its own Curator client; works standalone without Redis or Redisson
 
 ---
 
@@ -273,10 +263,9 @@ private DistributedLock zkLock;
 
 | Module                       | How They Cooperate                                                                                            |
 |------------------------------|---------------------------------------------------------------------------------------------------------------|
-| `ddf-common-redis`           | Redis lock depends on the `RedissonClient` bean, usually provided by `ddf-common-redis`                       |
+| `ddf-common-redis`           | Required when using Redis locks to supply the `RedissonClient` bean (`redisson` is optional)                  |
 | `ddf-common-zookeeper`       | ZK lock depends on Curator client; if `ddf-common-zookeeper` is present, its `CuratorFramework` can be reused |
-| `ddf-common-api`             | Exception taxonomy: `LockingAcquireException`, `LockingBusinessException`, `LockingReleaseException`          |
-| `ddf-common-starter-default` | This module is included in the default starter; no extra dependency needed                                    |
+| `ddf-common-starter-default` | Does not bundle this module; layer `ddf-common-distributed-lock` on top when needed                           |
 
 ---
 

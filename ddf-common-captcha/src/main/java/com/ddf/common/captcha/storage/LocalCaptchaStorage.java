@@ -19,6 +19,9 @@ import org.apache.commons.lang3.StringUtils;
  */
 public class LocalCaptchaStorage implements CaptchaStorage {
 
+    /**
+     * 本地验证码缓存默认最大条目数上限（防内存无限增长）
+     */
     public static final int DEFAULT_MAX_SIZE = 10_000;
     private static final int CLEANUP_INTERVAL = 64;
 
@@ -29,18 +32,37 @@ public class LocalCaptchaStorage implements CaptchaStorage {
     private final Clock clock;
     private final int maxSize;
 
+    /**
+     * 使用系统 UTC 时钟与默认容量上限 {@link #DEFAULT_MAX_SIZE} 构造本地验证码存储。
+     */
     public LocalCaptchaStorage() {
         this(Clock.systemUTC(), DEFAULT_MAX_SIZE);
     }
 
+    /**
+     * 使用指定时钟与默认容量上限构造本地验证码存储（便于单元测试控制过期时间）。
+     *
+     * @param clock 时钟实例
+     */
     public LocalCaptchaStorage(Clock clock) {
         this(clock, DEFAULT_MAX_SIZE);
     }
 
+    /**
+     * 使用系统 UTC 时钟与指定容量上限构造本地验证码存储。
+     *
+     * @param maxSize 最大缓存条目数，必须大于 0
+     */
     public LocalCaptchaStorage(int maxSize) {
         this(Clock.systemUTC(), maxSize);
     }
 
+    /**
+     * 使用指定时钟与容量上限构造本地验证码存储。
+     *
+     * @param clock 时钟实例
+     * @param maxSize 最大缓存条目数，必须大于 0
+     */
     public LocalCaptchaStorage(Clock clock, int maxSize) {
         this.clock = Objects.requireNonNull(clock, "clock");
         if (maxSize <= 0) {

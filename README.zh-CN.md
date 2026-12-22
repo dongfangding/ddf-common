@@ -28,6 +28,7 @@
 - `ddf-common-mvc`
 - `ddf-common-authentication`
 - `ddf-common-limit`
+- `ddf-common-log4j`
 
 ### 2. 基础设施层
 
@@ -51,6 +52,7 @@
 - `ddf-common-mqtt`
 - `ddf-common-mqtt-client`
 - `ddf-common-websocket`
+- `ddf-common-stomp`
 - `ddf-common-netty-broker`
 - `ddf-common-third-party`
 - `ddf-common-s3`
@@ -62,6 +64,7 @@
 ### 4. 聚合与依赖管理层
 
 - `ddf-common-dependency`
+- `ddf-common-log4j-bom`
 - `ddf-common-starter-web`
 - `ddf-common-starter-default`
 
@@ -73,7 +76,7 @@
 |-----------------------------|-----------------------------------------------|
 | `ddf-common-api`            | 提供公共常量、上下文、约束定义、通用枚举、基础接口与部分通用 DTO/约定。        |
 | `ddf-common-core`           | 提供核心工具类、缓存与加密基础能力、全局属性、事件模型、基础组件支撑。           |
-| `ddf-common-mvc`            | 提供 MVC 自动配置、统一响应包装、全局异常处理、过滤器、访问日志等 Web 基础能力。 |
+| `ddf-common-mvc`            | 提供 MVC 自动配置、全局异常处理、国际化、`@RequestSign` 验签、过滤器与请求体缓存等 Web 基础能力。 |
 | `ddf-common-authentication` | 提供认证过滤器、Token 校验扩展、认证配置和登录态缓存接入。              |
 | `ddf-common-limit`          | 提供限流与防重复提交能力，包括注解、切面、Key 生成器和相关配置。            |
 
@@ -84,7 +87,7 @@
 | `ddf-common-redis`              | 提供 Redis/Redisson 自动配置、缓存管理器、本地缓存、Redis 扩展工具。 |
 | `ddf-common-distributed-lock`   | 提供基于 Redis 和 Zookeeper 的分布式锁实现。               |
 | `ddf-common-log4j`              | 提供 Log4j2 基础日志能力接入。                           |
-| `ddf-common-data-mysql-starter` | 聚合 JDBC、MySQL、Druid，作为 MySQL 数据访问 starter 使用。 |
+| `ddf-common-data-mysql-starter` | 聚合 JDBC、MySQL、Druid、MyBatis、PageHelper 及 `PageHelperUtil`，作为 MySQL 数据访问 starter 使用。 |
 | `ddf-common-governance-starter` | 聚合 Mail 和 Actuator，提供基础治理、告警和可观测能力入口。         |
 | `ddf-common-sharding`           | 提供分库分表自动配置与规则封装。                              |
 | `ddf-common-zookeeper`          | 提供 Zookeeper 监听、监控与相关辅助能力。                    |
@@ -103,6 +106,7 @@
 | `ddf-common-mqtt`         | 提供 MQTT 基础客户端、连接配置、发布能力与扩展监听。         |
 | `ddf-common-mqtt-client`  | 基于 `ddf-common-mqtt` 提供更上层的话题与消息模型封装。 |
 | `ddf-common-websocket`    | 提供 WebSocket 相关配置、握手、消息处理和业务支撑能力。     |
+| `ddf-common-stomp`        | 提供 STOMP over WebSocket 端点、`im_token` 认证与基于 Redis 的跨实例集群广播能力。 |
 | `ddf-common-netty-broker` | 提供基于 Netty 的 Broker/消息代理示例和基础实现。      |
 | `ddf-common-third-party`  | 提供第三方扩展能力，当前主要包含阿里云 OSS、短信等封装。        |
 | `ddf-common-s3`           | 提供兼容 S3 协议的对象存储能力封装。                  |
@@ -116,6 +120,7 @@
 | 模块                           | 功能说明                            |
 |------------------------------|---------------------------------|
 | `ddf-common-dependency`      | 统一管理项目内部依赖版本，适合作为 BOM 使用。       |
+| `ddf-common-log4j-bom`       | 可选纯 POM BOM，置于主 BOM 前导入即可全局排除所有 `spring-boot-starter-*` 传递的 Logback，零排除切换 Log4j2。 |
 | `ddf-common-starter-web`     | 聚合 Web 常用基础模块，适合作为轻量 Web 服务的起点。 |
 | `ddf-common-starter-default` | 聚合 Web、MySQL、治理等常规业务服务基础能力。     |
 
@@ -187,6 +192,7 @@
 - `ddf-common-mvc`
 - `ddf-common-authentication`
 - `ddf-common-limit`
+- `ddf-common-log4j`
 
 适用场景：
 
@@ -201,6 +207,8 @@
 - `spring-boot-starter-jdbc`
 - `mysql-connector-j`
 - `druid-spring-boot-3-starter`
+- `mybatis-spring-boot-starter`
+- `pagehelper-spring-boot-starter`
 
 统一配置前缀：
 
@@ -210,7 +218,7 @@ customizer:
     mysql:
       enabled: true
       druid:
-        usePingMethod: false
+        use-ping-method: false
 ```
 
 ### `ddf-common-governance-starter`

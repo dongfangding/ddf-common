@@ -43,6 +43,7 @@ CI 工作流：`.github/workflows/ci.yml`（编译 + 关键 starter smoke test�
 
 ```
 聚合 / 依赖管理层    ddf-common-dependency (BOM)
+                    ddf-common-log4j-bom (可选 Log4j2 切换 BOM)
                     ddf-common-starter-web
                     ddf-common-starter-default
         ↑

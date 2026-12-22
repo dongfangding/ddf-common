@@ -46,21 +46,23 @@ This starter aggregates three lower-level starters:
 
 ### 3.1 `ddf-common-starter-web` (Web foundation)
 
-| Sub-module         | Core Capability                                                                                   |
-|--------------------|---------------------------------------------------------------------------------------------------|
-| `ddf-common-api`   | Uniform response `ResponseData`, business exception `BusinessException`, error-code system        |
-| `ddf-common-core`  | Utilities (Hutool/Guava/Fastjson2), encryption, Snowflake IDs, local cache, thread pools          |
-| `ddf-common-mvc`   | Global exception handling, auto response wrapping, Jackson config, user context `UserContextUtil` |
-| `ddf-common-limit` | Token-bucket rate limiting `@RateLimit`, anti-replay `@Repeatable`                                |
-| `ddf-common-log4j` | Log4j2 + Disruptor async logging (Logback excluded)                                               |
+| Sub-module                  | Core Capability                                                                                          |
+|-----------------------------|----------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`            | Uniform response `ResponseData`, business exception `BusinessException`, error-code system               |
+| `ddf-common-core`           | Utilities (Hutool/Guava/Fastjson2), encryption, Snowflake IDs, local cache, thread pools                 |
+| `ddf-common-mvc`            | Global exception handling (`GlobalExceptionProcessor`), i18n, `@RequestSign`, repeatable body caching    |
+| `ddf-common-authentication` | AES token interceptor, anti-replay signing, `UserContextUtil`, pluggable `TokenCache` (`@EnableAuthenticate`) |
+| `ddf-common-limit`          | Token-bucket / sliding-window / leaky-bucket `@RateLimit`, anti-replay `@Repeatable` (pulls `ddf-common-redis`) |
+| `ddf-common-log4j`          | Log4j2 + Disruptor async logging (pair with `ddf-common-log4j-bom` to replace Logback globally)          |
 
 ### 3.2 `ddf-common-data-mysql-starter` (Data access)
 
-| Capability            | Description                                                               |
-|-----------------------|---------------------------------------------------------------------------|
-| JDBC + MySQL driver   | `spring-boot-starter-jdbc` + `mysql-connector-j`                          |
-| Druid connection pool | `druid-spring-boot-3-starter`, includes `usePingMethod` compatibility fix |
-| MyBatis               | `mybatis-spring-boot-starter`                                             |
+| Capability            | Description                                                                        |
+|-----------------------|------------------------------------------------------------------------------------|
+| JDBC + MySQL driver   | `spring-boot-starter-jdbc` + `mysql-connector-j`                                   |
+| Druid connection pool | `druid-spring-boot-3-starter`, defaults `usePingMethod` to `false` for compatibility |
+| MyBatis               | `mybatis-spring-boot-starter`                                                      |
+| PageHelper pagination | `pagehelper-spring-boot-starter` + `PageHelperUtil` pagination bridge              |
 
 ### 3.3 `ddf-common-governance-starter` (Governance)
 
@@ -93,7 +95,7 @@ customizer:
     mysql:
       enabled: true
       druid:
-        use-ping-method: true
+        use-ping-method: false
   governance:
     mail:
       enabled: true
@@ -101,16 +103,17 @@ customizer:
 
 > If `spring.mail.*` is not configured, `MailService` will not be registered. Importing the starter remains safe and will not fail.
 
-### 4.2 Uniform response format (out of the box)
+### 4.2 Uniform response format (explicit `ResponseData`)
+
+Controllers explicitly return `ResponseData.success(...)` (no implicit response-body auto-wrapping, preserving file downloads, Actuator endpoints, and third-party webhook contracts):
 
 ```java
 @RestController
 public class UserController {
 
     @GetMapping("/users/{id}")
-    public User getUser(@PathVariable Long id) {
-        return userService.getById(id);
-        // Actual output: {"code":200,"message":"success","data":{"id":1,...}}
+    public ResponseData<User> getUser(@PathVariable Long id) {
+        return ResponseData.success(userService.getById(id));
     }
 }
 ```
@@ -158,7 +161,7 @@ public class AlertService {
     private MailService mailService;
 
     public void sendAlert(String message) {
-        mailService.sendSimpleMail("admin@example.com", "System Alert", message);
+        mailService.sendMimeMail(new String[]{"admin@example.com"}, "System Alert", message);
     }
 }
 ```
@@ -199,9 +202,36 @@ Need database?
 </dependency>
 ```
 
-### 5.3 Exclude Log4j2 and restore Logback
+### 5.3 Logging Stack: Global Log4j2 Lock-in or Restoring Logback
 
-If your business prefers Spring Boot's default Logback:
+#### Recommended: Lock Log4j2 Globally with `ddf-common-log4j-bom`
+
+If your application declares additional official `spring-boot-starter-*` dependencies alongside `ddf-common-starter-default`, Maven's nearest-definition mediation may re-introduce `spring-boot-starter-logging` (Logback). Import **`ddf-common-log4j-bom` before `ddf-common-dependency`** in `<dependencyManagement>` to globally neutralize Logback across all Spring Boot starters:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.dongfangding</groupId>
+            <artifactId>ddf-common-log4j-bom</artifactId>
+            <version>${ddf-common.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.dongfangding</groupId>
+            <artifactId>ddf-common-dependency</artifactId>
+            <version>${ddf-common.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+```
+
+#### Optional: Exclude Log4j2 and Restore Logback
+
+If your business prefers Spring Boot's default Logback (without importing `ddf-common-log4j-bom`):
 
 ```xml
 <dependency>
@@ -227,30 +257,32 @@ And restore the default logging starter:
 
 ### 5.4 Customize thread-pool metric scanning
 
-`ThreadPoolMetricsBinder` defaults to scanning bean names matching `*Pool*` for `ExecutorService` instances.
-To extend matching rules:
+`ThreadPoolMetricsBinder` defaults to matching bean names ending in `*Executor`, `*Pool`, or `*Scheduler`. To customize scan patterns:
 
 ```yaml
 customizer:
   governance:
     observability:
-      thread-pool-patterns:
-        - "*Pool*"
-        - "*Executor*"
+      thread-pool:
+        include-bean-name-patterns:
+          - "*Pool*"
+          - "*Executor*"
+        exclude-bean-name-patterns:
+          - "applicationTaskExecutor"
 ```
 
 ---
 
 ## 6. Interplay with Other Modules
 
-| Module                          | How They Cooperate                                                    |
-|---------------------------------|-----------------------------------------------------------------------|
-| `ddf-common-starter-web`        | The web foundation layer inside `starter-default`                     |
-| `ddf-common-data-mysql-starter` | The data layer inside `starter-default`                               |
-| `ddf-common-governance-starter` | The governance layer inside `starter-default`                         |
-| `ddf-common-redis`              | Can be layered on top for Redis cache and distributed lock primitives |
-| `ddf-common-distributed-lock`   | Can be layered on top for Redisson / Zookeeper distributed locks      |
-| `ddf-common-authentication`     | Can be layered on top for AES token authentication enhancement        |
+| Module                          | How They Cooperate                                                               |
+|---------------------------------|----------------------------------------------------------------------------------|
+| `ddf-common-starter-web`        | Web foundation inside `starter-default` (includes auth, limit, and Log4j2)       |
+| `ddf-common-data-mysql-starter` | Data layer inside `starter-default` (JDBC/MySQL/Druid/MyBatis/PageHelper)        |
+| `ddf-common-governance-starter` | Governance layer inside `starter-default` (Mail + Actuator thread-pool metrics)  |
+| `ddf-common-log4j-bom`          | Import first in `<dependencyManagement>` to lock Log4j2 globally                 |
+| `ddf-common-distributed-lock`   | Layer on top for Redisson / Zookeeper distributed locks                          |
+| `ddf-common-ids-service`        | Layer on top for Snowflake / segment distributed ID generation                   |
 
 ---
 
@@ -258,8 +290,8 @@ customizer:
 
 **Q1: What's the difference between `starter-default` and `starter-web`?**
 
-- `starter-web` = Web fundamentals (API + Core + MVC + Limit + Log4j2)
-- `starter-default` = `starter-web` + MySQL data layer + governance (Mail + Actuator thread-pool metrics)
+- `starter-web` = Web fundamentals (API + Core + MVC + Authentication + Limit + Log4j2)
+- `starter-default` = `starter-web` + MySQL data layer (incl. PageHelper) + governance (Mail + Actuator thread-pool metrics)
 
 **Q2: I don't want Druid; how do I switch to HikariCP?**
 `ddf-common-data-mysql-starter` imports Druid by default. To use HikariCP:

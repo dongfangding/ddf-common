@@ -45,6 +45,13 @@ public class ZkWorkerIdAssigner implements WorkerIdAssigner, DisposableBean {
         return workerId;
     }
 
+    /**
+     * 创建 {@link SnowflakeZookeeperHolder} 实例的扩展钩子（便于子类覆写或单元测试注入替身）。
+     *
+     * @param ip 当前节点 IP
+     * @param idsProperties 发号服务配置属性
+     * @return ZooKeeper 节点持有者实例
+     */
     protected SnowflakeZookeeperHolder createHolder(String ip, IdsProperties idsProperties) {
         return new SnowflakeZookeeperHolder(ip, idsProperties);
     }

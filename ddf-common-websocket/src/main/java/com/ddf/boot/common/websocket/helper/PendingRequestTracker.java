@@ -26,6 +26,9 @@ import org.apache.commons.lang3.StringUtils;
 @Slf4j
 public class PendingRequestTracker {
 
+    /**
+     * 未配置或配置非法时回退的默认同步等待超时毫秒数
+     */
     public static final long DEFAULT_BLOCK_MILLIS = 10_000L;
 
     private final WebSocketProperties webSocketProperties;

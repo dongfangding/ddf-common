@@ -13,7 +13,7 @@
 
 | 场景               | 典型问题                            | 本 starter 提供的能力         |
 |------------------|---------------------------------|-------------------------|
-| 纯 Web 网关 / BFF 层 | 只需要接口转发、统一响应格式、全局异常处理           | API 协议 + MVC 拦截器 + 响应包装 |
+| 纯 Web 网关 / BFF 层 | 只需要接口转发、统一响应格式、全局异常处理           | API 协议（`ResponseData`）+ MVC 全局异常处理 |
 | 配置中心 / 注册中心客户端   | 不需要持久化存储，只需暴露管理端点               | Core 工具 + 限流保护          |
 | 文件处理 / 计算型微服务    | 业务逻辑轻，不依赖数据库                    | 线程池、加密、ID 生成、本地缓存       |
 | 已有独立数据层的业务       | 数据层用其他技术栈（如 MongoDB、PostgreSQL） | Web 基础能力，数据层自行选择        |
@@ -47,7 +47,7 @@
 | `ddf-common-mvc`            | 全局异常处理（`GlobalExceptionProcessor`）、国际化（`I18nMessageResolver`）、请求验签（`@RequestSign`）、请求体缓存 | `MvcAutoConfiguration`            |
 | `ddf-common-authentication` | AES Token 认证拦截器、签名校验、用户上下文 `UserContextUtil`、可替换 `TokenCache`                                  | `AuthenticationAutoConfiguration` |
 | `ddf-common-limit`          | 令牌桶/滑动窗口/漏桶限流（`@RateLimit`）、防重复提交（`@Repeatable`）、限流 Key 生成器扩展                           | `LimitAutoConfiguration`          |
-| `ddf-common-log4j`          | Log4j2 + Disruptor 异步日志 + `ErrorInterceptorAppender`，已排除 Spring Boot 默认 Logback                  | 无（依赖替换）                          |
+| `ddf-common-log4j`          | Log4j2 + Disruptor 异步日志 + `ErrorInterceptorAppender`（建议在业务 BOM 最前搭配 `ddf-common-log4j-bom`） | 无（依赖替换）                          |
 
 **不包含的能力**：
 
@@ -63,15 +63,15 @@
 
 ### 4.1 统一响应格式
 
-Controller 方法返回任意对象，会被自动包装为 `ResponseData`：
+Controller 显式返回 `ResponseData.success(...)`（框架不做隐式响应体自动包装，避免破坏文件下载、Actuator 与三方回调格式）：
 
 ```java
 @RestController
 public class DemoController {
 
     @GetMapping("/hello")
-    public String hello() {
-        return "world";   // 实际输出: {"code":200,"message":"成功","data":"world"}
+    public ResponseData<String> hello() {
+        return ResponseData.success("world");
     }
 }
 ```
@@ -150,14 +150,18 @@ String imei = UserContextUtil.getImei();
 
 ### 5.3 自定义限流 Key 生成器
 
-实现 `RateLimitKeyGenerator` 接口并注册为 Spring Bean，即可替换默认的全局/身份限流 Key 策略：
+实现 `RateLimitKeyGenerator` 接口并注册为 Spring Bean，即可在内置的全局 / 身份 / IP 维度之外扩展自定义限流 Key 策略：
 
 ```java
-@Component
+@Component("customRateLimitKeyGenerator")
 public class CustomRateLimitKeyGenerator implements RateLimitKeyGenerator {
     @Override
-    public String generate(String className, String methodName, Object[] args) {
-        return "custom:" + className + ":" + methodName;
+    public String generateKey(JoinPoint joinPoint, RateLimit annotation, RateLimitProperties properties) {
+        return ApplicationNamedKeyGenerator.genKey(
+            getPrefix(),
+            AopUtil.getJoinPointClass(joinPoint).getName(),
+            AopUtil.getJoinPointMethod(joinPoint).getName()
+        );
     }
 }
 ```
@@ -168,9 +172,32 @@ public class CustomRateLimitKeyGenerator implements RateLimitKeyGenerator {
 @RateLimit(keyGenerator = "customRateLimitKeyGenerator", max = 50, rate = 60)
 ```
 
-### 5.4 排除 Log4j2 恢复 Logback
+### 5.4 日志栈选择：全局锁定 Log4j2 或恢复 Logback
 
-如果业务更倾向使用 Spring Boot 默认的 Logback，排除 `ddf-common-log4j`：
+若业务工程同时额外引入了其他官方 `spring-boot-starter-*`，建议在 `<dependencyManagement>` 中将 **`ddf-common-log4j-bom` 放在 `ddf-common-dependency` 之前**，一次彻底阻止 Logback 回流：
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>io.github.dongfangding</groupId>
+            <artifactId>ddf-common-log4j-bom</artifactId>
+            <version>${ddf-common.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.dongfangding</groupId>
+            <artifactId>ddf-common-dependency</artifactId>
+            <version>${ddf-common.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+```
+
+如果业务更倾向使用 Spring Boot 默认的 Logback（不引入 `ddf-common-log4j-bom`），排除 `ddf-common-log4j`：
 
 ```xml
 <dependency>
@@ -203,8 +230,8 @@ public class CustomRateLimitKeyGenerator implements RateLimitKeyGenerator {
 | `ddf-common-data-mysql-starter` | 追加数据库能力，与 `starter-web` 互补        |
 | `ddf-common-governance-starter` | 追加 Mail + Actuator 治理能力           |
 | `ddf-common-starter-default`    | 聚合了 `starter-web` + 数据库 + 治理，是完整版 |
-| `ddf-common-redis`              | 如需 Redis 缓存 / 分布式锁，单独引入           |
-| `ddf-common-distributed-lock`   | 如需分布式锁，单独引入                       |
+| `ddf-common-log4j-bom`          | 在 `<dependencyManagement>` 最前 import，全局彻底替换 Logback |
+| `ddf-common-distributed-lock`   | 如需分布式锁，单独引入（已由 `ddf-common-limit` 传递提供 `ddf-common-redis`） |
 
 ---
 

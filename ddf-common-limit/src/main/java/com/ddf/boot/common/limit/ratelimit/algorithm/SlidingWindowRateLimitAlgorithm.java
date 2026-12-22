@@ -13,6 +13,9 @@ import java.util.Objects;
  */
 public class SlidingWindowRateLimitAlgorithm implements RateLimitAlgorithm {
 
+    /**
+     * 滑动窗口限流算法标识与默认 Spring Bean 名称
+     */
     public static final String ALGORITHM = "slidingWindow";
 
     private final RedisTemplateHelper redisTemplateHelper;

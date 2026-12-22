@@ -51,6 +51,7 @@
     <modules>
         <module>ddf-common-parent</module>
         <module>ddf-common-dependency</module>
+        <module>ddf-common-log4j-bom</module>
         <module>ddf-common-api</module>
         <module>ddf-common-core</module>
         <module>ddf-common-mvc</module>

@@ -226,6 +226,13 @@ public class IosMigrationPanel extends VBox {
         alert.showAndWait();
     }
 
+    /**
+     * 解析 {@code yyyyMMdd} 格式的筛选日期字符串；空白返回 {@code null}，格式非法时抛出含字段标签的 {@link IllegalArgumentException}。
+     *
+     * @param text 待解析日期文本
+     * @param label 界面字段名称（用于错误提示）
+     * @return 解析后的 {@link LocalDate}，输入空白时返回 {@code null}
+     */
     public static LocalDate parseDate(String text, String label) {
         String value = text == null ? "" : text.trim();
         if (value.isEmpty()) {
@@ -238,6 +245,13 @@ public class IosMigrationPanel extends VBox {
         }
     }
 
+    /**
+     * 解析用户输入的文件系统路径；非法路径语法时抛出含字段标签的 {@link IllegalArgumentException}。
+     *
+     * @param text 待解析路径文本
+     * @param label 界面字段名称（用于错误提示）
+     * @return 解析后的 {@link Path}
+     */
     public static Path parsePath(String text, String label) {
         try {
             return Path.of(text);

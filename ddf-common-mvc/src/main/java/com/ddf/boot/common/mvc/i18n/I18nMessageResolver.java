@@ -94,10 +94,27 @@ public class I18nMessageResolver {
         }
     }
 
+    /**
+     * 解析指定语种文案（默认启用空参缓存）。
+     *
+     * @param code 国际化消息键
+     * @param args 占位符替换参数（可为空）
+     * @param defaultMessage 未命中资源文件时的默认回退文案
+     * @param locale 目标语种（为空时回退 {@link Locale#ENGLISH}）
+     * @return 解析后的文案
+     */
     public String getMessage(String code, @Nullable Object[] args, @Nullable String defaultMessage, Locale locale) {
         return getMessage(code, args, defaultMessage, locale, true);
     }
 
+    /**
+     * 解析全部受支持语种的文案并序列化为 JSON 对象（按语种编码传入差异化单参）。
+     *
+     * @param code 国际化消息键
+     * @param args 语种编码到占位符参数的映射（可为空）
+     * @param defaultMessage 默认回退文案
+     * @return 语种编码为键、解析文案为值的 JSON 字符串
+     */
     public String getAllMessagesJsonForArgs(String code, @Nullable Map<String, String> args,
             @Nullable String defaultMessage) {
         Map<String, String> messages = new HashMap<>();
@@ -111,6 +128,14 @@ public class I18nMessageResolver {
         return JsonUtil.toJson(messages);
     }
 
+    /**
+     * 解析全部受支持语种的文案映射（语种编码 → 文案）。
+     *
+     * @param code 国际化消息键
+     * @param args 占位符替换参数（可为空）
+     * @param defaultMessage 默认回退文案
+     * @return 语种编码到解析文案的映射
+     */
     public Map<String, String> getAllMessages(String code, @Nullable Object[] args, @Nullable String defaultMessage) {
         Map<String, String> messages = new HashMap<>();
         for (SupportedLanguage language : SupportedLanguage.values()) {
@@ -119,14 +144,34 @@ public class I18nMessageResolver {
         return messages;
     }
 
+    /**
+     * 解析全部受支持语种的无参文案映射（默认回退文案为空串）。
+     *
+     * @param code 国际化消息键
+     * @return 语种编码到解析文案的映射
+     */
     public Map<String, String> getAllMessages(String code) {
         return getAllMessages(code, null, "");
     }
 
+    /**
+     * 解析全部受支持语种的文案并序列化为 JSON 字符串。
+     *
+     * @param code 国际化消息键
+     * @param args 占位符替换参数（可为空）
+     * @param defaultMessage 默认回退文案
+     * @return 语种编码到解析文案的 JSON 字符串
+     */
     public String getAllMessagesJson(String code, @Nullable Object[] args, @Nullable String defaultMessage) {
         return JsonUtil.toJson(getAllMessages(code, args, defaultMessage));
     }
 
+    /**
+     * 解析全部受支持语种的无参文案并序列化为 JSON 字符串。
+     *
+     * @param code 国际化消息键
+     * @return 语种编码到解析文案的 JSON 字符串
+     */
     public String getAllMessagesJson(String code) {
         return getAllMessagesJson(code, null, "");
     }

@@ -1,7 +1,6 @@
 # ddf-common-captcha
 
-> 验证码模块。支持图形字符、数学表达式、滑动滑块、点选文字四种验证码类型，
-> 提供统一的生成与校验接口，缓存支持 Redis 和本地内存两种模式。
+> 验证码模块。通过统一门面 `CaptchaHelper`、对称策略 SPI `CaptchaHandler` 与可替换存储 `CaptchaStorage`，整合 Google Kaptcha 与 AnJi-Plus 行为验证码，支持图形字符、数学表达式、滑块拼图和文字点选四种类型，并提供一次校验与服务端防重放二次核销闭环。
 
 [English](./README.md) · 简体中文
 
@@ -9,14 +8,14 @@
 
 ## 1. 适用场景
 
-`ddf-common-captcha` 解决的是 **"人机验证与安全防刷"** 问题。
+`ddf-common-captcha` 解决的是 **「防机器人刷接口与高敏操作人机核验」** 问题。
 
-| 场景      | 典型问题           | 模块提供的能力           |
-|---------|----------------|-------------------|
-| 登录注册防机器 | 接口被脚本暴力破解      | 图形验证码前置校验         |
-| 防短信轰炸   | 发送接口被高频调用      | 数学/滑动验证码拦截        |
-| 高安全场景   | 普通验证码易被 OCR 识别 | 滑动滑块 + 点选文字，交互式验证 |
-| 分布式部署   | 多实例间验证码状态不同步   | Redis 缓存共享校验状态    |
+| 场景       | 典型问题                 | 模块提供的能力                                           |
+|----------|----------------------|---------------------------------------------------|
+| 登录 / 注册  | 暴力破解密码、批量恶意注册        | `TEXT` 字符 / `MATH` 数学表达式验证码                        |
+| 短信验证码前置  | 恶意刷短信通道产生费用          | `PIC_SLIDE` 滑块拼图 / `CLICK_WORDS` 点选文字行为验证码        |
+| 前后端分离防重放 | 一次前端通过后，业务提交被重放攻击    | `check()` 签发一次性凭证 + `serverSecondCheck()` 原子核销     |
+| 单机 / 无 Redis | 本地测试或轻服务不希望强绑 Redis | 内置 `cache-type: local` 有界内存存储（`LocalCaptchaStorage`） |
 
 ---
 
@@ -34,169 +33,178 @@
 
 ## 3. 最小化配置
 
+配置前缀统一为 **`customizer.infra.captcha`**（对应 `CaptchaProperties`）：
+
 ```yaml
-ddf:
-  captcha:
-    cache-type: REDIS              # 缓存类型：REDIS / LOCAL
-    key-expired-seconds: 300       # 验证码有效期（秒）
-    kaptcha:
-      width: 100                   # 图形验证码宽度
-      height: 40                   # 图形验证码高度
-    aj-captcha:
-      type: BLOCKPUZZLE            # 滑动类型：BLOCKPUZZLE / CLICKWORD
+customizer:
+  infra:
+    captcha:
+      cache-type: redis                    # 存储介质：redis（默认）或 local（内置有界本地内存）
+      key-expired-seconds: 300             # 验证码及二次校验凭证有效期（秒，必须 > 0，默认 300）
+      kaptcha:
+        width: 200                         # 图片宽度，默认 200
+        height: 50                         # 图片高度，默认 50
+        content:
+          length: 4                        # 字符长度，默认 4
+          space: 2                         # 字符间距，默认 2
+      aj:
+        type: CLICKWORD                    # 默认行为验证码类型：BLOCKPUZZLE / CLICKWORD
+        slip-offset: "5"                   # 滑块允许误差像素，默认 5
+        interference-options: "2"          # 滑块干扰项（0/1/2）
+        water-mark: ""                     # 右下角水印文字
 ```
 
-> `cache-type=REDIS` 时需确保 `ddf-common-redis` 已引入且 Redis 可连接；`LOCAL` 模式仅适用于单机环境。
+> 当 `cache-type: redis` 时，需容器内已存在 `StringRedisTemplate` 与 `RedisTemplateHelper`（通常引入 `ddf-common-redis` 并配置 `spring.data.redis.*`）。
+> 当 `cache-type: local` 时，自动装配有界内存实现 `LocalCaptchaStorage`（默认上限 `10,000` 条，自动清理过期与最旧条目），无需 Redis。
 
 ---
 
-## 4. 核心 API
+## 4. 核心 API 使用指南
 
 ### 4.1 生成验证码
 
 ```java
-@Autowired
-private CaptchaHelper captchaHelper;
+@RestController
+@RequestMapping("/api/captcha")
+public class CaptchaController {
 
-// 图形字符验证码
-CaptchaResult result = captchaHelper.generate(
-    CaptchaRequest.builder()
-        .captchaType(CaptchaType.TEXT)
-        .build()
-);
-String uuid = result.getUuid();
-String base64Image = result.getOriginalImageBase64();
+    @Autowired
+    private CaptchaHelper captchaHelper;
 
-// 数学表达式验证码
-CaptchaResult result = captchaHelper.generate(
-    CaptchaRequest.builder().captchaType(CaptchaType.MATH).build()
-);
-
-// 滑动滑块验证码
-CaptchaResult result = captchaHelper.generate(
-    CaptchaRequest.builder().captchaType(CaptchaType.PIC_SLIDE).build()
-);
-
-// 点选文字验证码
-CaptchaResult result = captchaHelper.generate(
-    CaptchaRequest.builder().captchaType(CaptchaType.CLICK_WORDS).build()
-);
+    @PostMapping("/generate")
+    public ResponseData<CaptchaResult> generate(@RequestBody CaptchaRequest request) {
+        // 支持 CaptchaType.TEXT / MATH / PIC_SLIDE / CLICK_WORDS（默认 MATH）
+        CaptchaResult result = captchaHelper.generate(request);
+        // CaptchaResult.verifyCode 标注了 @JsonIgnore，不会在序列化响应中泄露答案
+        return ResponseData.success(result);
+    }
+}
 ```
 
-### 4.2 校验验证码
+### 4.2 一次校验（签发二次校验凭证）
+
+`captchaHelper.check(...)` 校验失败会直接抛出 `BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING)` 并立即核销当前答案（防止暴力穷举）；校验成功则返回包含一次性凭证的 `CaptchaCheckResult`：
 
 ```java
-// 普通验证码（TEXT / MATH）
-boolean valid = captchaHelper.check(
-    CaptchaCheckRequest.builder()
-        .uuid(uuid)
-        .verifyCode(userInput)          // 用户输入的验证码内容
-        .captchaType(CaptchaType.TEXT)
-        .build()
-);
-
-// 滑动/点选验证码（需二次校验）
-boolean valid = captchaHelper.check(
-    CaptchaCheckRequest.builder()
-        .uuid(uuid)
-        .verifyCode(pointJson)          // 点坐标或滑块位置 JSON
-        .captchaType(CaptchaType.PIC_SLIDE)
-        .captchaVerification(token)     // 二次验证 token
-        .verification(true)             // 是否服务端二次校验
-        .build()
-);
+@PostMapping("/check")
+public ResponseData<CaptchaCheckResult> check(@RequestBody @Validated CaptchaCheckRequest request) {
+    // 字符验证码不区分大小写，校验时原子取出并删除原答案
+    CaptchaCheckResult checkResult = captchaHelper.check(request);
+    // 返回 uuid + captchaVerification 给前端，供后续业务接口回传做服务端二次核销
+    return ResponseData.success(checkResult);
+}
 ```
 
-### 4.3 验证码类型对比
+### 4.3 业务接口服务端二次核销
 
-| 类型            | 交互方式   | 防 OCR | 适用场景     |
-|---------------|--------|-------|----------|
-| `TEXT`        | 输入字符   | 一般    | 普通登录、注册  |
-| `MATH`        | 输入计算结果 | 较好    | 防简单 OCR  |
-| `PIC_SLIDE`   | 拖动滑块   | 强     | 高安全登录、支付 |
-| `CLICK_WORDS` | 点选文字   | 强     | 高安全场景    |
+在登录、发短信等核心业务接口中调用 `serverSecondCheck(...)`，原子比对并删除二次凭证，彻底防重放：
+
+```java
+@PostMapping("/api/auth/login")
+public ResponseData<LoginVO> login(@RequestBody @Validated LoginRequest request) {
+    captchaHelper.serverSecondCheck(
+        CaptchaSecondCheckRequest.builder()
+            .uuid(request.getCaptchaUuid())
+            .captchaVerification(request.getCaptchaVerification())
+            .build()
+    );
+    return ResponseData.success(authService.login(request));
+}
+```
+
+### 4.4 支持的验证码类型
+
+| 类型（`CaptchaType`） | 说明      | 底层引擎           | 校验输入（`CaptchaCheckRequest.verifyCode`） |
+|-------------------|---------|----------------|----------------------------------------|
+| `TEXT`            | 图形字符验证码 | Google Kaptcha | 用户输入的字符（不区分大小写）                        |
+| `MATH`            | 数学表达式验证码 | Google Kaptcha | 算式计算结果                                 |
+| `PIC_SLIDE`       | 滑块拼图验证码 | AnJi-Plus      | 滑块坐标 `pointJson`                       |
+| `CLICK_WORDS`     | 文字点选验证码 | AnJi-Plus      | 点选坐标 `pointJson`                       |
 
 ---
 
 ## 5. 进阶用法 / 扩展点
 
-### 5.1 前后端分离集成
+### 5.1 自定义 `CaptchaHandler`（对称扩展）
 
-生成接口返回 JSON，前端根据 `captchaType` 渲染不同交互组件：
-
-```json
-{
-  "uuid": "xxx",
-  "originalImageBase64": "...",
-  "imageBase64": "...",
-  "wordList": ["word1", "word2"],
-  "width": 100,
-  "height": 40
-}
-```
-
-### 5.2 验证码与登录接口配合
+所有内置处理器（`TextCaptchaHandler`、`MathCaptchaHandler`、两个 `AjCaptchaHandler`）均以 `@Order(Ordered.LOWEST_PRECEDENCE)` 注册。业务方注册同类型的自定义 `CaptchaHandler` Bean 时会优先被 `CaptchaHelper` 采纳：
 
 ```java
-@PostMapping("/login")
-public ResponseData<String> login(@RequestBody LoginRequest request) {
-    // 先校验验证码
-    boolean valid = captchaHelper.check(
-        CaptchaCheckRequest.builder()
-            .uuid(request.getCaptchaUuid())
-            .verifyCode(request.getCaptchaCode())
-            .captchaType(CaptchaType.TEXT)
-            .build()
-    );
-    if (!valid) {
-        throw new BusinessException("验证码错误");
+@Component
+public class CustomTextCaptchaHandler implements CaptchaHandler {
+
+    @Override
+    public CaptchaType getCaptchaType() {
+        return CaptchaType.TEXT;
     }
-    // 再执行登录逻辑
-    return ResponseData.success(tokenService.create(request));
+
+    @Override
+    public CaptchaResult generate() {
+        // 自定义生成逻辑并写入 CaptchaStorage
+        return new CaptchaResult();
+    }
+
+    @Override
+    public void verify(CaptchaCheckRequest request) {
+        // 校验失败统一抛出 BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING)
+    }
 }
 ```
 
-### 5.3 自定义验证码参数
+### 5.2 自定义存储介质（`CaptchaStorage`）
 
-通过 `CaptchaProperties` 调整图形验证码的干扰线、字符集、字体等：
+实现 `CaptchaStorage` 并注册为 Spring Bean 即可替换内置的 `RedisCaptchaStorage` / `LocalCaptchaStorage`。模块统一约定规范 Key 前缀：
 
-```yaml
-ddf:
-  captcha:
-    kaptcha:
-      char-length: 4
-      char-space: "abcdefghjkmnpqrstuvwxyz23456789"
-      noise-color: "black"
+- 一次校验答案 Key：`RUNNING:CAPTCHA:<id>`（单冒号规范）
+- 二次校验凭证 Key：`RUNNING:CAPTCHA:<id>:verification`
+
+### 5.3 监听校验事件（`CaptchaVerifyEvent`）
+
+每次调用 `captchaHelper.check(...)` 无论成功或失败，均会发布 `CaptchaVerifyEvent`（包含 `uuid` 与 `success`），可用于审计与风控限流：
+
+```java
+@Component
+public class CaptchaAuditListener {
+
+    @EventListener
+    public void onVerify(CaptchaVerifyEvent event) {
+        if (!event.isSuccess()) {
+            log.warn("验证码校验失败, uuid={}", event.getUuid());
+        }
+    }
+}
 ```
 
 ---
 
 ## 6. 与其他模块协作
 
-| 模块                 | 协作方式                                 |
-|--------------------|--------------------------------------|
-| `ddf-common-redis` | `cache-type=REDIS` 时依赖 Redis 存储验证码状态 |
-| `ddf-common-limit` | 可与 `@RateLimit` 配合，在验证码校验通过后再放开接口限流  |
+| 模块                | 协作方式                                                          |
+|-------------------|---------------------------------------------------------------|
+| `ddf-common-api`  | 定义 `CaptchaType`、`CaptchaRequest`、`CaptchaCheckRequest`、`CaptchaSecondCheckRequest`、`CaptchaResult`、`CaptchaCheckResult` |
+| `ddf-common-core` | 提供 `LocalIdGenerator` 生成唯一标识与二次校验凭证                           |
+| `ddf-common-redis` | `cache-type: redis` 时提供 `RedisTemplateHelper` 执行原子 Lua 核销脚本    |
 
 ---
 
 ## 7. FAQ
 
-**Q1：滑动验证码的 `captchaVerification` 是什么？**
-由前端 SDK 在滑块拖动完成后生成的二次校验 token，用于服务端验证拖动轨迹的合法性，防止直接伪造坐标。
+**Q1：为什么前端返回的 `CaptchaResult` 里看不到 `verifyCode`？**  
+`CaptchaResult.verifyCode` 标注了 `@JsonIgnore`，防止验证码明文答案通过 HTTP JSON 响应泄露给客户端。单测或诊断场景可调用 `captchaHelper.getVerifyCodeByToken(uuid)`。
 
-**Q2：验证码校验成功后还能再次使用吗？**
-不能。校验成功后会立即删除缓存中的验证码记录，防止重放攻击。
+**Q2：同一个验证码输错一次还能继续重试吗？**  
+不能。`CaptchaStorage#consumeAnswer` 在校验时会原子取出并删除该答案（无论对错），避免攻击者对同一张验证码进行暴力枚举；校验失败后前端应重新拉取验证码。
 
-**Q3：LOCAL 缓存模式在集群环境下会怎样？**
-各实例缓存独立，导致 A 实例生成的验证码无法在 B 实例校验。生产环境务必使用 REDIS 模式。
+**Q3：为什么 `customizer.infra.captcha.key-expired-seconds` 设为 `0` 或负数会启动/运行报错？**  
+`CaptchaProperties` 对过期时间做了显式校验，必须为正整数（`> 0`），传 `null` 时自动回退默认值 `300` 秒。
 
-**Q4：数学验证码的表达式是随机的吗？**
-是。由模块随机生成简单的加减乘除表达式，结果缓存于后端，用户只需输入计算结果。
+**Q4：滑块 / 点选验证码图片自定义底图怎么配置？**  
+通过 `customizer.infra.captcha.aj.jigsaw`（滑块底图路径）与 `customizer.infra.captcha.aj.pic-click`（点选底图路径）指定自定义 classpath 或磁盘目录即可。
 
 ---
 
 ## 8. 参考
 
-- 源码：`CaptchaHelper`、`CaptchaProperties`、`CaptchaAutoConfiguration`
-- 滑动验证码依赖：`anji-plus-captcha`
+- 源码：`helper/CaptchaHelper.java`、`config/CaptchaAutoConfiguration.java`、`properties/CaptchaProperties.java`
+- 源码：`handler/CaptchaHandler.java`、`storage/CaptchaStorage.java`、`storage/RedisCaptchaStorage.java`、`storage/LocalCaptchaStorage.java`
+- 源码：`event/CaptchaVerifyEvent.java`、`constants/CaptchaErrorCode.java`

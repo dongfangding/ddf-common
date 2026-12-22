@@ -1,7 +1,7 @@
 # ddf-common-data-mysql-starter
 
-> MySQL data infrastructure starter. Aggregates `spring-boot-starter-jdbc` + `mysql-connector-j` + `druid-spring-boot-3-starter`
-> into a single dependency, so application services don't have to manually assemble the data layer.
+> MySQL data infrastructure starter. Aggregates `spring-boot-starter-jdbc` + `mysql-connector-j` + `druid-spring-boot-3-starter` + `mybatis-spring-boot-starter` + `pagehelper-spring-boot-starter`
+> together with `PageHelperUtil` into a single dependency, so application services don't have to manually assemble the data layer.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -16,7 +16,7 @@ English · [简体中文](./README.zh-CN.md)
 | New project bootstrap | Hand-writing jdbc/mysql/druid dependencies every time                      | One starter brings in the entire data-layer foundation    |
 | Tech stack alignment  | Inconsistent Druid / MySQL driver versions across projects                 | Versions centrally managed in `ddf-common-dependency` BOM |
 | Druid compatibility   | `usePingMethod` causing connection validation errors under Spring Boot 3.x | Auto-sets `druid.mysql.usePingMethod=false`               |
-| MyBatis integration   | Need to manually add MyBatis Spring Boot Starter                           | Included transitively, ready to use out of the box        |
+| MyBatis integration   | Need to manually add MyBatis / PageHelper Starters                         | Included transitively along with `PageHelperUtil` pagination bridge |
 
 > ⚠️ This module does **not** include ORM mapping, code generation, or sharding capabilities.
 > For sharding, add `ddf-common-sharding` separately.
@@ -51,6 +51,7 @@ Transitive dependencies:
 - `mysql-connector-j`
 - `druid-spring-boot-3-starter`
 - `mybatis-spring-boot-starter`
+- `pagehelper-spring-boot-starter`
 
 ---
 
@@ -124,12 +125,16 @@ After importing, the following are automatically set up:
 2. **MyBatis ready**: `SqlSessionFactory`, `SqlSessionTemplate`, and `MapperScannerConfigurer` are auto-configured
 3. **JDBC Template ready**: `JdbcTemplate` and `NamedParameterJdbcTemplate` can be `@Autowired` directly
 4. **Druid monitoring**: Visit `/druid/index.html` to view connection pool status (requires `stat-view-servlet` to be enabled)
+5. **PageHelper bridge**: Provides `PageHelperUtil` (migrated out of `ddf-common-core` to keep core JDBC-free) to wrap MyBatis queries into standard `PageResult<T>` responses
 
 ```java
 @Mapper
 public interface UserMapper {
     @Select("SELECT * FROM user WHERE id = #{id}")
     User selectById(Long id);
+
+    @Select("SELECT * FROM user WHERE status = #{status}")
+    List<User> listByStatus(Integer status);
 }
 
 @Service
@@ -142,6 +147,16 @@ public class UserService {
 
     public User getById(Long id) {
         return userMapper.selectById(id);
+    }
+
+    public PageResult<UserVO> pageUsers(UserPageRequest request) {
+        // Paginate with PageHelperUtil and automatically convert PO -> VO
+        return PageHelperUtil.startPage(
+            request,
+            () -> userMapper.listByStatus(request.getStatus()),
+            User.class,
+            UserVO.class
+        );
     }
 
     public List<User> queryByJdbc(String name) {
@@ -258,6 +273,6 @@ spring:
 
 ## 8. References
 
-- Source: `config/DataMysqlAutoConfiguration.java`, `config/DataMysqlProperties.java`
+- Source: `config/DataMysqlAutoConfiguration.java`, `config/DataMysqlProperties.java`, `util/PageHelperUtil.java`
 - Druid docs: https://github.com/alibaba/druid
 - MyBatis Spring Boot Starter docs: https://mybatis.org/spring-boot-starter/

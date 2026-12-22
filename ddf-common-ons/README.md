@@ -30,6 +30,11 @@ English · [简体中文](./README.zh-CN.md)
 </dependency>
 ```
 
+Dependency boundary notes:
+
+- `spring-boot-starter-web` is declared `<optional>true</optional>` in `pom.xml`, so non-web consumer workers or batch jobs will **not** pull in Servlet/Tomcat transitively
+- The built-in `OnsConsoleController` (`/ons/console/**`) is guarded by `@ConditionalOnWebApplication` and only registers in web applications
+
 ---
 
 ## 3. Minimum Configuration

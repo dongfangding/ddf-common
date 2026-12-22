@@ -2,126 +2,84 @@
 
 ## 模块简介
 
-提供分布式锁功能，支持 Redis（Redisson）和 Zookeeper（Curator）两种实现。
+提供分布式锁功能，支持 Redis（Redisson）和 Zookeeper（Curator）两种独立实现；`org.redisson:redisson` 在 `pom.xml` 中声明为 `<optional>true</optional>`，仅使用 ZK 锁时不会强拉 Redis/Redisson 依赖。
 
 ## 核心类
 
-| 类路径                                                                     | 功能           |
-|-------------------------------------------------------------------------|--------------|
-| `com.ddf.boot.common.lock.DistributedLock`                              | 分布式锁接口       |
-| `com.ddf.boot.common.lock.redis.impl.RedisDistributedLock`              | Redis 分布式锁实现 |
-| `com.ddf.boot.common.lock.zk.impl.ZookeeperDistributedLock`             | ZK 分布式锁实现    |
-| `com.ddf.boot.common.lock.redis.config.DistributedLockRedisProperties`  | Redis 锁配置    |
-| `com.ddf.boot.common.lock.zk.config.DistributedLockZookeeperProperties` | ZK 锁配置       |
+| 类路径 | 功能 |
+|---|---|
+| `com.ddf.boot.common.lock.DistributedLock` | 分布式锁统一接口（含函数式回调 `BusinessHandler<R>`） |
+| `com.ddf.boot.common.lock.redis.impl.RedisDistributedLock` | Redis 分布式锁实现（Bean 名 `redisDistributedLock`） |
+| `com.ddf.boot.common.lock.redis.config.RedisLockConfiguration` | Redis 锁自动配置（`@ConditionalOnClass` + `@ConditionalOnBean(RedissonClient.class)`） |
+| `com.ddf.boot.common.lock.redis.config.DistributedLockRedisProperties` | Redis 锁配置（`customizer.infra.distributed.lock.redis`） |
+| `com.ddf.boot.common.lock.zk.impl.ZookeeperDistributedLock` | ZK 分布式锁实现（Bean 名 `zookeeperDistributedLock`） |
+| `com.ddf.boot.common.lock.zk.config.DistributedLockZookeeperProperties` | ZK 锁配置（`customizer.infra.distributed.lock.zookeeper`） |
 
 ## 使用说明
 
-### 1. 注入分布式锁
+### 1. 注入与调用
 
 ```java
 @Autowired
+@Qualifier("redisDistributedLock")
 private DistributedLock distributedLock;
-```
 
-### 2. 阻塞获取锁（带看门狗）
-
-```java
-// 使用 Redis 锁
-Result<T> result = distributedLock.lockWork(
-    "lock:order:%s".formatted(orderId),  // 锁 key
-    BusinessHandler.<T>builder()
-        .successHandler(data -> {
-            // 获取锁成功的业务逻辑
-            return orderService.processOrder(data);
-        })
-        .failureHandler(() -> {
-            // 获取锁失败的逻辑
-            return null;
-        })
-        .build()
+// 阻塞获取锁（不指定 leaseTime 时 Redisson 自动开启看门狗续期）
+OrderVO order = distributedLock.lockWork(
+    "lock:order:" + orderId,
+    () -> orderService.processOrder(orderId),
+    null
 );
-```
 
-### 3. 尝试获取锁（带等待时间）
-
-```java
-// 尝试获取锁，最多等待 5 秒
-Result<T> result = distributedLock.tryLock(
-    "lock:stock:%s".formatted(productId),  // 锁 key
-    5,                                      // 等待时间
-    TimeUnit.SECONDS,                       // 时间单位
-    BusinessHandler.<T>builder()
-        .successHandler(() -> {
-            return decreaseStock(productId, count);
-        })
-        .failureHandler(() -> {
-            return Result.fail("获取锁失败");
-        })
-        .build()
-);
-```
-
-### 4. 指定租约时间
-
-```java
-// 锁持有时间最长 30 秒
-Result<T> result = distributedLock.lockWork(
-    "lock:payment:%s".formatted(orderId),
-    30,                  // 租约时间（秒）
+// 非阻塞尝试获取锁（最多等待 5 秒）
+ResponseData<Void> resp = distributedLock.tryLock(
+    "lock:stock:" + productId,
+    5,
     TimeUnit.SECONDS,
-    BusinessHandler.<T>builder()
-        .successHandler(this::processPayment)
-        .build()
+    () -> {
+        stockService.decrease(productId, count);
+        return ResponseData.success();
+    },
+    () -> ResponseData.failure(BaseErrorCallbackCode.REQUEST_TOO_MANY)
 );
+
+// 阻塞获取锁并指定显式租约（30 秒后强制释放，关闭看门狗）
+distributedLock.lockWork("lock:payment:" + orderId, 30, TimeUnit.SECONDS,
+    () -> paymentService.process(orderId), null);
 ```
 
-### 5. ZK 锁使用
+### 2. ZK 锁使用
 
 ```java
+@Autowired
+@Qualifier("zookeeperDistributedLock")
+private DistributedLock zkLock;
+
 // ZK 锁路径必须以 / 开头
-Result<T> result = zookeeperDistributedLock.lockWork(
-    "/locks/order/%s".formatted(orderId),  // 注意：必须以 / 开头
-    BusinessHandler.<T>builder()
-        .successHandler(this::processOrder)
-        .build()
-);
+zkLock.lockWork("/resource/" + id, () -> process(id), null);
 ```
 
 ## 配置说明
 
-### Redis 锁配置
-
 ```yaml
-ddf:
-  distributed-lock:
-    redis:
-      lock-prefix: "ddf:lock:"    # 锁 key 前缀
+customizer:
+  infra:
+    distributed:
+      lock:
+        redis:
+          enable: true                     # 需同时存在 RedissonClient Bean（如引入 ddf-common-redis）
+        zookeeper:
+          enable: true
+          connect-string: "127.0.0.1:2181"
+          root: "/distributed_lock"
+          session-timeout-ms: 60000
+          connection-timeout-ms: 10000
+          retry-count: 3
+          elapsed-time-ms: 2000
 ```
-
-### ZK 锁配置
-
-```yaml
-ddf:
-  distributed-lock:
-    zookeeper:
-      root: "/ddf/locks"          # ZK 根路径
-      env: "dev"                   # 环境标识
-      lock-root: "/locks"          # 锁路径
-```
-
-## 对比
-
-| 特性   | Redis 锁   | ZK 锁    |
-|------|-----------|---------|
-| 实现   | Redisson  | Curator |
-| 可重入  | 支持        | 支持      |
-| 公平锁  | 支持        | 支持      |
-| 看门狗  | 支持（自动续期）  | 不支持     |
-| 适用场景 | 高并发、性能要求高 | 可靠性要求极高 |
 
 ## 注意事项
 
-1. **锁 Key 规范**：Redis 锁使用 `:` 分隔，ZK 锁必须以 `/` 开头
-2. **租约时间**：使用看门狗机制时无需指定 `leaseTime`，应用崩溃后锁会自动释放
-3. **异常处理**：锁释放失败会记录日志，不会抛出异常
-4. **ZK 版本**：Curator 5.3.0 要求 ZooKeeper 3.4.x+
+1. **依赖边界**：`redisson` 为 `<optional>true</optional>`；使用 Redis 锁时需由业务工程引入 `ddf-common-redis`（或提供 `RedissonClient` Bean），纯 ZK 锁可零 Redisson 独立使用。
+2. **锁 Key 规范**：Redis 锁使用 `:` 分隔，ZK 锁必须以 `/` 开头。
+3. **释放安全**：两种实现均在 `finally` 中释放锁且仅记录错误日志不覆盖业务异常；Redis 锁会检查 `isHeldByCurrentThread()`。

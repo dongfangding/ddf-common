@@ -2,7 +2,7 @@
 
 ## 模块简介
 
-提供 JWT Token 认证和授权功能，支持 Token 生成、校验、刷新和上下文获取。
+提供基于 AES 加密 Token 的请求认证与验签拦截功能，支持 Token 生成、校验、刷新和用户上下文获取。
 
 ## 核心类
 
@@ -129,7 +129,7 @@ public class MyTokenGenerator implements TokenGenerator {
 }
 ```
 
-> `TokenUtil` 已 `@Deprecated`，内部委托给 `TokenGenerator`，新代码请注入 `TokenGenerator` 使用。
+> 请统一注入 `TokenGenerator`（默认实现 `DefaultTokenGenerator`）进行 Token 签发、解析与续期。
 
 ### 7. 认证生命周期事件
 

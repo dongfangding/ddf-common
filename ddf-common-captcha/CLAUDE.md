@@ -27,12 +27,12 @@
 customizer:
   infra:
     captcha:
-      cache-type: REDIS                    # 缓存类型：REDIS / LOCAL
-      key-expired-seconds: 300             # 验证码过期时间（秒）
+      cache-type: redis                    # 缓存类型：redis（默认） / local（内置 LocalCaptchaStorage，默认上限 10,000）
+      key-expired-seconds: 300             # 验证码与二次校验凭证过期时间（秒，必须 > 0）
       kaptcha:
-        width: 100                         # 宽度
-        height: 40                         # 高度
-      aj-captcha:
+        width: 200                         # 宽度
+        height: 50                         # 高度
+      aj:
         type: BLOCKPUZZLE                  # 滑动类型：BLOCKPUZZLE / CLICKWORD
 ```
 
@@ -74,41 +74,39 @@ CaptchaResult result = captchaHelper.generate(
 );
 ```
 
-### 3. 校验验证码
+### 3. 校验验证码与服务端二次核销
 
 ```java
-// 校验普通验证码
-boolean valid = captchaHelper.check(
+// 一次校验：校验失败抛出 BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING) 并原子核销原答案；
+// 校验成功返回包含一次性二次凭证的 CaptchaCheckResult
+CaptchaCheckResult checkResult = captchaHelper.check(
     CaptchaCheckRequest.builder()
         .uuid(uuid)                      // 验证码标识
-        .verifyCode(verifyCode)          // 用户输入的验证码
+        .verifyCode(verifyCode)          // 字符/计算结果或滑块/点选 pointJson
         .captchaType(CaptchaType.TEXT)
         .build()
 );
 
-// 校验滑动/点选验证码
-boolean valid = captchaHelper.check(
-    CaptchaCheckRequest.builder()
-        .uuid(uuid)
-        .verifyCode(pointJson)           // 点坐标或滑块位置 JSON
-        .captchaVerification(captchaVerification)  // 二次验证 token
-        .captchaType(CaptchaType.PIC_SLIDE)
-        .verification(true)              // 是否进行服务端二次校验
+// 服务端二次校验（业务提交接口防重放，原子校验并删除凭证）
+captchaHelper.serverSecondCheck(
+    CaptchaSecondCheckRequest.builder()
+        .uuid(checkResult.getUuid())
+        .captchaVerification(checkResult.getCaptchaVerification())
         .build()
 );
 ```
 
-### 4. 返回格式
+### 4. 返回格式（`CaptchaResult.verifyCode` 已标注 `@JsonIgnore` 不会输出到前端）
 
 ```json
 {
   "uuid": "xxx",
-  "verifyCode": "A1B2",           // 验证码答案
-  "originalImageBase64": "...",   // 原始图片 Base64
-  "imageBase64": "...",           // 滑块图片 Base64（滑动验证码）
-  "wordList": ["word1", "word2"], // 点选文字列表
-  "width": 100,
-  "height": 40
+  "originalImageBase64": "...",
+  "imageBase64": "...",
+  "wordList": ["word1", "word2"],
+  "width": 200,
+  "height": 50,
+  "prefix": "data:image/jpeg;base64,"
 }
 ```
 

@@ -31,6 +31,8 @@ English · [简体中文](./README.zh-CN.md)
 ```
 
 > Version requirements: Spring Boot 3.5.x, ShardingSphere 5.4.0, Java 17+.
+>
+> **Log4j2 Note**: ShardingSphere 5.4.0's `shardingsphere-logging-core` hard-depends on `logback-classic` and casts `LoggerContext` in its SPI. When switching to Log4j2 via `ddf-common-log4j-bom`, the BOM automatically excludes `shardingsphere-logging-core` to eliminate Logback leakage and `ClassCastException`; under 5.4.0, use programmatic `ShardingAutoConfiguration` / `ShardingSphereDataSourceFactory` rather than `jdbc:shardingsphere:*.yaml` (`YamlJDBCConfiguration` references `YamlLoggingRuleConfiguration`). Upgrade ShardingSphere to `5.5.1+` if you need both Log4j2 and the YAML driver.
 
 ---
 

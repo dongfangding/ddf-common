@@ -1,7 +1,8 @@
 # ddf-common-canal
 
-> Canal database change subscription module. Listens to MySQL binlog and dispatches INSERT/UPDATE/DELETE change events to business handlers,
-> suitable for data synchronization, cache refreshing, and heterogenous data construction scenarios.
+> Canal `FlatMessage` business dispatcher module. Provides table-name routing via
+> `CanalMessageDispatcher` and the `CanalMessageHandler<T>` SPI, deserializing `FlatMessage`
+> `old`/`data` maps into typed entities via Fastjson2 with optional per-handler thread-pool isolation.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -9,14 +10,16 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 1. When to Use This Module
 
-`ddf-common-canal` solves the **"how to make business layers aware of MySQL data changes in real time"** problem.
+`ddf-common-canal` solves **"decoupled per-table routing and typed deserialization of Canal `FlatMessage` events"**.
 
-| Scenario                | Typical Problem                                               | What the Module Provides                                 |
-|-------------------------|---------------------------------------------------------------|----------------------------------------------------------|
-| Cache consistency       | Database updated but cache not refreshed, causing stale reads | Listen to binlog and auto-clear cache after data changes |
-| Heterogeneous data sync | MySQL data needs to sync to ES / MongoDB                      | Capture change events and async-write to target storage  |
-| Data audit              | Need to record who changed what and when                      | Listen to changes and write to audit log tables          |
-| Business event driving  | Order status change triggers downstream flow                  | Transform DB changes into business events                |
+| Scenario                     | Typical Problem                                        | What This Module Provides                                                                 |
+|------------------------------|--------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| Multi-table decoupling       | Consumers grow large `if/else` table-name branches     | `CanalMessageDispatcher` collects all `CanalMessageHandler` beans and caches table routes |
+| Typed entity deserialization | `FlatMessage` `old`/`data` entries are string maps     | Deserializes `old`/`data` into `List<T>` using `getEntityClass()`                         |
+| Per-table executor isolation | One slow table blocks the shared MQ/Canal consumer     | Each `CanalMessageHandler` may return a dedicated `ThreadPoolExecutor` via `getExecutor()` |
+| Control-message safety       | Heartbeat/TX messages have `table == null`             | Safely skips null table names without `NullPointerException`                              |
+
+> **Scope note**: This module does **not** bundle a Canal TCP client or custom Spring Boot properties. Applications receive `com.alibaba.otter.canal.protocol.FlatMessage` (e.g. from RocketMQ, Kafka, or Canal Client) and invoke `canalMessageDispatcher.dispatch(flatMessage)`.
 
 ---
 
@@ -32,26 +35,15 @@ English · [简体中文](./README.zh-CN.md)
 
 ---
 
-## 3. Minimum Configuration
+## 3. Minimum Setup
 
-```yaml
-ddf:
-  canal:
-    server-host: localhost
-    port: 11111
-    destination: example
-    username: canal
-    password: canal
-```
-
-> Before using this module, deploy a Canal Server and configure the corresponding database connection.
-> Refer to the Canal official documentation for deployment instructions.
+No custom YAML configuration is required. Ensure `com.ddf.common.canal.CanalMessageDispatcher` is scanned/registered as a Spring bean and implement one or more `CanalMessageHandler<T>` beans.
 
 ---
 
-## 4. Core API
+## 4. Core API Guide
 
-### 4.1 Implement a message handler
+### 4.1 Implement a Table Handler (`CanalMessageHandler<T>`)
 
 ```java
 @Component
@@ -59,6 +51,7 @@ public class UserCanalHandler implements CanalMessageHandler<User> {
 
     @Override
     public boolean match(String tableName) {
+        // Exact match or sharded prefix match, e.g. tableName.startsWith("t_user_")
         return "t_user".equalsIgnoreCase(tableName);
     }
 
@@ -68,119 +61,65 @@ public class UserCanalHandler implements CanalMessageHandler<User> {
     }
 
     @Override
-    public void handle(FlatMessage message, List<User> oldData, List<User> newData) {
-        String type = message.getType();  // INSERT / UPDATE / DELETE
-
-        if ("INSERT".equals(type)) {
-            for (User user : newData) {
-                // Handle insert
-            }
-        } else if ("UPDATE".equals(type)) {
-            for (User user : newData) {
-                // Handle update
-            }
-        } else if ("DELETE".equals(type)) {
-            for (User user : oldData) {
-                // Handle delete
-            }
+    public void handle(FlatMessage flatMessage, List<User> oldList, List<User> newList) {
+        String type = flatMessage.getType(); // INSERT / UPDATE / DELETE
+        if ("DELETE".equalsIgnoreCase(type)) {
+            oldList.forEach(user -> cacheService.evictUser(user.getId()));
+        } else {
+            newList.forEach(user -> cacheService.refreshUser(user));
         }
     }
 
     @Override
     public ThreadPoolExecutor getExecutor() {
-        // Return a custom thread pool for async processing; null means synchronous
-        return null;
+        // Return a custom executor for async isolation, or null for synchronous execution
+        return userCanalExecutor;
     }
 }
 ```
 
-### 4.2 Message format
-
-The `FlatMessage` structure pushed by Canal:
-
-```json
-{
-  "table": "t_user",
-  "type": "UPDATE",
-  "data": [
-    {"id": 1, "name": "newName", "age": 25}
-  ],
-  "old": [
-    {"id": 1, "name": "oldName", "age": 24}
-  ]
-}
-```
-
----
-
-## 5. Advanced Usage / Extension Points
-
-### 5.1 Async processing
-
-Return a custom thread pool to avoid blocking the Canal client pull:
+### 4.2 Dispatch Incoming `FlatMessage` Events
 
 ```java
-@Override
-public ThreadPoolExecutor getExecutor() {
-    return new ThreadPoolExecutor(
-        4, 8, 60, TimeUnit.SECONDS,
-        new LinkedBlockingQueue<>(1000),
-        new ThreadFactoryBuilder().setNameFormat("canal-handler-%d").build()
-    );
-}
-```
+@Component
+@RequiredArgsConstructor
+public class CanalMqConsumer {
 
-### 5.2 Multi-table matching
+    private final CanalMessageDispatcher canalMessageDispatcher;
 
-The `match()` method supports fuzzy matching; one handler can process multiple tables:
-
-```java
-@Override
-public boolean match(String tableName) {
-    return tableName.startsWith("t_order");
-}
-```
-
-### 5.3 Combine with Redis cache clearing
-
-```java
-@Override
-public void handle(FlatMessage message, List<User> oldData, List<User> newData) {
-    for (User user : newData) {
-        redisTemplate.delete("user:" + user.getId());
+    public void onMessage(String json) {
+        FlatMessage flatMessage = JSON.parseObject(json, FlatMessage.class);
+        canalMessageDispatcher.dispatch(flatMessage);
     }
 }
 ```
 
 ---
 
-## 6. Interplay with Other Modules
+## 5. Interplay with Other Modules
 
-| Module             | How They Cooperate                                         |
-|--------------------|------------------------------------------------------------|
-| `ddf-common-redis` | Auto-clear Redis cache after data changes                  |
-| `ddf-common-es`    | Sync data changes to Elasticsearch indices                 |
-| `ddf-common-core`  | JSON deserialization, thread pools, and other fundamentals |
-
----
-
-## 7. FAQ
-
-**Q1: What's the difference between Canal and MySQL replication?**
-Canal simulates the MySQL Slave protocol to read binlog, but instead of replicating data, it parses change events and pushes them to business consumers.
-
-**Q2: Does the consumer need to be idempotent?**
-Yes. Canal may re-push messages due to network jitter or client restarts; business handlers must implement idempotency.
-
-**Q3: How large is the Canal latency?**
-Usually millisecond-level. However, if the Canal Server or consumer is slow, it may accumulate to seconds.
-
-**Q4: Are DDL events supported?**
-This module primarily handles DML (INSERT/UPDATE/DELETE). DDL events require additional Canal Server configuration.
+| Module                | How They Cooperate                                                        |
+|-----------------------|---------------------------------------------------------------------------|
+| `ddf-common-rocketmq` | Consumes Canal-published `FlatMessage` payloads and routes via dispatcher |
+| `ddf-common-redis`    | Evicts or refreshes Redis entries on DB mutations                         |
+| `ddf-common-es`       | Synchronizes DB mutations into Elasticsearch indices                      |
 
 ---
 
-## 8. References
+## 6. FAQ
 
-- Source: `CanalMessageDispatcher`, `CanalMessageHandler`
-- Canal docs: https://github.com/alibaba/canal
+**Q1: What if two handlers match the same `tableName`?**  
+`CanalMessageDispatcher` caches the first matching handler per table name; keep `match(tableName)` predicates mutually exclusive.
+
+**Q2: Must handlers be idempotent?**  
+Yes. Upstream Canal or MQ consumers can redeliver messages on retries or rebalances.
+
+**Q3: When does dispatch fall back to synchronous execution?**  
+When `getExecutor()` returns `null`, or when the returned executor is already shut down or terminated.
+
+---
+
+## 7. References
+
+- Source: `CanalMessageDispatcher.java`, `CanalMessageHandler.java`
+- Alibaba Canal docs: https://github.com/alibaba/canal

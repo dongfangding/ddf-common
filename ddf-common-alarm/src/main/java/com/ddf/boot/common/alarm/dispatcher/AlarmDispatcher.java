@@ -39,12 +39,28 @@ public class AlarmDispatcher {
     private final Executor asyncExecutor;
     private final Supplier<Duration> defaultSilenceDurationSupplier;
 
+    /**
+     * 使用固定默认静默时长构造告警分发器。
+     *
+     * @param alarmChannels 已注册告警渠道列表
+     * @param frequencyControl 静默窗口频控实现（为空时跳过频控）
+     * @param asyncExecutor 异步投递执行器（为空时降级同步执行）
+     * @param defaultSilenceDuration 默认静默窗口时长（为空时回退 5 分钟）
+     */
     public AlarmDispatcher(List<AlarmChannel> alarmChannels, AlarmFrequencyControl frequencyControl,
             Executor asyncExecutor, Duration defaultSilenceDuration) {
         this(alarmChannels, frequencyControl, asyncExecutor,
                 () -> defaultSilenceDuration != null ? defaultSilenceDuration : FALLBACK_SILENCE_DURATION);
     }
 
+    /**
+     * 使用动态默认静默时长提供器构造告警分发器（支持配置热刷新）。
+     *
+     * @param alarmChannels 已注册告警渠道列表
+     * @param frequencyControl 静默窗口频控实现（为空时跳过频控）
+     * @param asyncExecutor 异步投递执行器（为空时降级同步执行）
+     * @param defaultSilenceDurationSupplier 默认静默窗口时长提供器
+     */
     public AlarmDispatcher(List<AlarmChannel> alarmChannels, AlarmFrequencyControl frequencyControl,
             Executor asyncExecutor, Supplier<Duration> defaultSilenceDurationSupplier) {
         this.alarmChannels = alarmChannels == null ? Collections.emptyList() : List.copyOf(alarmChannels);

@@ -18,6 +18,9 @@ import org.springframework.lang.Nullable;
 @Slf4j
 public final class WsNodeAddressHelper {
 
+    /**
+     * 未配置端口或端口非法时回退的默认 Web 监听端口
+     */
     public static final int DEFAULT_PORT = 8080;
     private static final String LOCAL_SERVER_PORT_KEY = "local.server.port";
     private static final String SERVER_PORT_KEY = "server.port";
