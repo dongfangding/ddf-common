@@ -2,6 +2,7 @@ package com.ddf.boot.common.script.file.dedup;
 
 import com.ddf.boot.common.script.file.dedup.ui.DedupPanel;
 import com.ddf.boot.common.script.file.dedup.ui.FolderCompressPanel;
+import com.ddf.boot.common.script.file.dedup.ui.IosMigrationPanel;
 import com.ddf.boot.common.script.file.dedup.ui.PhotoArchivePanel;
 import com.ddf.boot.common.script.file.dedup.ui.VideoArchivePanel;
 import com.ddf.boot.common.script.file.dedup.ui.VideoDetectPanel;
@@ -21,7 +22,7 @@ import javafx.stage.Stage;
 public class DedupApplication extends Application {
 
     private static final String[] FUNCTION_NAMES =
-            {"文件去重", "按拍摄时间归档", "监控视频文件归档", "监控录像目录压缩", "视频目录检测"};
+            {"文件去重", "按拍摄时间归档", "监控视频文件归档", "监控录像目录压缩", "视频目录检测", "iOS 迁移专用"};
 
     private final Map<String, VBox> panels = new LinkedHashMap<>();
     private final StackPane contentArea = new StackPane();
@@ -34,7 +35,7 @@ public class DedupApplication extends Application {
      * # 1. Maven 打包（产出 ddf-common-script-dist/ 目录）
      * mvn clean package -pl ddf-common-script -DskipTests -Dmaven.repo.local=D:/maven_repository
      * # 2. jpackage 生成 .exe
-     * jpackage --input ddf-common-script/target/ddf-common-script-dist --main-jar ddf-common-script.jar --main-class com.ddf.boot.common.script.file.dedup.Launcher --name DupTool --type app-image --dest out
+     * jpackage --input ddf-common-script/target/ddf-common-script-dist --main-jar ddf-common-script.jar --main-class com.ddf.boot.common.script.file.dedup.Launcher --name DupTool --type app-image --dest .out
      * 生成的 out/DupTool-1.0.exe 双击安装，安装后即可运行
      * # jpackage 可选参数:
      * #   --type msi         生成 .msi 安装包
@@ -68,6 +69,7 @@ public class DedupApplication extends Application {
         panels.put(FUNCTION_NAMES[2], new VideoArchivePanel());
         panels.put(FUNCTION_NAMES[3], new FolderCompressPanel());
         panels.put(FUNCTION_NAMES[4], new VideoDetectPanel());
+        panels.put(FUNCTION_NAMES[5], new IosMigrationPanel());
 
         ListView<String> navList = new ListView<>();
         navList.getItems().addAll(FUNCTION_NAMES);

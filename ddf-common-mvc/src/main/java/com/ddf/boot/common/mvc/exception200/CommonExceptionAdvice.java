@@ -16,6 +16,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(basePackages = "com.ddf.boot.common")
 public class CommonExceptionAdvice extends AbstractExceptionHandler {
 
+    public CommonExceptionAdvice() {
+        super();
+    }
+
+    public CommonExceptionAdvice(GlobalExceptionProcessor globalExceptionProcessor) {
+        super(globalExceptionProcessor);
+    }
+
     /**
      * 异常处理
      *

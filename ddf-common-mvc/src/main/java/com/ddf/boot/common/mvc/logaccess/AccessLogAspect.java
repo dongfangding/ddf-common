@@ -5,9 +5,7 @@ import com.ddf.boot.common.api.util.JsonUtil;
 import com.ddf.boot.common.core.config.GlobalProperties;
 import com.ddf.boot.common.mvc.exception200.AbstractExceptionHandler;
 import com.ddf.boot.common.mvc.util.AopUtil;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
@@ -39,7 +37,6 @@ public class AccessLogAspect {
     private final GlobalProperties globalProperties;
 
     private final ObjectProvider<SlowEventAction> slowEventActionProvider;
-    private final ObjectProvider<Map<String, AccessFilterChain>> accessFilterChainMapProvider;
 
     // @Pointcut(value = "execution(public * com..controller..*(..)) || execution(public * com..provider..*(..))")
     @Pointcut(
@@ -74,16 +71,6 @@ public class AccessLogAspect {
             paramJson = AopUtil.serializeParam(joinPoint);
             // 调用起始时间
             long beforeTime = System.currentTimeMillis();
-            final Map<String, AccessFilterChain> accessFilterChainMap = accessFilterChainMapProvider.getIfAvailable();
-            if (CollUtil.isNotEmpty(accessFilterChainMap)) {
-                final List<AccessFilterChain> chainList = accessFilterChainMap.values().stream().sorted(
-                        Comparator.comparingInt(AccessFilterChain::getOrder)).toList();
-                for (AccessFilterChain chain : chainList) {
-                    if (!chain.filter(joinPoint, pointClass, pointMethod)) {
-                        break;
-                    }
-                }
-            }
             Object proceed = joinPoint.proceed();
             try {
                 long consumerTime = System.currentTimeMillis() - beforeTime;

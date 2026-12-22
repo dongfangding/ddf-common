@@ -1,12 +1,16 @@
 package com.ddf.boot.common.stomp.helpere;
 
 import com.ddf.boot.common.api.util.JsonUtil;
+import com.ddf.boot.common.api.util.NetUtils;
+import com.ddf.boot.common.redis.constant.ApplicationNamedKeyGenerator;
 import com.ddf.boot.common.redis.ext.RedisTopic;
 import com.ddf.boot.common.redis.request.RedisBroadcastMsg;
+import com.ddf.boot.common.stomp.enums.StompRedisKeyEnum;
 import com.ddf.boot.common.stomp.model.dto.StompMessageProtocol;
 import com.ddf.boot.common.stomp.model.req.StompMessageRequest;
-import java.net.Inet4Address;
 import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RedissonClient;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -25,13 +29,18 @@ public class StompMessageHelper {
 
     private final RedissonClient redissonClient;
 
-    private RedisTopic redisTopic;
+    private final String instanceId = NetUtils.getLocalHostAddress() + ":" + UUID.randomUUID();
+
+    private final String broadcastTopic;
+
+    private final RedisTopic redisTopic;
 
     public StompMessageHelper(SimpMessagingTemplate messagingTemplate, RedissonClient redissonClient) {
-        this.messagingTemplate = messagingTemplate;
-        this.redissonClient = redissonClient;
-        redisTopic = RedisTopic.newInstance("stomp:broadcast", redissonClient);
-        redisTopic.addListener(RedisBroadcastMsg.class,
+        this.messagingTemplate = Objects.requireNonNull(messagingTemplate, "messagingTemplate must not be null");
+        this.redissonClient = Objects.requireNonNull(redissonClient, "redissonClient must not be null");
+        this.broadcastTopic = ApplicationNamedKeyGenerator.genKey(StompRedisKeyEnum.BROADCAST.getKey());
+        this.redisTopic = RedisTopic.newInstance(this.broadcastTopic, this.redissonClient);
+        this.redisTopic.addListener(RedisBroadcastMsg.class,
                 (channel, message) -> broadcastMsg(channel.toString(), message));
     }
 
@@ -71,12 +80,9 @@ public class StompMessageHelper {
      * 通过Redis Pub/Sub广播消息，用于多实例环境下将消息同步到其他节点的WebSocket连接
      */
     private void broadcastViaRedis(String payload) {
-        if (redissonClient == null) {
-            return;
-        }
         try {
             final RedisBroadcastMsg msg = new RedisBroadcastMsg();
-            msg.setDelegateHost(Inet4Address.getLocalHost().getHostAddress());
+            msg.setDelegateHost(this.instanceId);
             msg.setExcludeDelegate(true);
             msg.setMsg(payload);
             redisTopic.publish(msg);
@@ -85,12 +91,20 @@ public class StompMessageHelper {
         }
     }
 
+    String getInstanceId() {
+        return this.instanceId;
+    }
+
+    String getBroadcastTopic() {
+        return this.broadcastTopic;
+    }
+
     private <T> void broadcastMsg(CharSequence channel, RedisBroadcastMsg requestMsg) {
         try {
             log.info("Redis broadcast received for topic [{}]， msg： {}", channel, requestMsg);
             final String host = requestMsg.getDelegateHost();
             final boolean isExcludeDelegate = requestMsg.isExcludeDelegate();
-            if (!isExcludeDelegate || !host.equals(Inet4Address.getLocalHost().getHostAddress())) {
+            if (!isExcludeDelegate || !Objects.equals(host, this.instanceId)) {
                 push(JsonUtil.toBean(requestMsg.getMsg(), StompMessageRequest.class));
             }
         } catch (Exception e) {

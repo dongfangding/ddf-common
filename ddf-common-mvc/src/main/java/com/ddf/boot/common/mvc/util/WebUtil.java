@@ -87,7 +87,13 @@ public class WebUtil {
      * {@code X-Forwarded-For} 等可被伪造的转发头，避免伪造 IP 绕过限流/风控。
      */
     public static String getHost() {
-        HttpServletRequest request = getCurRequest();
+        return getHost(getCurRequest());
+    }
+
+    /**
+     * 从显式传入的 {@link HttpServletRequest} 中解析客户端 IP（零 ThreadLocal 隐式依赖，便于单元测试）。
+     */
+    public static String getHost(HttpServletRequest request) {
         if (Objects.isNull(request)) {
             return "";
         }

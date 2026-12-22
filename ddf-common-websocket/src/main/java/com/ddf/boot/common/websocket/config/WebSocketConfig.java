@@ -1,13 +1,17 @@
 package com.ddf.boot.common.websocket.config;
 
-
 import cn.hutool.core.collection.CollUtil;
+import com.ddf.boot.common.api.util.DateUtils;
+import com.ddf.boot.common.lock.DistributedLock;
 import com.ddf.boot.common.websocket.handler.CustomizeHandshakeHandler;
 import com.ddf.boot.common.websocket.handler.DefaultWebSocketHandler;
 import com.ddf.boot.common.websocket.handler.HandlerMessageService;
 import com.ddf.boot.common.websocket.handler.impl.HandlerMessageServiceImpl;
-import com.ddf.boot.common.websocket.helper.CmdStrategyHelper;
+import com.ddf.boot.common.websocket.helper.CmdDispatcher;
+import com.ddf.boot.common.websocket.helper.PendingRequestTracker;
+import com.ddf.boot.common.websocket.helper.WsSessionRegistry;
 import com.ddf.boot.common.websocket.interceptor.DefaultHandshakeInterceptor;
+import com.ddf.boot.common.websocket.interceptor.EncryptProcessor;
 import com.ddf.boot.common.websocket.interceptor.HandshakeAuth;
 import com.ddf.boot.common.websocket.interceptor.RSAEncryptProcessor;
 import com.ddf.boot.common.websocket.interceptor.WsMessageFilter;
@@ -17,19 +21,29 @@ import com.ddf.boot.common.websocket.listeners.ServerNodeOfflineListener;
 import com.ddf.boot.common.websocket.listeners.WebSocketHandlerListener;
 import com.ddf.boot.common.websocket.properties.WebSocketProperties;
 import com.ddf.boot.common.websocket.service.ChannelTransferService;
+import com.ddf.boot.common.websocket.service.CmdStrategy;
 import com.ddf.boot.common.websocket.service.WsMessageService;
 import com.ddf.boot.common.websocket.service.impl.ChannelTransferServiceImpl;
 import com.ddf.boot.common.websocket.service.impl.WsMessageServiceImpl;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import org.mybatis.spring.annotation.MapperScan;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ListableBeanFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.lang.Nullable;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistration;
@@ -38,54 +52,45 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 import org.springframework.web.socket.server.standard.ServerEndpointExporter;
 import org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean;
 
-
 /**
  * ws的配置类
- * 参考 https://docs.spring.io/spring/docs/5.1.9.RELEASE/spring-framework-reference/web.html#websocket
- * <p>
- * 当前项目未定型stomp over websocket
  *
  * @author dongfang.ding
  * @since 2019/8/20 11:43
  */
+@Slf4j
 @AutoConfiguration
 @EnableWebSocket
-@MapperScan(basePackages = "com.ddf.boot.common.websocket.mapper")
 @EnableConfigurationProperties(WebSocketProperties.class)
 @Import(WebsocketThreadConfig.class)
 public class WebSocketConfig implements WebSocketConfigurer {
 
+    private static final String PREFERRED_DISTRIBUTED_LOCK_BEAN = "zookeeperDistributedLock";
+
     private final WebSocketProperties webSocketProperties;
+    private final ObjectProvider<HandshakeAuth> handshakeAuthProvider;
+    private final ObjectProvider<HandlerMessageService> handlerMessageServiceProvider;
+    private final ObjectProvider<WebSocketHandlerListener> webSocketHandlerListenerProvider;
+    private final ObjectProvider<WsSessionRegistry> sessionRegistryProvider;
 
-    private final List<HandshakeAuth> handshakeAuthList;
-
-    private final HandlerMessageService handlerMessageService;
-
-    private final WebSocketHandlerListener webSocketHandlerListener;
-
-    public WebSocketConfig(WebSocketProperties webSocketProperties, List<HandshakeAuth> handshakeAuthList,
-            Optional<HandlerMessageService> handlerMessageService,
-            Optional<WebSocketHandlerListener> webSocketHandlerListener) {
+    public WebSocketConfig(WebSocketProperties webSocketProperties,
+            ObjectProvider<HandshakeAuth> handshakeAuthProvider,
+            ObjectProvider<HandlerMessageService> handlerMessageServiceProvider,
+            ObjectProvider<WebSocketHandlerListener> webSocketHandlerListenerProvider,
+            ObjectProvider<WsSessionRegistry> sessionRegistryProvider) {
         this.webSocketProperties = webSocketProperties;
-        this.handshakeAuthList = handshakeAuthList;
-        this.handlerMessageService = handlerMessageService.orElse(null);
-        this.webSocketHandlerListener = webSocketHandlerListener.orElse(null);
+        this.handshakeAuthProvider = handshakeAuthProvider;
+        this.handlerMessageServiceProvider = handlerMessageServiceProvider;
+        this.webSocketHandlerListenerProvider = webSocketHandlerListenerProvider;
+        this.sessionRegistryProvider = sessionRegistryProvider;
     }
 
-
-    /**
-     * 1. addInterceptors 添加拦截器
-     * <p>
-     * 2. setAllowedOrigins默认websocket只接受同源请求，配置跨域
-     * <p>
-     * 3. 不考虑兼容SocketJs
-     *
-     * @param registry Bean 定义注册器
-     */
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
+        WsSessionRegistry sessionRegistry = sessionRegistryProvider.getObject();
         WebSocketHandlerRegistration registration = registry.addHandler(
-                        new DefaultWebSocketHandler(handlerMessageService, webSocketHandlerListener),
+                        new DefaultWebSocketHandler(handlerMessageServiceProvider.getIfAvailable(),
+                                webSocketHandlerListenerProvider.getIfAvailable(), sessionRegistry),
                         webSocketProperties.getEndPoint())
                 .setHandshakeHandler(new CustomizeHandshakeHandler())
                 .setAllowedOrigins("*");
@@ -93,72 +98,147 @@ public class WebSocketConfig implements WebSocketConfigurer {
             registration.addInterceptors(
                     webSocketProperties.getHandshakeInterceptors().toArray(new HandshakeInterceptor[0]));
         } else {
-            registration.addInterceptors(new DefaultHandshakeInterceptor(webSocketProperties, handshakeAuthList));
+            List<HandshakeAuth> handshakeAuthList = handshakeAuthProvider.orderedStream().toList();
+            registration.addInterceptors(new DefaultHandshakeInterceptor(webSocketProperties, handshakeAuthList,
+                    sessionRegistry, DateUtils.CLOCK));
         }
     }
 
-    /**
-     * 每个底层WebSocket引擎都公开控制运行时特征的配置属性，例如消息缓冲区大小，空闲超时等。
-     */
     @Bean
+    @ConditionalOnMissingBean
     public ServletServerContainerFactoryBean createWebSocketContainer() {
         ServletServerContainerFactoryBean container = new ServletServerContainerFactoryBean();
-        // 设置消息缓冲区大小(经测试可以控制消息通讯时的传输数据大小，如果超过大小，会关闭链接)
-        // CloseStatus: CloseStatus[code=1009, reason=The decoded text message was too big for the output buffer and the endpoint does not support partial messages]
         container.setMaxTextMessageBufferSize(webSocketProperties.getMaxTextMessageBufferSize());
         container.setMaxBinaryMessageBufferSize(webSocketProperties.getMaxBinaryMessageBufferSize());
-        // 如果是session的最大空闲时间，那么后面开发心跳包的时候这里就要让心跳包小于这个时间
         container.setMaxSessionIdleTimeout(webSocketProperties.getMaxSessionIdleTimeout());
         return container;
     }
 
     @Bean
+    @ConditionalOnMissingBean
     public ServerEndpointExporter serverEndpointExporter() {
         return new ServerEndpointExporter();
     }
 
-    @Bean
-    public RSAEncryptProcessor rsaEncryptProcessor() {
-        return new RSAEncryptProcessor();
+    /**
+     * 显式注册 {@code RSAEncryptProcessor}（与 {@link WebSocketProperties#getSecretBeanName()} 默认值一致）并保留 {@code rsaEncryptProcessor} 别名
+     */
+    @Bean({"RSAEncryptProcessor", "rsaEncryptProcessor"})
+    @ConditionalOnMissingBean
+    public RSAEncryptProcessor rsaEncryptProcessor(WebSocketProperties webSocketProperties) {
+        return new RSAEncryptProcessor(webSocketProperties);
     }
 
     @Bean
-    public CmdStrategyHelper cmdStrategyHelper(ThreadPoolTaskExecutor deviceCmdRunningStatePersistencePool) {
-        return new CmdStrategyHelper(deviceCmdRunningStatePersistencePool);
+    @ConditionalOnMissingBean
+    public WsSessionRegistry wsSessionRegistry(WebSocketProperties webSocketProperties,
+            Environment environment, StringRedisTemplate stringRedisTemplate,
+            Map<String, EncryptProcessor> encryptProcessors, ListableBeanFactory beanFactory,
+            Map<String, DistributedLock> distributedLockMap) {
+        return new WsSessionRegistry(webSocketProperties, environment, stringRedisTemplate,
+                expandEncryptProcessorAliases(encryptProcessors, beanFactory),
+                resolveDistributedLock(distributedLockMap), DateUtils.CLOCK);
+    }
+
+    static Map<String, EncryptProcessor> expandEncryptProcessorAliases(
+            Map<String, EncryptProcessor> encryptProcessors, @Nullable ListableBeanFactory beanFactory) {
+        if (encryptProcessors == null || encryptProcessors.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, EncryptProcessor> expanded = new LinkedHashMap<>(encryptProcessors);
+        if (beanFactory != null) {
+            for (Map.Entry<String, EncryptProcessor> entry : encryptProcessors.entrySet()) {
+                String beanName = entry.getKey();
+                EncryptProcessor processor = entry.getValue();
+                if (beanName == null || processor == null) {
+                    continue;
+                }
+                for (String alias : beanFactory.getAliases(beanName)) {
+                    expanded.putIfAbsent(alias, processor);
+                }
+            }
+        }
+        return Collections.unmodifiableMap(expanded);
+    }
+
+    static DistributedLock resolveDistributedLock(Map<String, DistributedLock> distributedLockMap) {
+        if (distributedLockMap == null || distributedLockMap.isEmpty()) {
+            return null;
+        }
+        DistributedLock preferred = distributedLockMap.get(PREFERRED_DISTRIBUTED_LOCK_BEAN);
+        if (preferred != null) {
+            return preferred;
+        }
+        return distributedLockMap.entrySet().stream()
+                .filter(entry -> entry.getKey() != null && entry.getValue() != null)
+                .min(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue)
+                .orElse(null);
     }
 
     @Bean
+    @ConditionalOnMissingBean
+    public PendingRequestTracker pendingRequestTracker(WebSocketProperties webSocketProperties) {
+        return new PendingRequestTracker(webSocketProperties);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
     public ChannelTransferService channelTransferService() {
         return new ChannelTransferServiceImpl();
     }
 
     @Bean
-    public HandlerMessageService handlerMessageService(ThreadPoolTaskExecutor handlerMessagePool,
-            ChannelTransferService channelTransferService, CmdStrategyHelper cmdStrategyHelper) {
+    @ConditionalOnMissingBean
+    public CmdDispatcher cmdDispatcher(Map<String, CmdStrategy> cmdStrategies,
+            ChannelTransferService channelTransferService, WsSessionRegistry wsSessionRegistry,
+            PendingRequestTracker pendingRequestTracker,
+            ObjectProvider<PlatformTransactionManager> transactionManagerProvider) {
+        PlatformTransactionManager transactionManager = transactionManagerProvider.getIfUnique();
+        if (transactionManager == null && transactionManagerProvider.stream().findAny().isPresent()) {
+            log.warn("检测到多个非 @Primary 的 PlatformTransactionManager，CmdDispatcher 将降级为不包裹全局事务");
+        }
+        return new CmdDispatcher(cmdStrategies, channelTransferService, wsSessionRegistry, pendingRequestTracker,
+                transactionManager);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public HandlerMessageService handlerMessageService(
+            @Qualifier("handlerMessagePool") ThreadPoolTaskExecutor handlerMessagePool,
+            ChannelTransferService channelTransferService, WsSessionRegistry wsSessionRegistry,
+            CmdDispatcher cmdDispatcher) {
         return new HandlerMessageServiceImpl(handlerMessagePool, channelTransferService, webSocketProperties,
-                cmdStrategyHelper);
+                wsSessionRegistry, cmdDispatcher);
     }
 
     @Bean
-    public WsMessageService wsMessageService(StringRedisTemplate stringRedisTemplate, Environment environment,
-            ThreadPoolTaskExecutor batchCmdExecutor, ChannelTransferService channelTransferService,
-            List<WsMessageFilter> wsMessageFilters) {
+    @ConditionalOnMissingBean
+    public WsMessageService wsMessageService(StringRedisTemplate stringRedisTemplate,
+            Environment environment, @Qualifier("batchCmdExecutor") ThreadPoolTaskExecutor batchCmdExecutor,
+            ChannelTransferService channelTransferService, List<WsMessageFilter> wsMessageFilters,
+            WsSessionRegistry wsSessionRegistry, PendingRequestTracker pendingRequestTracker) {
         return new WsMessageServiceImpl(Optional.of(channelTransferService), stringRedisTemplate, environment,
-                batchCmdExecutor, wsMessageFilters);
+                batchCmdExecutor, wsMessageFilters, wsSessionRegistry, pendingRequestTracker);
     }
 
     @Bean
-    public RedirectCmdListener redirectCmdListener(WsMessageService wsMessageService) {
-        return new RedirectCmdListener(wsMessageService);
+    @ConditionalOnMissingBean
+    public RedirectCmdListener redirectCmdListener(WsMessageService wsMessageService,
+            PendingRequestTracker pendingRequestTracker,
+            @Qualifier("batchCmdExecutor") ThreadPoolTaskExecutor batchCmdExecutor) {
+        return new RedirectCmdListener(wsMessageService, pendingRequestTracker, batchCmdExecutor);
     }
 
     @Bean
-    public RemoveOfflineKeyListener removeOfflineKeyListener(StringRedisTemplate stringRedisTemplate,
+    @ConditionalOnMissingBean
+    public RemoveOfflineKeyListener removeOfflineKeyListener(WsSessionRegistry wsSessionRegistry,
             Environment environment) {
-        return new RemoveOfflineKeyListener(stringRedisTemplate, environment);
+        return new RemoveOfflineKeyListener(wsSessionRegistry, environment);
     }
 
     @Bean
+    @ConditionalOnMissingBean
     public ServerNodeOfflineListener serverNodeOfflineListener(RemoveOfflineKeyListener removeOfflineKeyListener) {
         return new ServerNodeOfflineListener(removeOfflineKeyListener);
     }

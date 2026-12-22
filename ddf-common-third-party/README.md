@@ -1,7 +1,7 @@
 # ddf-common-third-party
 
-> Third-party service integration module. Currently focused on Alibaba Cloud OSS and SMS services,
-> providing reusable third-party API wrappers for business systems.
+> Third-party service integration module. Currently focused on Alibaba Cloud OSS (including STS temporary credentials)
+> and Alibaba Cloud SMS services, auto-configured through `ExtAutoConfiguration`.
 
 English · [简体中文](./README.zh-CN.md)
 
@@ -9,13 +9,15 @@ English · [简体中文](./README.zh-CN.md)
 
 ## 1. When to Use This Module
 
-`ddf-common-third-party` solves the **"repeated development when integrating third-party cloud services"** problem.
+`ddf-common-third-party` solves the **"repeated boilerplate when integrating Alibaba Cloud OSS / SMS"** problem.
 
-| Scenario                        | Typical Problem                                                               | What the Module Provides                              |
-|---------------------------------|-------------------------------------------------------------------------------|-------------------------------------------------------|
-| File upload to object storage   | Each business module integrates OSS independently with inconsistent SDK usage | Unified `OssApi` wrapper                              |
-| SMS verification / notification | SMS signatures and template management scattered across businesses            | Unified `SmsApi` wrapper                              |
-| Multi-cloud migration           | Moving from Alibaba Cloud to another cloud requires wide changes              | Abstracted interface with replaceable implementations |
+| Scenario                        | Typical Problem                                                               | What the Module Provides                                        |
+|---------------------------------|-------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| Alibaba Cloud OSS & STS         | Repeated OSSClient / STS AssumeRole setup and URL concatenation               | `OssHelper`, `OssProperties`, `OssBeanAutoConfiguration`        |
+| SMS verification / notification | SMS signatures, templates, and Alibaba Cloud SDK calls scattered across apps  | `SmsApi`, `AliYunSmsApiImpl`, `AliYunSmsHelper`, `AliYunSmsProperties` |
+| Encrypted cloud credentials     | AK/SK stored encrypted in config files                                        | Atomic idempotent AES decryption via `GlobalCrypto`             |
+
+> For S3-compatible multi-cloud object storage (MinIO / AWS S3 / OSS), see `ddf-common-s3`.
 
 ---
 
@@ -34,108 +36,98 @@ English · [简体中文](./README.zh-CN.md)
 ## 3. Minimum Configuration
 
 ```yaml
-ddf:
-  third-party:
-    oss:
-      endpoint: oss-cn-hangzhou.aliyuncs.com
-      access-key-id: ${OSS_ACCESS_KEY_ID}
-      access-key-secret: ${OSS_ACCESS_KEY_SECRET}
-      bucket-name: my-bucket
-    sms:
-      access-key-id: ${SMS_ACCESS_KEY_ID}
-      access-key-secret: ${SMS_ACCESS_KEY_SECRET}
-      sign-name: YourSmsSign
+customizer:
+  infra:
+    ext:
+      oss:
+        enable: true
+        secret: false
+        endpoint: https://oss-cn-hangzhou.aliyuncs.com
+        access-key-id: ${OSS_ACCESS_KEY_ID}
+        access-key-secret: ${OSS_ACCESS_KEY_SECRET}
+        sts-endpoint: sts.cn-hangzhou.aliyuncs.com
+        role-arn: acs:ram::123456:role/oss-sts
+        role-session-name: app-session
+        buckets:
+          - bucket-name: my-bucket
+            bucket-endpoint: https://my-bucket.oss-cn-hangzhou.aliyuncs.com
+            primary: true
+      sms:
+        enable: true
+        secret-access-key: false
+        access-key-id: ${SMS_ACCESS_KEY_ID}
+        access-key-secret: ${SMS_ACCESS_KEY_SECRET}
+        sina-name: YourSmsSign
+        template-code: SMS_123456
 ```
 
-> In production, inject keys via environment variables or a config center; never hardcode them in configuration files.
+> In production, inject keys via environment variables or a config center; never hardcode plaintext credentials.
 
 ---
 
 ## 4. Core API
 
-### 4.1 OSS file upload
+### 4.1 OSS & STS via `OssHelper`
 
 ```java
-@Autowired
-private OssApi ossApi;
+@RequiredArgsConstructor
+@Service
+public class MediaService {
 
-// Upload from stream
-public String upload(String key, InputStream inputStream) {
-    return ossApi.upload(key, inputStream);
-}
+    private final OssHelper ossHelper;
 
-// Get file access URL
-public String getUrl(String key) {
-    return ossApi.getUrl(key);
-}
+    // Issue STS temporary upload credentials scoped to a generated object prefix
+    public StsTokenResponse issueStsToken(StsTokenRequest request) {
+        return ossHelper.getOssToken(request);
+    }
 
-// Delete file
-public void delete(String key) {
-    ossApi.delete(key);
+    // Build full access URL (prefers cdnAddr when configured, otherwise primary bucket endpoint)
+    public String getRealUrl(String objectKey) {
+        return ossHelper.getOssObjectRealUrl(objectKey);
+    }
 }
 ```
 
-### 4.2 Send SMS
+### 4.2 Send SMS via `SmsApi` / `AliYunSmsHelper`
 
 ```java
-@Autowired
-private SmsApi smsApi;
+@RequiredArgsConstructor
+@Service
+public class SmsService {
 
-// Send verification code
-public void sendVerifyCode(String phone, String code) {
-    smsApi.sendSms(phone, "SMS_TEMPLATE_CODE", Map.of("code", code));
+    private final SmsApi smsApi;
+
+    public SmsSendResponse sendVerifyCode(String phone) {
+        SmsSendRequest request = SmsSendRequest.builder()
+                .phoneNumbers(phone)
+                .build();
+        // When templateParam is blank, AliYunSmsHelper automatically generates a 6-digit random code
+        return smsApi.send(request);
+    }
 }
 ```
 
 ---
 
-## 5. Advanced Usage / Extension Points
+## 5. Extension Points
 
-### 5.1 Custom storage strategy
-
-Implement `OssApi` to integrate other cloud vendors (e.g. Tencent COS, AWS S3):
-
-```java
-@Component
-@ConditionalOnProperty(prefix = "ddf.third-party.oss", name = "provider", havingValue = "cos")
-public class CosOssApi implements OssApi {
-    // Tencent COS implementation
-}
-```
-
-### 5.2 Batch upload
-
-```java
-List<String> keys = files.stream()
-    .map(file -> ossApi.upload(UUID.randomUUID().toString(), file.getInputStream()))
-    .collect(Collectors.toList());
-```
+All auto-configured beans (`OSS`, `IAcsClient`, `OssHelper`, `AliYunSmsHelper`, `SmsApi`) carry
+`@ConditionalOnMissingBean`, so business applications can override any single bean without disabling
+the entire module.
 
 ---
 
 ## 6. Interplay with Other Modules
 
-| Module               | How They Cooperate                                  |
-|----------------------|-----------------------------------------------------|
-| `ddf-common-core`    | JSON, Map, string utilities, and other fundamentals |
-| `ddf-common-captcha` | SMS verification code sending can call `SmsApi`     |
+| Module               | How They Cooperate                                                      |
+|----------------------|-------------------------------------------------------------------------|
+| `ddf-common-core`    | `GlobalCrypto` (AES credential decryption), `ResourceUrlUtil`, `PreconditionUtil` |
+| `ddf-common-api`     | Unified exceptions (`BusinessException`, `ServerErrorException`) and `JsonUtil` |
 
 ---
 
-## 7. FAQ
+## 7. References
 
-**Q1: Are other cloud vendors supported?**
-The default implementation targets Alibaba Cloud. Other vendors can be supported by implementing the `OssApi` / `SmsApi` interfaces.
-
-**Q2: What to do if credentials are leaked?**
-Immediately disable the corresponding AccessKey in the cloud console and rotate to new keys. Never commit credentials to a code repository.
-
-**Q3: Is there a size limit for OSS uploads?**
-Limited by OSS server-side and client-side configuration. For large files, multipart upload is recommended.
-
----
-
-## 8. References
-
-- Source: `OssApi`, `OssHelper`, `OssProperties`, `AliYunSmsProperties`
+- Source: `ExtAutoConfiguration`, `OssBeanAutoConfiguration`, `OssProperties`, `OssHelper`
+- Source: `SmsApi`, `AliYunSmsApiImpl`, `AliYunSmsProperties`, `AliYunSmsHelper`
 - Alibaba Cloud OSS docs: https://help.aliyun.com/product/31815.html

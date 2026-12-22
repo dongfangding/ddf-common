@@ -1,7 +1,6 @@
 package com.ddf.boot.common.websocket.service.impl;
 
 import com.ddf.boot.common.api.util.JsonUtil;
-import com.ddf.boot.common.websocket.helper.CmdAction;
 import com.ddf.boot.common.websocket.model.AuthPrincipal;
 import com.ddf.boot.common.websocket.model.ChannelTransfer;
 import com.ddf.boot.common.websocket.model.Message;
@@ -46,9 +45,9 @@ public class ChannelTransferServiceImpl implements ChannelTransferService {
                 continue;
             }
             AuthPrincipal authPrincipal = entry.getKey();
-            CmdAction cmdAction = new CmdAction();
-            Message<T> message = cmdAction.push(messageRequest.getCmd(), messageRequest.getClientChannel(),
+            Message<T> message = Message.request(messageRequest.getCmd(), messageRequest.getClientChannel(),
                     messageRequest.getPayload());
+            message.setLogicPrimaryKey(messageRequest.getLogicPrimaryKey());
             String messageStr = JsonUtil.asString(message);
             channelTransfers.add(buildChannelTransfer(authPrincipal, message, messageStr, value, messageRequest));
             messageMap.put(authPrincipal, messageStr);

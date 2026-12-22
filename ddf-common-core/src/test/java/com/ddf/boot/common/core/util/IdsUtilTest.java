@@ -1,19 +1,29 @@
 package com.ddf.boot.common.core.util;
 
+import cn.hutool.extra.spring.SpringUtil;
+import com.ddf.boot.common.core.id.LocalIdGenerator;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.context.ApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * IdsUtil 测试类
@@ -22,6 +32,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @since 2025/01/15
  */
 public class IdsUtilTest {
+
+    @AfterEach
+    void resetSpringContext() {
+        new SpringUtil().setApplicationContext(null);
+    }
 
     @Test
     @DisplayName("测试 getNextLongId - 生成雪花ID")
@@ -138,7 +153,7 @@ public class IdsUtilTest {
     @DisplayName("测试并发环境下ID唯一性")
     public void testConcurrentIdUniqueness() throws InterruptedException {
         int count = 1000;
-        Set<Long> ids = new HashSet<>();
+        Set<Long> ids = ConcurrentHashMap.newKeySet();
         CountDownLatch startLatch = new CountDownLatch(1);
         CountDownLatch endLatch = new CountDownLatch(count);
         ExecutorService executor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors() * 2);
@@ -164,5 +179,78 @@ public class IdsUtilTest {
         // 由于雪花算法在极高并发下可能有短暂冲突，允许少量重复
         double uniquenessRate = (double) ids.size() / count;
         assertTrue(uniquenessRate > 0.95, "并发ID唯一性应超过95%，实际: " + (uniquenessRate * 100) + "%");
+    }
+
+    @Test
+    @DisplayName("同一 ApplicationContext 下应缓存 LocalIdGenerator，切换上下文后自动重新解析")
+    public void testCachePerApplicationContextAndReResolveOnSwitch() {
+        ApplicationContext ctx1 = mock(ApplicationContext.class);
+        LocalIdGenerator gen1 = mock(LocalIdGenerator.class);
+        when(ctx1.getBean(LocalIdGenerator.class)).thenReturn(gen1);
+        when(gen1.nextLongId()).thenReturn(1001L, 1002L);
+        when(gen1.nextStrId()).thenReturn("1003");
+
+        new SpringUtil().setApplicationContext(ctx1);
+        assertEquals(1001L, IdsUtil.getNextLongId());
+        assertEquals(1002L, IdsUtil.getNextLongId());
+        assertEquals("1003", IdsUtil.getNextStrId());
+        verify(ctx1, times(1)).getBean(LocalIdGenerator.class);
+
+        ApplicationContext ctx2 = mock(ApplicationContext.class);
+        LocalIdGenerator gen2 = mock(LocalIdGenerator.class);
+        when(ctx2.getBean(LocalIdGenerator.class)).thenReturn(gen2);
+        when(gen2.nextLongId()).thenReturn(2001L);
+
+        new SpringUtil().setApplicationContext(ctx2);
+        assertEquals(2001L, IdsUtil.getNextLongId());
+        assertEquals(2001L, IdsUtil.getNextLongId());
+        verify(ctx2, times(1)).getBean(LocalIdGenerator.class);
+    }
+
+    @Test
+    @DisplayName("容器解析 LocalIdGenerator 瞬态异常时临时回退 FALLBACK 不毒化缓存，Bean 就绪后应自动解析真实实例")
+    public void testTransientFailureDoesNotPoisonCacheAndRecoversWhenBeanReady() {
+        ApplicationContext ctx = mock(ApplicationContext.class);
+        LocalIdGenerator realGen = mock(LocalIdGenerator.class);
+        when(realGen.nextLongId()).thenReturn(9001L, 9002L);
+        when(ctx.getBean(LocalIdGenerator.class))
+                .thenThrow(new NoSuchBeanDefinitionException(LocalIdGenerator.class))
+                .thenReturn(realGen);
+
+        new SpringUtil().setApplicationContext(ctx);
+        // 首次调用 getBean 抛异常，临时回退 FALLBACK，不写入 cached
+        long fallbackId = IdsUtil.getNextLongId();
+        assertTrue(fallbackId > 0);
+        assertNotEquals(9001L, fallbackId);
+
+        // Bean 就绪后再次调用应解析到真实 LocalIdGenerator 并缓存
+        assertEquals(9001L, IdsUtil.getNextLongId());
+        assertEquals(9002L, IdsUtil.getNextLongId());
+        verify(ctx, times(2)).getBean(LocalIdGenerator.class);
+    }
+
+    @Test
+    @DisplayName("ApplicationContext 置空后应释放已缓存的上下文引用")
+    public void testClearCacheWhenApplicationContextBecomesNull() {
+        ApplicationContext ctx = mock(ApplicationContext.class);
+        LocalIdGenerator gen = mock(LocalIdGenerator.class);
+        when(ctx.getBean(LocalIdGenerator.class)).thenReturn(gen);
+        when(gen.nextLongId()).thenReturn(3001L, 3002L);
+
+        new SpringUtil().setApplicationContext(ctx);
+        assertEquals(3001L, IdsUtil.getNextLongId());
+        verify(ctx, times(1)).getBean(LocalIdGenerator.class);
+
+        // 上下文置空后调用应回退 FALLBACK 并清空 cached
+        new SpringUtil().setApplicationContext(null);
+        long fallbackId = IdsUtil.getNextLongId();
+        assertTrue(fallbackId > 0);
+        assertNotEquals(3001L, fallbackId);
+        assertNotEquals(3002L, fallbackId);
+
+        // 重新设置同一上下文引用时应触发重新解析，证明先前缓存已被清空
+        new SpringUtil().setApplicationContext(ctx);
+        assertEquals(3002L, IdsUtil.getNextLongId());
+        verify(ctx, times(2)).getBean(LocalIdGenerator.class);
     }
 }

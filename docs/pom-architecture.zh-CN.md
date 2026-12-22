@@ -11,12 +11,12 @@ ddf-common-parent（独立 pom，随 release 发布到 Central）
   ├─ revision / 编码 / JDK / spring-boot.version 属性（版本唯一来源）
   ├─ pluginManagement：maven-compiler-plugin（-parameters / lombok / 配置元数据 processor）
   ├─ flatten-maven-plugin（主构建，物化 ${revision}）
-  └─ release profile：javadoc / gpg / central-publishing（单点维护）
+  └─ release profile：source / javadoc / gpg / central-publishing（单点维护）
        │
        ├─ ddf-common（聚合根 pom，parent = ddf-common-parent）
        │    ├─ <modules>：ddf-common-parent、ddf-common-dependency 及全部业务模块
-       │    ├─ import ddf-common-dependency BOM
-       │    ├─ pluginManagement：spring-boot / enforcer / compiler / source / surefire / site
+       │    ├─ import ddf-common-dependency BOM + 内部可选构建基线 spring-cloud-context
+       │    ├─ pluginManagement：spring-boot / enforcer / jar / dependency / surefire
        │    └─ 业务模块（core、mvc、redis ...）parent = ddf-common
        │
        └─ ddf-common-dependency（BOM，parent = ddf-common-parent，纯 dependencyManagement）
@@ -27,8 +27,8 @@ ddf-common-parent（独立 pom，随 release 发布到 Central）
 | pom | 职责 | 对外角色 |
 |---|---|---|
 | `ddf-common-parent` | 统一编译配置（compiler + lombok/配置元数据 processor）、发布插件、flatten、共享元数据（license / scm / developers）、release profile、`spring-boot.version` 基线 | 可选：外部项目作为 `<parent>` 继承构建配置 |
-| `ddf-common` | 聚合模块、日常构建 pluginManagement、enforcer 环境校验 | 仅仓库内部使用 |
-| `ddf-common-dependency` | 依赖版本管理（BOM），含全部对外模块坐标 | 对外 import 的唯一入口 |
+| `ddf-common` | 聚合模块、日常构建 pluginManagement、enforcer 环境校验、仓库内部可选依赖基线（`spring-cloud-context`） | 随业务模块 `<parent>` 一并发布至 Central（不推荐外部直接继承） |
+| `ddf-common-dependency` | 依赖版本管理（BOM），含全部对外公开模块坐标 | 对外 import 的唯一入口 |
 
 ## 插件复用：为什么这里的重复问题已消除
 
@@ -83,7 +83,7 @@ mvn -Prelease clean deploy
 - javadoc jar（doclint none）+ gpg 签名（verify 阶段）+ central-publishing 推送。
 - `publishingServerId = snowball`，对应 `settings.xml` 中的 server 凭据。
 - `autoPublish = false`：deploy 后需登录 Central 门户手动确认发布。
-- `excludeArtifacts`：`ddf-common-script`、`ddf-common-netty-broker`（理由见 [公开模块策略](./public-module-policy.zh-CN.md)）。
+- `excludeArtifacts`：`ddf-common-script`、`ddf-common-netty-broker`、`ddf-common-zookeeper`、`ddf-common-third-party`、`ddf-common-vps`、`ddf-common-es`、`ddf-common-mongo`、`ddf-common-websocket`（理由见 [公开模块策略](./public-module-policy.zh-CN.md)）。
 - flatten 在主构建生效：发布到仓库的 pom 已把 `${revision}` 物化为具体版本，消费方解析 parent / import 时不会看到字面量。
 
 详见 [发布到 Maven Central](./releasing-to-maven-central.zh-CN.md) 与 [版本与发布策略](./versioning-and-release-policy.zh-CN.md)。

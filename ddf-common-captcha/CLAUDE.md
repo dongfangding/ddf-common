@@ -6,15 +6,18 @@
 
 ## 核心类
 
-| 类路径                                                                 | 功能        |
-|---------------------------------------------------------------------|-----------|
-| `com.ddf.common.captcha.helper.CaptchaHelper`                       | 验证码工具类    |
-| `com.ddf.common.captcha.properties.CaptchaProperties`               | 配置属性      |
-| `com.ddf.common.captcha.producer.CaptchaProducer`                   | 验证码生成策略接口 |
-| `com.ddf.common.captcha.producer.TextCaptchaProducer`               | 图形字符验证码实现 |
-| `com.ddf.common.captcha.event.CaptchaVerifyEvent`                   | 验证码校验事件   |
-| `com.ddf.boot.common.api.model.captcha.request.CaptchaRequest`      | 验证码请求     |
-| `com.ddf.boot.common.api.model.captcha.request.CaptchaCheckRequest` | 校验请求      |
+| 类路径                                                                 | 功能              |
+|---------------------------------------------------------------------|-----------------|
+| `com.ddf.common.captcha.helper.CaptchaHelper`                       | 验证码统一门面         |
+| `com.ddf.common.captcha.properties.CaptchaProperties`               | 配置属性            |
+| `com.ddf.common.captcha.handler.CaptchaHandler`                     | 验证码生成与校验对称策略接口  |
+| `com.ddf.common.captcha.handler.TextCaptchaHandler`                 | 图形字符验证码处理器      |
+| `com.ddf.common.captcha.handler.MathCaptchaHandler`                 | 数学表达式验证码处理器     |
+| `com.ddf.common.captcha.handler.AjCaptchaHandler`                   | 滑块/点选行为验证码处理器   |
+| `com.ddf.common.captcha.storage.CaptchaStorage`                     | 统一验证码存储接口       |
+| `com.ddf.common.captcha.event.CaptchaVerifyEvent`                   | 验证码校验事件         |
+| `com.ddf.boot.common.api.model.captcha.request.CaptchaRequest`      | 验证码请求           |
+| `com.ddf.boot.common.api.model.captcha.request.CaptchaCheckRequest` | 校验请求            |
 
 ## 使用说明
 
@@ -122,22 +125,25 @@ boolean valid = captchaHelper.check(
 
 ### 自定义验证码类型
 
-接入方实现 `CaptchaProducer` 接口并注册 Bean，即可扩展验证码生成（按 `CaptchaType` 分发到 `Map<CaptchaType, CaptchaProducer>`）。内置 `TextCaptchaProducer` 是 `CaptchaType.TEXT` 的默认实现：
+接入方实现 `CaptchaHandler` 接口并注册 Bean，即可对称扩展验证码生成与校验（按 `getCaptchaType()` 注册至 `Map<CaptchaType, CaptchaHandler>`）。内置 `TextCaptchaHandler`、`MathCaptchaHandler`、`AjCaptchaHandler` 均以 `@Order(Ordered.LOWEST_PRECEDENCE)` 注册并覆盖全部内置类型，接入方自定义同类型 `CaptchaHandler` Bean 将稳定优先注册；同时可通过自定义 `CaptchaStorage` Bean 替换底层存储介质：
 
 ```java
 @Component
-public class CustomCaptchaProducer implements CaptchaProducer {
+public class CustomCaptchaHandler implements CaptchaHandler {
 
     @Override
     public CaptchaType getCaptchaType() {
-        // 返回本生产者支持的验证码类型
-        return CaptchaType.MATH;
+        return CaptchaType.TEXT;
     }
 
     @Override
     public CaptchaResult generate() {
-        // 生成验证码并写入缓存，返回 CaptchaResult
         return new CaptchaResult();
+    }
+
+    @Override
+    public void verify(CaptchaCheckRequest request) {
+        // 校验不通过时抛出 BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING)
     }
 }
 ```

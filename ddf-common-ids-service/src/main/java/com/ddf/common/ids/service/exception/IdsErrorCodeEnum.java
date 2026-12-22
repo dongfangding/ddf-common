@@ -23,6 +23,7 @@ public enum IdsErrorCodeEnum implements BaseCallbackCode {
     ID_CACHE_INIT_FALSE("IDS_006", "IDCache未初始化成功"),
     KEY_NOT_EXISTS("IDS_007", "业务代码不存在"),
     TWO_SEGMENTS_ARE_NULL("IDS_008", "SegmentBuffer中的两个Segment均未从DB中装载"),
+    SNOWFLAKE_IS_DISABLED("IDS_009", "雪花模式已关闭"),
 
     ;
 

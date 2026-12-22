@@ -7,9 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **ddf-common** —— 面向 Spring Boot 3 的多模块通用基础组件库。**不是可运行业务工程**，模块以 starter + 自动配置形式输出能力，由上层服务按需组合。
 
 - **Group ID**：`io.github.dongfangding`
-- **当前版本**：`boot3.5-2026.1-SNAPSHOT`（在根 `pom.xml` 的 `<revision>` 属性集中管理）
+- **当前版本**：`boot3.5.16-2026.2-SNAPSHOT`（在 `ddf-common-parent/pom.xml` 的 `<revision>` 属性集中管理）
 - **Java**：17（由 `maven-enforcer-plugin` 强制）
-- **Spring Boot**：3.5.9
+- **Spring Boot**：3.5.16
 - **Maven**：3.9.6+（强制）
 - **包前缀**：核心组件 `com.ddf.boot.common.*`；服务模块 `com.ddf.common.*`
 
@@ -71,7 +71,7 @@ CI 工作流：`.github/workflows/ci.yml`（编译 + 关键 starter smoke test�
 | 常规业务（Web + MySQL + 治理） | `ddf-common-starter-default`                                    |
 | 需自定义组合                 | `starter-web` + `data-mysql-starter` + `governance-starter` 等按需 |
 
-`ddf-common-script` 与 `ddf-common-netty-broker` 默认**不在** Maven Central 发布集合中（见父 `pom.xml` 的 `excludeArtifacts`）。
+`ddf-common-script`、`ddf-common-netty-broker`、`ddf-common-zookeeper`、`ddf-common-third-party`、`ddf-common-vps`、`ddf-common-es`、`ddf-common-mongo`、`ddf-common-websocket` 默认**不在** Maven Central 发布集合中（见 `ddf-common-parent/pom.xml` 的 `excludeArtifacts`）。
 
 ## 编码约定
 

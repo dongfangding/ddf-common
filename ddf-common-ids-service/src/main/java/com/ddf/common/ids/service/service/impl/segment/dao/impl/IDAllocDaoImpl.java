@@ -26,12 +26,8 @@ public class IDAllocDaoImpl implements IDAllocDao {
 
     @Override
     public List<LeafAlloc> getAllLeafAllocs() {
-        SqlSession sqlSession = sqlSessionFactory.openSession(false);
-        try {
-            return sqlSession.selectList(
-                    "com.ddf.common.ids.service.service.impl.segment.dao.IDAllocMapper.getAllLeafAllocs");
-        } finally {
-            sqlSession.close();
+        try (SqlSession sqlSession = sqlSessionFactory.openSession(false)) {
+            return sqlSession.getMapper(IDAllocMapper.class).getAllLeafAllocs();
         }
     }
 
@@ -40,15 +36,12 @@ public class IDAllocDaoImpl implements IDAllocDao {
      */
     @Override
     public LeafAlloc updateMaxIdAndGetLeafAlloc(String tag) {
-        SqlSession sqlSession = sqlSessionFactory.openSession();
-        try {
-            sqlSession.update("com.ddf.common.ids.service.service.impl.segment.dao.IDAllocMapper.updateMaxId", tag);
-            LeafAlloc result = sqlSession.selectOne(
-                    "com.ddf.common.ids.service.service.impl.segment.dao.IDAllocMapper.getLeafAlloc", tag);
+        try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+            IDAllocMapper mapper = sqlSession.getMapper(IDAllocMapper.class);
+            mapper.updateMaxId(tag);
+            LeafAlloc result = mapper.getLeafAlloc(tag);
             sqlSession.commit();
             return result;
-        } finally {
-            sqlSession.close();
         }
     }
 
@@ -57,27 +50,19 @@ public class IDAllocDaoImpl implements IDAllocDao {
      */
     @Override
     public LeafAlloc updateMaxIdByCustomStepAndGetLeafAlloc(LeafAlloc leafAlloc) {
-        SqlSession sqlSession = sqlSessionFactory.openSession();
-        try {
-            sqlSession.update("com.ddf.common.ids.service.service.impl.segment.dao.updateMaxIdByCustomStep", leafAlloc);
-            LeafAlloc result = sqlSession.selectOne(
-                    "com.ddf.common.ids.service.service.impl.segment.dao.IDAllocMapper.getLeafAlloc",
-                    leafAlloc.getKey());
+        try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+            IDAllocMapper mapper = sqlSession.getMapper(IDAllocMapper.class);
+            mapper.updateMaxIdByCustomStep(leafAlloc);
+            LeafAlloc result = mapper.getLeafAlloc(leafAlloc.getKey());
             sqlSession.commit();
             return result;
-        } finally {
-            sqlSession.close();
         }
     }
 
     @Override
     public List<String> getAllTags() {
-        SqlSession sqlSession = sqlSessionFactory.openSession(false);
-        try {
-            return sqlSession.selectList(
-                    "com.ddf.common.ids.service.service.impl.segment.dao.IDAllocMapper.getAllTags");
-        } finally {
-            sqlSession.close();
+        try (SqlSession sqlSession = sqlSessionFactory.openSession(false)) {
+            return sqlSession.getMapper(IDAllocMapper.class).getAllTags();
         }
     }
 }

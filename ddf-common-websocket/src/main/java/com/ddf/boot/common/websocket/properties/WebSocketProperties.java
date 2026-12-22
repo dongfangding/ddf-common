@@ -1,7 +1,8 @@
 package com.ddf.boot.common.websocket.properties;
 
 import com.ddf.boot.common.websocket.config.WebSocketConfig;
-import com.ddf.boot.common.websocket.helper.WebsocketSessionStorage;
+import com.ddf.boot.common.websocket.helper.PendingRequestTracker;
+import com.ddf.boot.common.websocket.helper.WsSessionRegistry;
 import com.ddf.boot.common.websocket.interceptor.DefaultHandshakeInterceptor;
 import com.ddf.boot.common.websocket.interceptor.EncryptProcessor;
 import com.ddf.boot.common.websocket.interceptor.RSAEncryptProcessor;
@@ -96,7 +97,7 @@ public class WebSocketProperties {
     /**
      * 是否加密传输消息
      *
-     * @see WebsocketSessionStorage#sendMessage(com.ddf.boot.common.websocket.model.WebSocketSessionWrapper, com.ddf.boot.common.websocket.model.Message)
+     * @see WsSessionRegistry#sendMessage(com.ddf.boot.common.websocket.model.WebSocketSessionWrapper, com.ddf.boot.common.websocket.model.Message)
      */
     private boolean messageSecret;
 
@@ -130,7 +131,7 @@ public class WebSocketProperties {
      * 当然具体请求可以自定义阻塞时间，但自定义的阻塞时间不能大于这个默认的最大阻塞时间，这是为了对应用的一个保护
      *
      * @see MessageRequest
-     * @see WebsocketSessionStorage#getResponse(String, long)
+     * @see PendingRequestTracker#await(String, long)
      */
     private long maxSyncBlockMillions = 600000;
 }

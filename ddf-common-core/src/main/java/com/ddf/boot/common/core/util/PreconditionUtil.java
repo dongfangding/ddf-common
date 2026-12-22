@@ -25,18 +25,12 @@ import org.springframework.lang.NonNull;
 public class PreconditionUtil {
 
     /**
-     * Validator 实例。
-     * Validator instances can be pooled and shared by the implementation.
-     * 使用静态块初始化，并确保 Factory 被正确关闭或由容器管理。
-     * 这个东西不缓存下来，并发一上来，tomcat线程会刷刷的创建然后blocked，非常非常非常影响qps
+     * 持有全局 {@link ValidatorFactory} 实例，避免提前 close 导致底层 Hibernate Validator 元数据与校验器缓存被清空。
+     * Validator instances are thread-safe and intended to be reused across requests.
      */
-    private static final Validator VALIDATOR;
+    private static final ValidatorFactory VALIDATOR_FACTORY = Validation.buildDefaultValidatorFactory();
 
-    static {
-        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
-            VALIDATOR = factory.getValidator();
-        }
-    }
+    private static final Validator VALIDATOR = VALIDATOR_FACTORY.getValidator();
 
 
     /**

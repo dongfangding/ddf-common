@@ -1,42 +1,66 @@
 package com.ddf.common.ids.service.service.impl.snowflake;
 
 import com.ddf.boot.common.api.exception.BusinessException;
+import com.ddf.boot.common.api.util.DateUtils;
 import com.ddf.common.ids.service.config.properties.IdsProperties;
 import com.ddf.common.ids.service.exception.IdsErrorCodeEnum;
 import com.ddf.common.ids.service.model.common.Result;
 import com.ddf.common.ids.service.model.common.ResultList;
 import com.ddf.common.ids.service.model.common.Status;
 import com.ddf.common.ids.service.service.IDGen;
-import com.ddf.common.ids.service.util.Utils;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.Lists;
+import java.time.Clock;
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.DisposableBean;
 
 /**
- * 雪花id核心实现
+ * 雪花 ID 核心实现（深模块）：构造期零外部 IO，通过注入 {@link WorkerIdAssigner} 与 {@link Clock}
+ * （默认 {@link DateUtils#CLOCK}）实现完全纯内存可测，初始化交由 Spring 生命周期管理。
  */
-public class SnowflakeIDGenImpl implements IDGen {
+public class SnowflakeIDGenImpl implements IDGen, DisposableBean {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SnowflakeIDGenImpl.class);
 
+    private static final long WORKER_ID_BITS = 10L;
+    private static final long MAX_WORKER_ID = ~(-1L << WORKER_ID_BITS);
+    private static final long SEQUENCE_BITS = 12L;
+    private static final long WORKER_ID_SHIFT = SEQUENCE_BITS;
+    private static final long TIMESTAMP_LEFT_SHIFT = SEQUENCE_BITS + WORKER_ID_BITS;
+    private static final long SEQUENCE_MASK = ~(-1L << SEQUENCE_BITS);
+
     private final long twepoch;
-    private final long workerIdBits = 10L;
-    private final long maxWorkerId = ~(-1L << workerIdBits);//最大能够分配的workerid =1023
-    private final long sequenceBits = 12L;
-    private final long workerIdShift = sequenceBits;
-    private final long timestampLeftShift = sequenceBits + workerIdBits;
-    private final long sequenceMask = ~(-1L << sequenceBits);
-    private long workerId;
+    private final WorkerIdAssigner workerIdAssigner;
+    private final Clock clock;
+    private final boolean ownsWorkerIdAssigner;
+
+    private volatile long workerId;
+    private volatile boolean initOK = false;
     private long sequence = 0L;
     private long lastTimestamp = -1L;
-    private IdsProperties idsProperties;
 
     public SnowflakeIDGenImpl(IdsProperties idsProperties) {
-        this.idsProperties = idsProperties;
-        this.twepoch = idsProperties.getBeginTimestamp();
-        init();
+        this(idsProperties, new ZkWorkerIdAssigner(idsProperties), DateUtils.CLOCK, true);
+    }
+
+    public SnowflakeIDGenImpl(IdsProperties idsProperties, WorkerIdAssigner workerIdAssigner) {
+        this(idsProperties, workerIdAssigner, DateUtils.CLOCK, false);
+    }
+
+    public SnowflakeIDGenImpl(IdsProperties idsProperties, WorkerIdAssigner workerIdAssigner, Clock clock) {
+        this(idsProperties, workerIdAssigner, clock, false);
+    }
+
+    SnowflakeIDGenImpl(IdsProperties idsProperties, WorkerIdAssigner workerIdAssigner, Clock clock,
+            boolean ownsWorkerIdAssigner) {
+        Objects.requireNonNull(idsProperties, "idsProperties");
+        this.twepoch = Objects.requireNonNull(idsProperties.getBeginTimestamp(), "ids.beginTimestamp 不能为空");
+        this.workerIdAssigner = Objects.requireNonNull(workerIdAssigner, "workerIdAssigner");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.ownsWorkerIdAssigner = ownsWorkerIdAssigner;
     }
 
     @Override
@@ -45,32 +69,36 @@ public class SnowflakeIDGenImpl implements IDGen {
     }
 
     @Override
-    public boolean init() {
-        final String zkAddress = idsProperties.getZkAddress();
-        final Integer port = idsProperties.getPort();
-        Preconditions.checkArgument(timeGen() > twepoch, "Snowflake not support twepoch gt currentTime");
-        final String ip = Utils.getIp();
-        SnowflakeZookeeperHolder holder = new SnowflakeZookeeperHolder(ip, idsProperties);
-        LOGGER.info("twepoch:{} ,ip:{} ,zkAddress:{} port:{}", twepoch, ip, zkAddress, port);
-        boolean initFlag = holder.init();
-        if (initFlag) {
-            workerId = holder.getWorkerID();
-            LOGGER.info("START SUCCESS USE ZK WORKERID-{}", workerId);
-        } else {
-            Preconditions.checkArgument(initFlag, "Snowflake Id Gen is not init ok");
+    public synchronized boolean init() {
+        if (initOK) {
+            return true;
         }
-        Preconditions.checkArgument(workerId >= 0 && workerId <= maxWorkerId, "workerID must gte 0 and lte 1023");
+        Preconditions.checkArgument(timeGen() > twepoch, "Snowflake not support twepoch gt currentTime");
+        long assigned = workerIdAssigner.assignWorkerId();
+        Preconditions.checkArgument(assigned >= 0 && assigned <= MAX_WORKER_ID,
+                "workerID must gte 0 and lte 1023");
+        this.workerId = assigned;
+        this.initOK = true;
         return true;
     }
 
+    @Override
+    public synchronized void destroy() {
+        initOK = false;
+        if (ownsWorkerIdAssigner && workerIdAssigner instanceof DisposableBean disposableBean) {
+            try {
+                disposableBean.destroy();
+            } catch (Exception e) {
+                LOGGER.warn("Destroy owned WorkerIdAssigner error", e);
+            }
+        }
+    }
 
-    /**
-     * 对于雪花id来说，这个key毫无意义，如果调用方需要这个作为前缀，自行处理
-     *
-     * @param key 目标键
-     */
     @Override
     public synchronized Result get(String key) {
+        if (!initOK) {
+            throw new IllegalStateException("SnowflakeIDGenImpl is not initialized, call init() first");
+        }
         long timestamp = timeGen();
         if (timestamp < lastTimestamp) {
             long offset = lastTimestamp - timestamp;
@@ -91,29 +119,25 @@ public class SnowflakeIDGenImpl implements IDGen {
             }
         }
         if (lastTimestamp == timestamp) {
-            sequence = (sequence + 1) & sequenceMask;
+            sequence = (sequence + 1) & SEQUENCE_MASK;
             if (sequence == 0) {
-                //seq 为0的时候表示是下一毫秒时间开始对seq做随机
                 sequence = ThreadLocalRandom.current().nextInt(100);
                 timestamp = tilNextMillis(lastTimestamp);
             }
         } else {
-            //如果是新的ms开始
             sequence = ThreadLocalRandom.current().nextInt(100);
         }
         lastTimestamp = timestamp;
-        long id = ((timestamp - twepoch) << timestampLeftShift) | (workerId << workerIdShift) | sequence;
+        long id = ((timestamp - twepoch) << TIMESTAMP_LEFT_SHIFT) | (workerId << WORKER_ID_SHIFT) | sequence;
         return new Result(String.valueOf(id), Status.SUCCESS);
-
     }
 
-    /**
-     * @param key 目标键
-     * @param length 参数
-     */
     @Override
     public ResultList list(String key, int length) {
-        if (0 > length) {
+        if (!initOK) {
+            throw new IllegalStateException("SnowflakeIDGenImpl is not initialized, call init() first");
+        }
+        if (length <= 0) {
             throw new BusinessException(IdsErrorCodeEnum.BATCH_NUMBER_IS_VALID);
         }
         ResultList resultList = new ResultList();
@@ -125,9 +149,6 @@ public class SnowflakeIDGenImpl implements IDGen {
         return resultList;
     }
 
-    /**
-     * @param lastTimestamp 参数
-     */
     protected long tilNextMillis(long lastTimestamp) {
         long timestamp = timeGen();
         while (timestamp <= lastTimestamp) {
@@ -137,11 +158,10 @@ public class SnowflakeIDGenImpl implements IDGen {
     }
 
     protected long timeGen() {
-        return System.currentTimeMillis();
+        return clock.millis();
     }
 
     public long getWorkerId() {
         return workerId;
     }
-
 }

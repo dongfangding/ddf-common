@@ -15,13 +15,13 @@
 
 | 场景         | 典型问题                             | 模块提供的能力                                                          |
 |------------|----------------------------------|------------------------------------------------------------------|
-| 全局异常处理     | 每个 Controller 手写 try-catch，格式不统一 | `AbstractExceptionHandler` 自动捕获并映射为 `ResponseData`               |
+| 全局异常处理     | 每个 Controller 手写 try-catch，格式不统一 | `GlobalExceptionProcessor` + `AbstractExceptionHandler` 统一映射为 `ResponseData` |
 | 请求体多次读取    | 签名验签需要先读 body，后续框架再读一次会报错        | `CachingRequestBodyFilter` 缓存请求体到 `ContentCachingRequestWrapper` |
 | 访问日志 + 慢接口 | 需要记录每个接口的入参、出参、耗时，超时告警           | `@EnableLogAspect` 开启 AOP 日志与慢接口回调                               |
 | 权限菜单扫描     | 需要自动收集所有 controller 的权限注解生成菜单    | `PermissionMenuScanner` 扫描 `@PermissionMenu`                     |
-| 接口签名防篡改    | 开放网关对接需要验签                       | `RequestSignAccessFilterChain` 基于 `BaseSign` 自动验签                |
+| 接口签名防篡改    | 开放网关对接需要验签                       | `RequestSignAspect` 基于 `@RequestSign` 自动验签                      |
 | 自定义参数解析    | 同一个参数需要支持多种 content-type 解析      | `MultiArgumentResolver` / `QueryParamArgumentResolver`           |
-| 国际化异常消息    | 异常消息需要按客户端语言返回                   | `AbstractExceptionHandler` 根据 `app_language` header 解析 Locale    |
+| 国际化异常消息    | 异常消息需要按客户端语言返回                   | `I18nMessageResolver` + `GlobalExceptionProcessor` 根据 `language` header 解析 Locale |
 
 > ⚠️ 数据库连接池、Druid 等基础设施已迁出到 `ddf-common-data-mysql-starter`。
 
@@ -63,7 +63,7 @@
 
 ### 4.1 全局异常处理
 
-`MvcAutoConfiguration` 自动注入 `CommonExceptionAdvice`（继承 `AbstractExceptionHandler`）。
+`MvcAutoConfiguration` 自动装配 `I18nMessageResolver`、`GlobalExceptionProcessor` 和 `CommonExceptionAdvice`（继承 `AbstractExceptionHandler`，由 `GlobalExceptionProcessor` 统一编排异常处理）。
 所有未捕获异常会被自动映射为 `ResponseData`：
 
 ```java
@@ -85,9 +85,6 @@ throw new ServerErrorException("系统错误");
 | `ServerErrorException`  | 200         | 是     | 返回 `bizMessage`（默认"请求失败，请联系客服人员~"） |
 | `BindException`         | 200         | 否     | 拼接所有字段校验错误                         |
 | `DuplicateKeyException` | 200         | 否     | 映射为 `DUPLICATE_KEY`                |
-
-> 开启 `customizer.infra.global-properties.exception-code-to-response-status: true` 时，
-> 部分异常码会被同步写入 HTTP response.status。
 
 ### 4.2 请求体缓存过滤器
 
@@ -152,7 +149,7 @@ public class UserController {
 
 ### 4.5 接口签名校验
 
-请求 DTO 实现 `BaseSign`（来自 `ddf-common-api`），并在 filter 链中注册 `RequestSignAccessFilterChain`：
+在 Controller 方法或类上标注 `@RequestSign`，请求 DTO 实现 `BaseSign`（来自 `ddf-common-api`）或使用普通参数，`MvcAutoConfiguration` 自动注册 `RequestSignAspect`：
 
 ```java
 @Data
@@ -163,12 +160,11 @@ public class GatewayRequest implements BaseSign {
 }
 ```
 
-`RequestSignAccessFilterChain` 会：
+`RequestSignAspect` 会按如下顺序校验（如需在类级 `@RequestSign` 控制器内豁免特定方法，可在方法上标注 `@RequestSign(ignore = true)`）：
 
-1. 提取 `sign` 和 `nonceTimestamp`
-2. 重新计算 HMAC-SHA256 签名
-3. 比对失败时抛 `BusinessException(SIGN_ERROR)`
-4. 检查时间戳是否过期（默认 5 分钟）
+1. 若目标方法无入参或入参全部为不可序列化对象，按 fail-closed 原则直接抛出 `BusinessException(SIGN_ERROR)`
+2. 当开启 `nonce = true` 时（默认 `nonce = false`，`nonceIntervalSeconds = 60`），**先**校验 `nonceTimestamp` 时间戳新鲜度窗口（`|now - nonceTimestamp| <= nonceIntervalSeconds`），缺失、格式非法或超时均抛出 `BusinessException(SIGN_TIMESTAMP_ERROR)`（注意：该能力仅校验时间戳窗口，不包含单次 nonce 去重）
+3. 合并并平铺参与签名的参数（支持 `BaseSign` + 额外可序列化参数，或非 `BaseSign` POJO 参数经 JSON 归一化展开），读取 `GlobalProperties.signSecret` 校验 HMAC-SHA256 签名，不匹配时抛出 `BusinessException(SIGN_ERROR)`
 
 ### 4.6 自定义参数解析器
 
@@ -185,8 +181,7 @@ public ResponseData<Void> upload(@MultiArgument FileUploadRequest request) {
 
 ### 4.7 国际化异常消息
 
-`AbstractExceptionHandler` 会根据请求头 `app_language` 解析 Locale，然后从 `MessageSource`
-查找对应语言的消息。如果找不到，回退到英文默认消息。
+`GlobalExceptionProcessor` 会根据请求头 `language`（`RequestHeaderEnum.LANGUAGE`）解析 Locale，并通过 `I18nMessageResolver` 从 Spring `MessageSource` 查找并格式化对应语言的消息。未传语言头时回退到英文（`Locale.ENGLISH`）；模板缺失或占位符非法时安全回退原文，避免触发二次异常。
 
 ---
 
@@ -243,9 +238,8 @@ public void onGlobalException(GlobalExceptionEvent event) {
 | 模块                          | 协作方式                                                                                    |
 |-----------------------------|-----------------------------------------------------------------------------------------|
 | `ddf-common-api`            | 异常体系 (`BaseException` / `ResponseData`)、签名接口 (`BaseSign`)、请求头枚举 (`RequestHeaderEnum`)   |
-| `ddf-common-core`           | 复用 `GlobalProperties` (异常码映射 status、忽略日志异常类名)、`EnvironmentHelper`、`SpringContextHolder` |
+| `ddf-common-core`           | 复用 `GlobalProperties`（忽略日志异常类名、签名密钥 `sign-secret`）、`RequestSignatureVerifier`、`EnvironmentHelper`、`SpringContextHolder` |
 | `ddf-common-authentication` | 鉴权异常 (`UnauthorizedException` / `AccessDeniedException`) 被全局异常处理器统一包装                   |
-| `ddf-common-redis`          | 签名验签使用的 `sign-secret` 通过 `GlobalProperties` 读取                                          |
 | `ddf-common-limit`          | 限流拦截器抛出的异常被全局异常处理器捕获并包装                                                                 |
 | `ddf-common-starter-web`    | 本模块是 starter 的 Web 层核心                                                                  |
 
@@ -270,9 +264,10 @@ public void onGlobalException(GlobalExceptionEvent event) {
 
 ## 8. 参考
 
-- 源码：`exception200/AbstractExceptionHandler.java`、`exception200/CommonExceptionAdvice.java`
+- 源码：`exception200/GlobalExceptionProcessor.java`、`exception200/AbstractExceptionHandler.java`、`exception200/CommonExceptionAdvice.java`
+- 源码：`i18n/I18nMessageResolver.java`
 - 源码：`filter/CachingRequestBodyFilter.java`
 - 源码：`logaccess/AccessLogAspect.java`、`logaccess/EnableLogAspect.java`
 - 源码：`permissionscan/PermissionMenuScanner.java`
-- 源码：`requestsign/RequestSignAccessFilterChain.java`
+- 源码：`requestsign/RequestSignAspect.java`
 - 源码：`resolver/MultiArgumentResolver.java`

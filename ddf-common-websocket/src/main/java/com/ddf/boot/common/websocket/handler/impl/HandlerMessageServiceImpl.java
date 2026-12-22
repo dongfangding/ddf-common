@@ -4,15 +4,15 @@ import com.ddf.boot.common.api.exception.BadRequestException;
 import com.ddf.boot.common.api.util.JsonUtil;
 import com.ddf.boot.common.websocket.enumu.InternalCmdEnum;
 import com.ddf.boot.common.websocket.handler.HandlerMessageService;
-import com.ddf.boot.common.websocket.helper.CmdAction;
-import com.ddf.boot.common.websocket.helper.CmdStrategyHelper;
-import com.ddf.boot.common.websocket.helper.WebsocketSessionStorage;
+import com.ddf.boot.common.websocket.helper.CmdDispatcher;
+import com.ddf.boot.common.websocket.helper.WsSessionRegistry;
 import com.ddf.boot.common.websocket.model.AuthPrincipal;
 import com.ddf.boot.common.websocket.model.Message;
 import com.ddf.boot.common.websocket.model.WebSocketSessionWrapper;
 import com.ddf.boot.common.websocket.properties.WebSocketProperties;
 import com.ddf.boot.common.websocket.service.ChannelTransferService;
 import java.io.IOException;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.web.socket.TextMessage;
@@ -27,50 +27,36 @@ import org.springframework.web.socket.TextMessage;
 public class HandlerMessageServiceImpl implements HandlerMessageService {
     private final ThreadPoolTaskExecutor handlerMessagePool;
     private final ChannelTransferService channelTransferService;
-    /**
-     * @param authPrincipal 参数
-     * @param webSocketSessionWrapper 参数
-     * @param textMessage 参数
-     */
     private final WebSocketProperties webSocketProperties;
-    private final CmdStrategyHelper cmdStrategyHelper;
+    private final WsSessionRegistry sessionRegistry;
+    private final CmdDispatcher cmdDispatcher;
 
     public HandlerMessageServiceImpl(ThreadPoolTaskExecutor handlerMessagePool,
             ChannelTransferService channelTransferService, WebSocketProperties webSocketProperties,
-            CmdStrategyHelper cmdStrategyHelper) {
-        this.handlerMessagePool = handlerMessagePool;
-        this.channelTransferService = channelTransferService;
-        this.webSocketProperties = webSocketProperties;
-        this.cmdStrategyHelper = cmdStrategyHelper;
+            WsSessionRegistry sessionRegistry, CmdDispatcher cmdDispatcher) {
+        this.handlerMessagePool = Objects.requireNonNull(handlerMessagePool, "handlerMessagePool must not be null");
+        this.channelTransferService = Objects.requireNonNull(channelTransferService,
+                "channelTransferService must not be null");
+        this.webSocketProperties = Objects.requireNonNull(webSocketProperties, "webSocketProperties must not be null");
+        this.sessionRegistry = Objects.requireNonNull(sessionRegistry, "sessionRegistry must not be null");
+        this.cmdDispatcher = Objects.requireNonNull(cmdDispatcher, "cmdDispatcher must not be null");
     }
 
-    /**
-     * 处理接收到的消息
-     *
-     * @param webSocketSessionWrapper WebSocket 会话包装对象
-     * @param textMessage 文本消息对象
-     */
     @Override
     public void handlerMessage(AuthPrincipal authPrincipal, WebSocketSessionWrapper webSocketSessionWrapper,
             TextMessage textMessage) {
         doMessageConsumer(authPrincipal, webSocketSessionWrapper, textMessage);
     }
 
-
-    /**
-     * 安卓认证用户收到数据之后的业务处理
-     *
-     * @param authPrincipal 认证主体对象
-     * @param webSocketSessionWrapper WebSocket 会话包装对象
-     * @param textMessage 文本消息对象
-     */
     private void doMessageConsumer(AuthPrincipal authPrincipal, WebSocketSessionWrapper webSocketSessionWrapper,
             TextMessage textMessage) {
         handlerMessagePool.execute(() -> {
             if (InternalCmdEnum.PING.name().equals(textMessage.getPayload())) {
                 try {
-                    WebsocketSessionStorage.get(authPrincipal).getWebSocketSession().sendMessage(
-                            new TextMessage(InternalCmdEnum.PONG.name()));
+                    WebSocketSessionWrapper current = sessionRegistry.get(authPrincipal);
+                    if (current != null && current.getWebSocketSession() != null) {
+                        current.getWebSocketSession().sendMessage(new TextMessage(InternalCmdEnum.PONG.name()));
+                    }
                 } catch (IOException e) {
                     log.error("响应心跳包出错！", e);
                 }
@@ -80,7 +66,7 @@ public class HandlerMessageServiceImpl implements HandlerMessageService {
             String messageStr = textMessage.getPayload();
             try {
                 if (webSocketProperties.isMessageSecret()) {
-                    message = Message.unSign(textMessage.getPayload());
+                    message = sessionRegistry.resolveEncryptProcessor().decryptMessage(textMessage.getPayload());
                     if (message == null) {
                         throw new BadRequestException("验签不通过!");
                     }
@@ -89,36 +75,43 @@ public class HandlerMessageServiceImpl implements HandlerMessageService {
                 }
                 messageStr = JsonUtil.asString(message);
             } catch (Exception e) {
-                log.error("客户端发送数据格式有误或验签不通过！ 数据内容：{} ", textMessage.getPayload(), e);
-                // 不接受客户端其他格式的数据
-                WebsocketSessionStorage.sendMessageAndClose(webSocketSessionWrapper,
-                        Message.echo("数据格式有误！关闭连接！"));
+                log.warn("客户端消息格式有误或验签不通过，length={}", textMessage.getPayloadLength());
+                try {
+                    sessionRegistry.sendMessageAndClose(webSocketSessionWrapper,
+                            Message.echo("数据格式有误！关闭连接！"));
+                } catch (Exception sendEx) {
+                    log.warn("关闭非法消息连接前发送提示失败，尝试通过装饰器安全关闭会话", sendEx);
+                    if (webSocketSessionWrapper != null && webSocketSessionWrapper.getWebSocketSession() != null) {
+                        try {
+                            webSocketSessionWrapper.getWebSocketSession().close();
+                        } catch (Exception closeEx) {
+                            log.warn("关闭 WebSocket 会话失败", closeEx);
+                        }
+                    }
+                }
                 channelTransferService.recordResponse(authPrincipal, null, textMessage.getPayload(), null);
+                return;
             }
             try {
                 if (message == null) {
                     return;
                 }
-                // 记录指令码响应状态
-                if (Message.Type.RESPONSE.equals(message.getType())) {
-                    cmdStrategyHelper.buildDeviceCmdRunningState(authPrincipal, message, true);
-                }
                 int code = channelTransferService.recordResponse(authPrincipal, message.getRequestId(), messageStr,
                         message);
                 if (code == -1) {
-                    WebsocketSessionStorage.sendMessage(webSocketSessionWrapper,
+                    sessionRegistry.sendMessage(webSocketSessionWrapper,
                             Message.responseNotMatchRequest(message));
-                    log.warn("请求不匹配：{}", message);
+                    log.warn("请求不匹配，requestId={}", message.getRequestId());
                     return;
                 } else if (code == 1) {
-                    WebsocketSessionStorage.sendMessage(webSocketSessionWrapper,
+                    sessionRegistry.sendMessage(webSocketSessionWrapper,
                             Message.responseRepeatRequest(message));
-                    log.warn("重复请求: {}", message);
+                    log.warn("重复请求，requestId={}", message.getRequestId());
                     return;
                 }
-                new CmdAction(message.getCmd()).responseCmd(webSocketSessionWrapper, authPrincipal, message);
+                cmdDispatcher.dispatch(webSocketSessionWrapper, authPrincipal, message);
             } catch (Exception e) {
-                log.error("处理客户端数据出错！", e);
+                log.error("处理客户端数据出错，type={}", e.getClass().getName());
             }
         });
     }

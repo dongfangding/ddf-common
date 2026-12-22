@@ -1,8 +1,9 @@
 package com.ddf.boot.common.api.util;
 
-import cn.hutool.core.date.DateTime;
-import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.date.Zodiac;
 import cn.hutool.core.util.NumberUtil;
+import com.ddf.boot.common.api.exception.BaseErrorCallbackCode;
+import com.ddf.boot.common.api.exception.BusinessException;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -14,16 +15,23 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.WeekFields;
-import java.util.Calendar;
 import java.util.Date;
-import java.util.Locale;
 import java.util.Objects;
-import java.util.TimeZone;
-import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.lang.Nullable;
 
+/**
+ * <p>日期时间工具类，全局遵循以下约定：</p>
+ * <ul>
+ *     <li>当前时间统一取自 {@link #CLOCK}，不散落调用 {@code new Date()} 或 {@code LocalDateTime.now()}；</li>
+ *     <li>时区统一使用 {@link #GLOBAL_ZONE_ID}，不依赖 JVM 默认时区；</li>
+ *     <li>日粒度（yyyyMMdd）统一使用严格格式化器 {@link #DAY_FORMATTER}，避免非法日历日被静默纠正为月末；</li>
+ *     <li>类型约定：自然日边界（某月第一天、某周最后一天等）返回 {@link LocalDate}，时刻返回 epoch 秒或
+ *     {@link LocalDateTime}；{@link Date} 只保留在遗留互操作入口（{@link #formatDate(Date)}、
+ *     {@link #date2LocalDateTime(Date)}、{@link #asDate(LocalDateTime)}）。</li>
+ * </ul>
+ */
 @Slf4j
 public class DateUtils {
 
@@ -36,36 +44,55 @@ public class DateUtils {
     public static final DateTimeFormatter DAY_INTEGER_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     /**
-     * yyyyMMdd 严格解析用的格式化器（BASIC_ISO_DATE 为 STRICT 模式，
-     * 不会把 20240231 这类不存在的日历日悄悄纠正为月末）
+     * yyyyMMdd 严格格式化器（BASIC_ISO_DATE 为 STRICT 模式，
+     * 不会把 20240231 这类不存在的日历日悄悄纠正为月末），日粒度统计统一使用该格式化器
      */
-    private static final DateTimeFormatter DAY_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
-
-    public static final DateTimeFormatter DAY_MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    public static final DateTimeFormatter DAY_FORMATTER = DateTimeFormatter.BASIC_ISO_DATE;
 
     public static final DateTimeFormatter HOUR_INTEGER_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHH");
 
     public static final DateTimeFormatter MONTH_INTEGER_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
 
-    public static final DateTimeFormatter MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM");
-
-    public static final String DATE_TIME = "yyyy-MM-dd HH:mm:ss";
-
     /**
-     * 全局默认时区（Asia/Shanghai），所有无显式时区参数的方法统一使用此时区
+     * 全局时区 JVM 启动参数名（如 {@code -Dcustomizer.infra.date.zone-id=UTC}），仅在类加载时生效
      */
-    public static final ZoneId GLOBAL_ZONE_ID = ZoneId.of("Asia/Shanghai");
+    public static final String GLOBAL_ZONE_ID_PROPERTY = "customizer.infra.date.zone-id";
 
     /**
-     * 全局默认时区时钟对象
+     * 全局默认时区 ID
+     */
+    public static final String DEFAULT_ZONE_ID = "Asia/Shanghai";
+
+    /**
+     * 全局默认时区，类加载时优先读取 JVM 启动参数 {@value #GLOBAL_ZONE_ID_PROPERTY}，
+     * 未配置时默认 {@value #DEFAULT_ZONE_ID}；所有无显式时区参数的方法统一使用此时区
+     */
+    public static final ZoneId GLOBAL_ZONE_ID = resolveGlobalZoneId(System.getProperty(GLOBAL_ZONE_ID_PROPERTY));
+
+    /**
+     * 全局默认时区时钟对象，所有"当前时间"统一以此为准
      */
     public static final Clock CLOCK = Clock.system(GLOBAL_ZONE_ID);
 
     /**
-     * 获取本月第一天
+     * 解析全局时区配置，未配置或空白时回退到 {@value #DEFAULT_ZONE_ID}；非法时区直接抛异常快速失败
+     *
+     * @param configuredZoneId 启动参数配置的时区 ID
      */
-    public static Date getMonthFirstDate(Date time) {
-        return DateUtil.beginOfMonth(time);
+    static ZoneId resolveGlobalZoneId(@Nullable String configuredZoneId) {
+        if (StringUtils.isBlank(configuredZoneId)) {
+            return ZoneId.of(DEFAULT_ZONE_ID);
+        }
+        return ZoneId.of(configuredZoneId.trim());
+    }
+
+    /**
+     * 获取指定日期所在月的第一天
+     *
+     * @param date 日期
+     */
+    public static LocalDate getMonthFirstDate(LocalDate date) {
+        return date.withDayOfMonth(1);
     }
 
     /**
@@ -74,7 +101,7 @@ public class DateUtils {
      * @param timestampSeconds 秒时间戳
      */
     public static Long getMonthFirstSeconds(Long timestampSeconds) {
-        return getMonthFirstDate(new Date(timestampSeconds * 1000)).getTime() / 1000;
+        return getMonthFirstDate(toLocalDate(timestampSeconds)).atStartOfDay(GLOBAL_ZONE_ID).toEpochSecond();
     }
 
     /**
@@ -83,7 +110,7 @@ public class DateUtils {
      * @param month 月格式化形式，格式为yyyyMM
      */
     public static Long getMonthFirstSecondsByDayFormatter(Integer month) {
-        return LocalDate.parse(month + "01", DAY_INTEGER_FORMATTER).atStartOfDay(GLOBAL_ZONE_ID).toEpochSecond();
+        return parseDayOrThrow(month + "01").atStartOfDay(GLOBAL_ZONE_ID).toEpochSecond();
     }
 
     /**
@@ -92,9 +119,7 @@ public class DateUtils {
      * @param monthDay 天格式化形式，格式为yyyyMMdd
      */
     public static Long getDayFirstSecondsByDayFormatter(Integer monthDay) {
-        return LocalDate.parse(String.valueOf(monthDay), DAY_INTEGER_FORMATTER)
-                .atStartOfDay(GLOBAL_ZONE_ID)
-                .toEpochSecond();
+        return parseDayOrThrow(String.valueOf(monthDay)).atStartOfDay(GLOBAL_ZONE_ID).toEpochSecond();
     }
 
     /**
@@ -103,49 +128,37 @@ public class DateUtils {
      * @param monthDay 天格式化形式，格式为yyyyMMdd
      */
     public static Long getDayLastSecondsByDayFormatter(Integer monthDay) {
-        return LocalDate.parse(String.valueOf(monthDay), DAY_INTEGER_FORMATTER).atTime(LocalTime.MAX).atZone(
-                GLOBAL_ZONE_ID).toEpochSecond();
+        return parseDayOrThrow(String.valueOf(monthDay)).atTime(LocalTime.MAX).atZone(GLOBAL_ZONE_ID).toEpochSecond();
     }
 
     /**
-     * 获取本月最后一天
+     * 获取指定日期所在月的最后一天
+     *
+     * @param date 日期
      */
-    public static Date getMonthLastDate(Date time) {
-        return DateUtil.endOfMonth(time);
-    }
-
-    /**
-     * 获取日期的起始时间 如某天 00:00:00
-     */
-    public static Date getStartOfDay(Date time) {
-        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone(GLOBAL_ZONE_ID));
-        calendar.setTime(time);
-        calendar.set(Calendar.HOUR_OF_DAY, 0);
-        calendar.set(Calendar.MINUTE, 0);
-        calendar.set(Calendar.SECOND, 0);
-        calendar.set(Calendar.MILLISECOND, 0);
-        return calendar.getTime();
+    public static LocalDate getMonthLastDate(LocalDate date) {
+        return date.withDayOfMonth(date.lengthOfMonth());
     }
 
     /**
      * 今天的开始时间戳（秒）
      */
     public static Long getTodayStartTimeSeconds() {
-        return LocalDate.now(GLOBAL_ZONE_ID).atStartOfDay(GLOBAL_ZONE_ID).toEpochSecond();
+        return LocalDate.now(CLOCK).atStartOfDay(GLOBAL_ZONE_ID).toEpochSecond();
     }
 
     /**
      * 今天的开始时间戳（毫秒）
      */
     public static Long getTodayStartTimeMillis() {
-        return LocalDate.now(GLOBAL_ZONE_ID).atStartOfDay(GLOBAL_ZONE_ID).toInstant().toEpochMilli();
+        return LocalDate.now(CLOCK).atStartOfDay(GLOBAL_ZONE_ID).toInstant().toEpochMilli();
     }
 
     /**
      * 今天的结束时间戳（秒）
      */
     public static Long getTodayEndTimeSeconds() {
-        return getTodayStartTimeSeconds() + TimeUnit.HOURS.toSeconds(24) - 1;
+        return LocalDate.now(CLOCK).atTime(LocalTime.MAX).atZone(GLOBAL_ZONE_ID).toEpochSecond();
     }
 
     /**
@@ -163,49 +176,37 @@ public class DateUtils {
     }
 
     /**
-     * 获取日期的结束时间 如某天 23:59:59
-     */
-    public static Date getEndOfDay(Date time) {
-        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone(GLOBAL_ZONE_ID));
-        calendar.setTime(time);
-        calendar.set(Calendar.HOUR_OF_DAY, 23);
-        calendar.set(Calendar.MINUTE, 59);
-        calendar.set(Calendar.SECOND, 59);
-        calendar.set(Calendar.MILLISECOND, 999);
-        return calendar.getTime();
-    }
-
-    /**
      * 基于生日，计算星座
+     *
+     * @param birthDay 生日
      */
-    public static String getZodiac(@Nullable Date birthDay) {
+    public static String getZodiac(@Nullable LocalDate birthDay) {
         if (Objects.isNull(birthDay)) {
             return null;
         }
-        DateTime dateTime = new DateTime(birthDay.getTime());
-        int day = dateTime.dayOfMonth();
-        int month = dateTime.month();
-        return DateUtil.getZodiac(month, day);
+        // hutool 的 Zodiac#getZodiac(int, int) 使用 0 起始的月份
+        return Zodiac.getZodiac(birthDay.getMonthValue() - 1, birthDay.getDayOfMonth());
     }
 
     /**
      * 基于生日，计算当前年龄
+     *
+     * @param birthDay 生日
      */
-    public static Integer getAge(@Nullable Date birthDay) {
+    public static Integer getAge(@Nullable LocalDate birthDay) {
         if (Objects.isNull(birthDay)) {
             return 0;
         }
-        DateTime dateTime = new DateTime(birthDay.getTime());
-        return (int) DateTime.now().between(dateTime).betweenYear(false);
+        return (int) ChronoUnit.YEARS.between(birthDay, LocalDate.now(CLOCK));
     }
 
     /**
-     * 获取指定日期对应时:分的毫秒值
+     * 获取指定时刻对应时:分的毫秒值（日期部分不参与计算）
+     *
+     * @param date 时刻
      */
-    public static long getMillionsOfHourMinute(Date date) {
-        final Calendar instance = Calendar.getInstance(TimeZone.getTimeZone(GLOBAL_ZONE_ID));
-        instance.setTime(date);
-        return instance.get(Calendar.HOUR_OF_DAY) * 60 * 60 * 1000L + instance.get(Calendar.MINUTE) * 60 * 1000L;
+    public static long getMillionsOfHourMinute(LocalDateTime date) {
+        return date.getHour() * 60 * 60 * 1000L + date.getMinute() * 60 * 1000L;
     }
 
     /**
@@ -292,75 +293,72 @@ public class DateUtils {
     /**
      * 获取下个星期的第一天
      */
-    public static Date nextWeekFirstDay() {
-        return DateUtil.beginOfWeek(DateUtil.nextWeek());
+    public static LocalDate nextWeekFirstDay() {
+        return LocalDate.now(CLOCK).plusWeeks(1).with(DayOfWeek.MONDAY);
     }
 
     /**
      * 获取下个星期的最后一天
      */
-    public static Date nextWeekEndDay() {
-        return DateUtil.endOfWeek(DateUtil.nextWeek());
+    public static LocalDate nextWeekEndDay() {
+        return LocalDate.now(CLOCK).plusWeeks(1).with(DayOfWeek.SUNDAY);
     }
 
     /**
      * 获取下个月的第一天
      */
-    public static Date nextMonthFirstDay() {
-        return DateUtil.beginOfMonth(DateUtil.nextMonth());
+    public static LocalDate nextMonthFirstDay() {
+        return LocalDate.now(CLOCK).plusMonths(1).withDayOfMonth(1);
     }
 
     /**
      * 获取下个月的最后一天
      */
-    public static Date nextMonthEndDay() {
-        return DateUtil.endOfMonth(DateUtil.nextMonth());
+    public static LocalDate nextMonthEndDay() {
+        return getMonthLastDate(LocalDate.now(CLOCK).plusMonths(1));
     }
 
     /**
      * 获取下一年的第一天
      */
-    public static Date nextYearFirstDay() {
-        final Calendar instance = Calendar.getInstance(TimeZone.getTimeZone(GLOBAL_ZONE_ID));
-        instance.set(Calendar.YEAR, DateUtil.year(new Date()) + 1);
-        return DateUtil.beginOfYear(instance).getTime();
+    public static LocalDate nextYearFirstDay() {
+        return LocalDate.now(CLOCK).plusYears(1).withDayOfYear(1);
     }
 
     /**
      * 获取下一年的最后一天
      */
-    public static Date nextYearEndDay() {
-        final Calendar instance = Calendar.getInstance(TimeZone.getTimeZone(GLOBAL_ZONE_ID));
-        instance.set(Calendar.YEAR, DateUtil.year(new Date()) + 1);
-        return DateUtil.endOfYear(instance).getTime();
+    public static LocalDate nextYearEndDay() {
+        final LocalDate nextYear = LocalDate.now(CLOCK).plusYears(1);
+        return nextYear.withDayOfYear(nextYear.lengthOfYear());
     }
 
     /**
      * 获取本周的最后一天
      */
-    public static LocalDateTime getWeekEnd() {
-        return DateUtil.endOfWeek(new Date()).toLocalDateTime();
+    public static LocalDate getWeekEnd() {
+        return weekEnd(LocalDate.now(CLOCK));
     }
 
     /**
      * 获取指定时间所在周的最后一天
      */
-    public static LocalDateTime getWeekEnd(Long currentSeconds) {
-        return DateUtil.endOfWeek(new Date(currentSeconds * 1000)).toLocalDateTime();
+    public static LocalDate getWeekEnd(Long currentSeconds) {
+        return weekEnd(toLocalDate(currentSeconds));
     }
 
     /**
      * 获取本周的最后一天，格式化为 yyyyMMdd
      */
     public static Integer getWeekEndFormatYmd() {
-        return Integer.parseInt(DateUtil.endOfWeek(new Date()).toLocalDateTime().format(DAY_INTEGER_FORMATTER));
+        return toYmd(getWeekEnd());
     }
 
     /**
      * 根据当前时间秒，获取所在周的最后一天，格式化为 yyyyMMdd
      */
     public static Integer getWeekEndFormatYmd(Long currentSeconds) {
-        return Integer.parseInt(getWeekEnd(currentSeconds).format(DAY_INTEGER_FORMATTER));
+        return toYmd(getWeekEnd(currentSeconds));
     }
 
     /**
@@ -380,29 +378,29 @@ public class DateUtils {
     /**
      * 获取指定时间所在月的最后一天
      */
-    public static LocalDateTime getMonthEnd(Long currentSeconds) {
-        return DateUtil.endOfMonth(new Date(currentSeconds * 1000)).toLocalDateTime();
+    public static LocalDate getMonthEnd(Long currentSeconds) {
+        return getMonthLastDate(toLocalDate(currentSeconds));
     }
 
     /**
      * 获取本月的最后一天，格式化为 yyyyMMdd
      */
     public static Integer getMonthEndFormatYmd() {
-        return Integer.parseInt(DateUtil.endOfMonth(new Date()).toLocalDateTime().format(DAY_INTEGER_FORMATTER));
+        return toYmd(getMonthLastDate(LocalDate.now(CLOCK)));
     }
 
     /**
      * 根据当前时间秒，获取所在月的最后一天，格式化为 yyyyMMdd
      */
     public static Integer getMonthEndFormatYmd(Long currentSeconds) {
-        return Integer.parseInt(getMonthEnd(currentSeconds).format(DAY_INTEGER_FORMATTER));
+        return toYmd(getMonthEnd(currentSeconds));
     }
 
     /**
      * 当前年月日，格式 yyyyMMdd
      */
     public static Integer currentYearMonthDay() {
-        return Integer.parseInt(DAY_INTEGER_FORMATTER.format(LocalDateTime.now(GLOBAL_ZONE_ID)));
+        return toYmd(LocalDate.now(CLOCK));
     }
 
     /**
@@ -411,7 +409,7 @@ public class DateUtils {
      * @param calibration 0 今天, -1 昨天, 1 明天
      */
     public static Integer currentYearMonthDay(int calibration) {
-        return Integer.parseInt(DAY_INTEGER_FORMATTER.format(LocalDateTime.now(GLOBAL_ZONE_ID).plusDays(calibration)));
+        return toYmd(LocalDate.now(CLOCK).plusDays(calibration));
     }
 
     /**
@@ -421,17 +419,16 @@ public class DateUtils {
      */
     public static Integer currentYearMonthDayHour(int calibration) {
         return Integer.parseInt(
-                HOUR_INTEGER_FORMATTER.format(LocalDateTime.now(GLOBAL_ZONE_ID).plusHours(calibration)));
+                HOUR_INTEGER_FORMATTER.format(LocalDateTime.now(CLOCK).plusHours(calibration)));
     }
 
     /**
-     * 当前年份周（校准偏移）
+     * 当前年份周（校准偏移），周一为一周开始，与类内其他周方法保持同一口径
      *
      * @param calibration 0 本周, -1 上周, 1 下周
      */
     public static Integer currentYearWeek(int calibration) {
-        WeekFields weekFields = WeekFields.of(Locale.CHINA);
-        return LocalDate.now(GLOBAL_ZONE_ID).plusWeeks(calibration).get(weekFields.weekOfWeekBasedYear());
+        return LocalDate.now(CLOCK).plusWeeks(calibration).get(WeekFields.ISO.weekOfWeekBasedYear());
     }
 
     /**
@@ -445,14 +442,14 @@ public class DateUtils {
      * 当前年月日，格式 yyyyMMdd 字符串
      */
     public static String formatYmd() {
-        return DAY_INTEGER_FORMATTER.format(LocalDate.now(GLOBAL_ZONE_ID));
+        return DAY_INTEGER_FORMATTER.format(LocalDate.now(CLOCK));
     }
 
     /**
      * 当前年月，格式 yyyyMM 字符串
      */
     public static String currentYm() {
-        return MONTH_INTEGER_FORMATTER.format(LocalDate.now(GLOBAL_ZONE_ID));
+        return MONTH_INTEGER_FORMATTER.format(LocalDate.now(CLOCK));
     }
 
     /**
@@ -489,7 +486,7 @@ public class DateUtils {
      * 当前年月，格式 yyyyMM 整数
      */
     public static Integer currentYearMonth() {
-        return Integer.parseInt(MONTH_INTEGER_FORMATTER.format(LocalDateTime.now(GLOBAL_ZONE_ID)));
+        return Integer.parseInt(MONTH_INTEGER_FORMATTER.format(LocalDate.now(CLOCK)));
     }
 
     /**
@@ -499,7 +496,7 @@ public class DateUtils {
      */
     public static Integer currentYearMonth(int calibration) {
         return Integer.parseInt(
-                MONTH_INTEGER_FORMATTER.format(LocalDateTime.now(GLOBAL_ZONE_ID).plusMonths(calibration)));
+                MONTH_INTEGER_FORMATTER.format(LocalDate.now(CLOCK).plusMonths(calibration)));
     }
 
     /**
@@ -577,7 +574,7 @@ public class DateUtils {
     /**
      * Date 转全局默认时区 LocalDateTime
      */
-    public static LocalDateTime date2CnLocalDateTime(Date date) {
+    public static LocalDateTime date2LocalDateTime(Date date) {
         return LocalDateTime.ofInstant(date.toInstant(), GLOBAL_ZONE_ID);
     }
 
@@ -599,7 +596,7 @@ public class DateUtils {
      * 获取前后指定小时的秒时间戳
      */
     public static long assignDateSeconds(int day, int hour) {
-        return LocalDateTime.of(LocalDate.now(GLOBAL_ZONE_ID).plusDays(day), LocalTime.of(hour, 0)).atZone(
+        return LocalDateTime.of(LocalDate.now(CLOCK).plusDays(day), LocalTime.of(hour, 0)).atZone(
                 GLOBAL_ZONE_ID).toEpochSecond();
     }
 
@@ -607,7 +604,7 @@ public class DateUtils {
      * 今天日期往后推 N 天，按指定格式返回
      */
     public static String getDateFormatByPlus(int num, String pattern) {
-        return LocalDateTime.now(GLOBAL_ZONE_ID).plusDays(num).format(DateTimeFormatter.ofPattern(pattern));
+        return LocalDateTime.now(CLOCK).plusDays(num).format(DateTimeFormatter.ofPattern(pattern));
     }
 
     /**
@@ -641,7 +638,7 @@ public class DateUtils {
      * @param i 1: 昨天, 0: 今天
      */
     public static String isDayWorkDay(Integer i) {
-        LocalDate target = LocalDate.now(GLOBAL_ZONE_ID).minusDays(i);
+        LocalDate target = LocalDate.now(CLOCK).minusDays(i);
         DayOfWeek dayOfWeek = target.getDayOfWeek();
         // 1: 周末, 0: 工作日
         int seed = dayOfWeek.getValue() > 5 ? 1 : 0;
@@ -696,5 +693,28 @@ public class DateUtils {
      */
     public static int toYmd(LocalDate day) {
         return Integer.parseInt(day.format(DAY_INTEGER_FORMATTER));
+    }
+
+    /**
+     * 指定日期所在周的最后一天（周一为一周开始）
+     *
+     * @param date 日期
+     */
+    private static LocalDate weekEnd(LocalDate date) {
+        return date.with(DayOfWeek.SUNDAY);
+    }
+
+    /**
+     * 严格解析 yyyyMMdd，非法日历日直接抛业务异常，不做静默纠正
+     *
+     * @param ymd 日期，格式 yyyyMMdd
+     */
+    private static LocalDate parseDayOrThrow(String ymd) {
+        try {
+            return LocalDate.parse(ymd, DAY_FORMATTER);
+        } catch (DateTimeParseException e) {
+            throw new BusinessException(BaseErrorCallbackCode.PARAM_ERROR.getCode(),
+                    String.format("日期格式不正确，应为 yyyyMMdd: %s", ymd));
+        }
     }
 }

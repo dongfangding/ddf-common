@@ -209,7 +209,7 @@ exclude Druid and add HikariCP:
 | Module                          | How They Cooperate                                                             |
 |---------------------------------|--------------------------------------------------------------------------------|
 | `ddf-common-dependency`         | Versions centrally declared in BOM; child modules omit version tags            |
-| `ddf-common-core`               | `BaseDomain` entity base and `PageUtil` pagination utilities work with MyBatis |
+| `ddf-common-core`               | `BaseDomain` entity base, `PageUtil` common helpers, and this starter's `PageHelperUtil` (PageHelper bridge) |
 | `ddf-common-sharding`           | Add ShardingSphere configuration for sharding scenarios                        |
 | `ddf-common-starter-default`    | This module is already included in the default starter                         |
 | `ddf-common-governance-starter` | If Actuator is enabled, Druid monitoring data can be aggregated and exposed    |

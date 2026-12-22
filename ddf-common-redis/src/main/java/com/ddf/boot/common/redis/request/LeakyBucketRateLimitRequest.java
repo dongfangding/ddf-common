@@ -2,6 +2,7 @@ package com.ddf.boot.common.redis.request;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import org.apache.commons.lang3.StringUtils;
 
 /**
  * 基于漏桶算法的分布式限流参数$
@@ -111,7 +112,7 @@ public class LeakyBucketRateLimitRequest {
         }
 
         public LeakyBucketRateLimitRequest build() {
-            String key = ignorePrefix ? this.key : KEY_PREFIX + this.key;
+            String key = (ignorePrefix || StringUtils.isBlank(this.key)) ? this.key : KEY_PREFIX + this.key;
             return new LeakyBucketRateLimitRequest(key, rate, rateIntervalSeconds, permits);
         }
     }

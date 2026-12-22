@@ -31,7 +31,7 @@
 
 ### 启用限流
 
-限流切面与全局属性由 `@EnableRateLimit`（`@Import(RateLimitRegistrar.class)`）注册，**需在启动类显式开启**；默认令牌桶算法由 `LimitAutoConfiguration` 自动装配：
+限流切面（`RateLimitAspect`、`@Order(Ordered.HIGHEST_PRECEDENCE + 20)`）与 `RateLimitExecutor`/全局属性由 `@EnableRateLimit`（`@Import(RateLimitRegistrar.class)`）注册，**需在启动类显式开启**；内置算法由 `LimitAutoConfiguration`（在 `RedisCustomizeAutoConfiguration` 之后且存在 `RedisTemplateHelper` Bean 时）自动装配：
 
 ```java
 @SpringBootApplication
@@ -118,19 +118,19 @@ public class UserIdRateLimitKeyGenerator implements RateLimitKeyGenerator {
 
 ### 2. RateLimitAlgorithm 自定义限流算法
 
-默认 `TokenBucketRateLimitAlgorithm`（Bean 名 / 算法标识 `tokenBucket`）。实现 `RateLimitAlgorithm` 并以 `getAlgorithm()` 返回值作为 Bean 名注册：
+默认提供三种内置算法：`tokenBucket`（默认令牌桶）、`slidingWindow`（滑动窗口）、`leakyBucket`（漏桶），均由 `LimitAutoConfiguration` 自动装配（存在 `RedisTemplateHelper` Bean 时生效）。自定义算法只需实现 `RateLimitAlgorithm` 并以 `getAlgorithm()` 返回值作为 Bean 名注册：
 
 ```java
-@Component("slidingWindow")
-public class SlidingWindowRateLimitAlgorithm implements RateLimitAlgorithm {
+@Component("customWindow")
+public class CustomWindowRateLimitAlgorithm implements RateLimitAlgorithm {
 
     @Override
     public String getAlgorithm() {
-        return "slidingWindow";
+        return "customWindow";
     }
 
     @Override
-    public boolean tryAcquire(String key, int max, int rate) {
+    public boolean tryAcquire(RateLimitContext context) {
         // 返回 false 表示被限流
         return true;
     }
@@ -140,7 +140,7 @@ public class SlidingWindowRateLimitAlgorithm implements RateLimitAlgorithm {
 使用：
 
 ```java
-@RateLimit(max = 100, rate = 10, algorithm = "slidingWindow")
+@RateLimit(max = 100, rate = 10, algorithm = "customWindow")
 @GetMapping("/api/test")
 public ResponseData<String> test() { ... }
 ```
@@ -163,3 +163,4 @@ public void onRateLimit(RateLimitTriggeredEvent event) {
 3. **限流失败行为**：触发限流时抛出 `BusinessException(LimitExceptionCode.RATE_LIMIT)`。
 4. **分布式**：默认令牌桶基于 Redis（`RedisTemplateHelper`），支持分布式环境；`identity` Key 生成依赖 `UserContextUtil` 中的用户 / 设备标识。
 5. **动态刷新**：`cloudRefresh=true` 时需同时实现 `RateLimitPropertiesCollect` 接口提供实时属性，否则启动报错。
+6. **SpEL 安全边界**：`@RateLimit(condition = ...)` 基于只读 `SimpleEvaluationContext.forReadOnlyDataBinding()` 求值，仅支持属性/数组/集合访问与比较/逻辑运算，禁止任意方法调用与类型引用（如 `T(...)`）。

@@ -22,9 +22,13 @@
 String key = ApplicationNamedKeyGenerator.genKey("user", userId);
 // 格式: {applicationName}:user:{userId}
 
-// 忽略应用名
+// 忽略应用名（使用全局前缀 global）
 String globalKey = ApplicationNamedKeyGenerator.genKey(true, "global", "config");
-// 格式: GLOBAL:global:config
+// 格式: global:global:config
+
+// 显式指定应用名（不依赖 Spring 容器）
+String explicitKey = ApplicationNamedKeyGenerator.genKeyWithApp("order-svc", "user", userId);
+// 格式: order-svc:user:{userId}
 ```
 
 ### 2. 定义 Redis Key 枚举
@@ -82,19 +86,20 @@ if (response.isLimited()) {
 
 // 令牌桶限流
 boolean acquired = redisHelper.tokenBucketRateLimitAcquire(
-    LeakyBucketRateLimitRequest.builder()
+    RateLimitRequest.builder()
         .key("rate:limit:%s".formatted(userId))
-        .rate(10)                           // 速率
-        .rateIntervalSeconds(1)             // 速率间隔
+        .max(100)                           // 桶最大容量
+        .rate(10)                           // 每秒恢复速率
         .build()
 );
 
 // 漏桶限流
-boolean acquired = redisHelper.leakyBucketRateLimitAcquire(
+boolean leakyAcquired = redisHelper.leakyBucketRateLimitAcquire(
     LeakyBucketRateLimitRequest.builder()
         .key("leaky:bucket:%s".formatted(userId))
-        .rate(10)
-        .capacity(100)
+        .rate(10)                           // 窗口内允许令牌数
+        .rateIntervalSeconds(1)             // 速率恢复时间窗口（秒）
+        .permits(1)                         // 单次申请令牌数
         .build()
 );
 ```

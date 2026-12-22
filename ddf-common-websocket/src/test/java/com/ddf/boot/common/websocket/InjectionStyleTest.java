@@ -1,7 +1,11 @@
 package com.ddf.boot.common.websocket;
 
 import com.ddf.boot.common.websocket.config.WebSocketConfig;
-import com.ddf.boot.common.websocket.helper.CmdStrategyHelper;
+import com.ddf.boot.common.websocket.helper.CmdDispatcher;
+import com.ddf.boot.common.websocket.helper.PendingRequestTracker;
+import com.ddf.boot.common.websocket.helper.WsSessionRegistry;
+import com.ddf.boot.common.websocket.interceptor.DefaultHandshakeInterceptor;
+import com.ddf.boot.common.websocket.interceptor.RSAEncryptProcessor;
 import com.ddf.boot.common.websocket.listeners.RedirectCmdListener;
 import com.ddf.boot.common.websocket.listeners.RemoveOfflineKeyListener;
 import com.ddf.boot.common.websocket.listeners.ServerNodeOfflineListener;
@@ -33,7 +37,11 @@ class InjectionStyleTest {
         assertNoAutowiredField(RedirectCmdListener.class);
         assertNoAutowiredField(RemoveOfflineKeyListener.class);
         assertNoAutowiredField(ServerNodeOfflineListener.class);
-        assertNoAutowiredField(CmdStrategyHelper.class);
+        assertNoAutowiredField(WsSessionRegistry.class);
+        assertNoAutowiredField(PendingRequestTracker.class);
+        assertNoAutowiredField(CmdDispatcher.class);
+        assertNoAutowiredField(RSAEncryptProcessor.class);
+        assertNoAutowiredField(DefaultHandshakeInterceptor.class);
     }
 
     @Test
@@ -44,7 +52,11 @@ class InjectionStyleTest {
         assertHasNonDefaultConstructor(RedirectCmdListener.class);
         assertHasNonDefaultConstructor(RemoveOfflineKeyListener.class);
         assertHasNonDefaultConstructor(ServerNodeOfflineListener.class);
-        assertHasNonDefaultConstructor(CmdStrategyHelper.class);
+        assertHasNonDefaultConstructor(WsSessionRegistry.class);
+        assertHasNonDefaultConstructor(PendingRequestTracker.class);
+        assertHasNonDefaultConstructor(CmdDispatcher.class);
+        assertHasNonDefaultConstructor(RSAEncryptProcessor.class);
+        assertHasNonDefaultConstructor(DefaultHandshakeInterceptor.class);
     }
 
     private void assertNoAutowiredField(Class<?> type) {

@@ -3,7 +3,6 @@ package com.ddf.boot.common.alarm.config;
 import java.util.List;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
 
 /**
  * <p>description</p >
@@ -13,7 +12,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
  * @since 2024/07/12 14:38
  */
 @Data
-@RefreshScope
 @ConfigurationProperties(prefix = "customizer.infra.alarm.exception")
 public class ExceptionAlarmProperties {
 

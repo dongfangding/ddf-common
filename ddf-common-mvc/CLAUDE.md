@@ -6,11 +6,14 @@
 
 ## 核心类
 
-| 类路径                                                             | 功能       |
-|-----------------------------------------------------------------|----------|
-| `com.ddf.boot.common.mvc.config.CoreWebConfig`                  | Web 核心配置 |
-| `com.ddf.boot.common.mvc.exception200.AbstractExceptionHandler` | 异常处理器    |
-| `com.ddf.boot.common.mvc.filter.CachingRequestBodyFilter`       | 请求体缓存过滤器 |
+| 类路径                                                                     | 功能            |
+|-------------------------------------------------------------------------|---------------|
+| `com.ddf.boot.common.mvc.config.CoreWebConfig`                          | Web 核心配置      |
+| `com.ddf.boot.common.mvc.exception200.GlobalExceptionProcessor`         | 全局异常核心处理引擎    |
+| `com.ddf.boot.common.mvc.exception200.AbstractExceptionHandler`         | 异常处理器薄外壳      |
+| `com.ddf.boot.common.mvc.i18n.I18nMessageResolver`                      | 国际化消息解析器      |
+| `com.ddf.boot.common.mvc.requestsign.RequestSignAspect`                 | `@RequestSign` 验签切面 |
+| `com.ddf.boot.common.mvc.filter.CachingRequestBodyFilter`               | 请求体缓存过滤器      |
 
 ## 功能说明
 
@@ -25,11 +28,11 @@ throw new ServerErrorException("系统错误");
 
 ### 2. 请求体缓存
 
-支持多次读取请求体（用于签名验证等场景）：
+支持多次读取请求体（用于签名验证、异常日志等场景）：
 
 ```java
-// CachingRequestBodyFilter 自动处理
-// 第一次读取后缓存在 ThreadLocal 中
+// CachingRequestBodyFilter 将 HttpServletRequest 包装为 Spring ContentCachingRequestWrapper
+// 下游可通过 WebUtils.getNativeRequest(request, ContentCachingRequestWrapper.class) 读取缓存字节
 ```
 
 ### 3. 跨域配置

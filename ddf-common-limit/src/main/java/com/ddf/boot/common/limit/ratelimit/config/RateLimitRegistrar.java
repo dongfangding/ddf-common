@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.ddf.boot.common.api.support.SpringSupport;
 import com.ddf.boot.common.limit.ratelimit.annotation.EnableRateLimit;
 import com.ddf.boot.common.limit.ratelimit.handler.RateLimitAspect;
+import com.ddf.boot.common.limit.ratelimit.handler.RateLimitExecutor;
 import com.ddf.boot.common.limit.ratelimit.keygenerator.GlobalRateLimitKeyGenerator;
 import com.ddf.boot.common.limit.ratelimit.keygenerator.IdentityRateLimitKeyGenerator;
 import com.ddf.boot.common.limit.ratelimit.keygenerator.IpRateLimitKeyGenerator;
@@ -43,7 +44,9 @@ public class RateLimitRegistrar implements ImportBeanDefinitionRegistrar {
         // 注册全局属性类
         SpringSupport.registerIfAbsent(registry, RateLimitProperties.BEAN_NAME, rateLimitProperties);
 
-        // 注册限流处理类
+        // 注册限流执行器与切面
+        SpringSupport.registerIfAbsent(registry, RateLimitExecutor.BEAN_NAME,
+                BeanDefinitionBuilder.genericBeanDefinition(RateLimitExecutor.class));
         SpringSupport.registerIfAbsent(registry, RateLimitAspect.BEAN_NAME,
                 BeanDefinitionBuilder.genericBeanDefinition(RateLimitAspect.class));
 

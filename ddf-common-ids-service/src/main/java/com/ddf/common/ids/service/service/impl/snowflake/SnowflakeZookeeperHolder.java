@@ -7,12 +7,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.Maps;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import org.apache.commons.io.FileUtils;
 import org.apache.curator.RetryPolicy;
 import org.apache.curator.framework.CuratorFramework;
@@ -37,6 +41,12 @@ public class SnowflakeZookeeperHolder {
     private String connectionString;
     private long lastUpdateTime;
     private final IdsProperties idsProperties;
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private volatile CuratorFramework curator;
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private volatile ScheduledExecutorService uploadScheduler;
 
     public SnowflakeZookeeperHolder(String ip, IdsProperties idsProperties) {
         this.idsProperties = idsProperties;
@@ -45,16 +55,29 @@ public class SnowflakeZookeeperHolder {
         this.listenAddress = ip + ":" + port;
         this.connectionString = idsProperties.getZkAddress();
         this.PREFIX_ZK_PATH = "/snowflake/" + idsProperties.getName();
-        this.PROP_PATH = System.getProperty("java.io.tmpdir") + File.separator + idsProperties.getName()
-                + "/leafconf/{port}/workerID.properties";
-        ;
+        String safeName = sanitizeFileName(idsProperties.getName());
+        this.PROP_PATH = System.getProperty("java.io.tmpdir") + File.separator + safeName
+                + File.separator + "leafconf" + File.separator + "{port}" + File.separator + "workerID.properties";
         this.PATH_FOREVER = PREFIX_ZK_PATH + "/forever";
     }
 
-    public boolean init() {
+    static String sanitizeFileName(String name) {
+        if (name == null || name.isBlank()) {
+            return "default";
+        }
+        String sanitized = name.replaceAll("[^a-zA-Z0-9._-]", "_");
+        while (sanitized.contains("..")) {
+            sanitized = sanitized.replace("..", "_");
+        }
+        sanitized = sanitized.replaceAll("^[._-]+|[._-]+$", "");
+        return sanitized.isEmpty() ? "default" : sanitized;
+    }
+
+    public synchronized boolean init() {
         try {
             CuratorFramework curator = createWithOptions(connectionString, new ExponentialBackoffRetry(1000, 3), 10000,
                     30000);
+            this.curator = curator;
             curator.start();
             Stat stat = curator.checkExists().forPath(PATH_FOREVER);
             if (stat == null) {
@@ -105,9 +128,34 @@ public class SnowflakeZookeeperHolder {
             }
         } catch (Exception e) {
             LOGGER.error("Start node ERROR", e);
+            destroy();
             return false;
         }
         return true;
+    }
+
+    /**
+     * 安全关闭定时上报线程池与 Curator 客户端，防止容器销毁时线程和连接泄漏。
+     */
+    public synchronized void destroy() {
+        if (uploadScheduler != null) {
+            try {
+                uploadScheduler.shutdownNow();
+            } catch (Exception e) {
+                LOGGER.warn("Shutdown snowflake upload scheduler error", e);
+            } finally {
+                uploadScheduler = null;
+            }
+        }
+        if (curator != null) {
+            try {
+                curator.close();
+            } catch (Exception e) {
+                LOGGER.warn("Close snowflake CuratorFramework error", e);
+            } finally {
+                curator = null;
+            }
+        }
     }
 
     /**
@@ -122,7 +170,7 @@ public class SnowflakeZookeeperHolder {
      * @param zk_AddressNode 参数
      */
     private void ScheduledUploadData(final CuratorFramework curator, final String zk_AddressNode) {
-        Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
             /**
              * @param r 参数
              */
@@ -132,7 +180,9 @@ public class SnowflakeZookeeperHolder {
                 thread.setDaemon(true);
                 return thread;
             }
-        }).scheduleWithFixedDelay(new Runnable() {
+        });
+        this.uploadScheduler = scheduler;
+        scheduler.scheduleWithFixedDelay(new Runnable() {
             @Override
             public void run() {
                 updateNewData(curator, zk_AddressNode);
@@ -147,7 +197,7 @@ public class SnowflakeZookeeperHolder {
      */
     private boolean checkInitTimeStamp(CuratorFramework curator, String zk_AddressNode) throws Exception {
         byte[] bytes = curator.getData().forPath(zk_AddressNode);
-        Endpoint endPoint = deBuildData(new String(bytes));
+        Endpoint endPoint = deBuildData(new String(bytes, StandardCharsets.UTF_8));
         //该节点的时间不能小于最后一次上报的时间
         return !(endPoint.getTimestamp() > System.currentTimeMillis());
     }
@@ -160,7 +210,7 @@ public class SnowflakeZookeeperHolder {
     private String createNode(CuratorFramework curator) throws Exception {
         try {
             return curator.create().creatingParentsIfNeeded().withMode(CreateMode.PERSISTENT_SEQUENTIAL).forPath(
-                    PATH_FOREVER + "/" + listenAddress + "-", buildData().getBytes());
+                    PATH_FOREVER + "/" + listenAddress + "-", buildData().getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) {
             LOGGER.error("create node error msg {} ", e.getMessage());
             throw e;
@@ -176,7 +226,7 @@ public class SnowflakeZookeeperHolder {
             if (System.currentTimeMillis() < lastUpdateTime) {
                 return;
             }
-            curator.setData().forPath(path, buildData().getBytes());
+            curator.setData().forPath(path, buildData().getBytes(StandardCharsets.UTF_8));
             lastUpdateTime = System.currentTimeMillis();
         } catch (Exception e) {
             LOGGER.info("update init data error path is {} error is {}", path, e);
@@ -207,33 +257,18 @@ public class SnowflakeZookeeperHolder {
      *
      * @param workerID 工作节点 ID
      */
-    private void updateLocalWorkerID(int workerID) {
+    void updateLocalWorkerID(int workerID) {
         File leafConfFile = new File(PROP_PATH.replace("{port}", port));
-        boolean exists = leafConfFile.exists();
-        LOGGER.info("file exists status is {}", exists);
-        if (exists) {
-            try {
-                FileUtils.writeStringToFile(leafConfFile, "workerID=" + workerID, false);
-                LOGGER.info("update file cache workerID is {}", workerID);
-            } catch (IOException e) {
-                LOGGER.error("update file cache error ", e);
+        try {
+            File parent = leafConfFile.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.exists()) {
+                LOGGER.warn("create parent dir error: {}", parent.getAbsolutePath());
+                return;
             }
-        } else {
-            //不存在文件,父目录页肯定不存在
-            try {
-                boolean mkdirs = leafConfFile.getParentFile().mkdirs();
-                LOGGER.info("init local file cache create parent dis status is {}, worker id is {}", mkdirs, workerID);
-                if (mkdirs) {
-                    if (leafConfFile.createNewFile()) {
-                        FileUtils.writeStringToFile(leafConfFile, "workerID=" + workerID, false);
-                        LOGGER.info("local file cache workerID is {}", workerID);
-                    }
-                } else {
-                    LOGGER.warn("create parent dir error===");
-                }
-            } catch (IOException e) {
-                LOGGER.warn("craete workerID conf file error", e);
-            }
+            FileUtils.writeStringToFile(leafConfFile, "workerID=" + workerID, StandardCharsets.UTF_8, false);
+            LOGGER.info("update local file cache workerID is {}", workerID);
+        } catch (IOException e) {
+            LOGGER.warn("update workerID conf file error", e);
         }
     }
 
@@ -243,7 +278,7 @@ public class SnowflakeZookeeperHolder {
      * @param connectionTimeoutMs 参数
      * @param sessionTimeoutMs 参数
      */
-    private CuratorFramework createWithOptions(String connectionString, RetryPolicy retryPolicy,
+    protected CuratorFramework createWithOptions(String connectionString, RetryPolicy retryPolicy,
             int connectionTimeoutMs, int sessionTimeoutMs) {
         return CuratorFrameworkFactory.builder()
                 .connectString(connectionString)

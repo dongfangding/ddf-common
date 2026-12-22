@@ -15,10 +15,16 @@
 
 ## 默认排除
 
-以下模块当前默认不纳入 Maven Central 发布集合：
+以下 8 个模块当前在 `ddf-common-parent/pom.xml` 的 `release` profile `excludeArtifacts` 中默认排除，不纳入 Maven Central 发布集合，也不在 `ddf-common-dependency` 对外 BOM 中托管：
 
 - `ddf-common-script`
 - `ddf-common-netty-broker`
+- `ddf-common-zookeeper`
+- `ddf-common-third-party`
+- `ddf-common-vps`
+- `ddf-common-es`
+- `ddf-common-mongo`
+- `ddf-common-websocket`
 
 ## 原因说明
 

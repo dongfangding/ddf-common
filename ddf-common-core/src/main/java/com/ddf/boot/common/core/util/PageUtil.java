@@ -1,19 +1,16 @@
 package com.ddf.boot.common.core.util;
 
-import cn.hutool.core.convert.Convert;
 import com.ddf.boot.common.api.model.common.request.PageRequest;
 import com.ddf.boot.common.api.model.common.response.PageResult;
-import com.github.pagehelper.ISelect;
-import com.github.pagehelper.PageHelper;
-import com.github.pagehelper.PageInfo;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.function.Function;
 import org.springframework.data.domain.Pageable;
-import org.springframework.lang.Nullable;
 
 /**
- * <p>分页工具类</p >
+ * <p>通用分页工具类（不依赖 JDBC / MyBatis / PageHelper）。</p >
+ * <p>MyBatis PageHelper 相关分页重载已迁出至 {@code ddf-common-data-mysql-starter} 的
+ * {@code com.ddf.boot.common.data.mysql.util.PageHelperUtil}。</p>
  *
  * @author dongfang.ding
  * @version 1.0
@@ -58,20 +55,6 @@ public class PageUtil {
     }
 
     /**
-     * 使用PageHelper分页， 但是会转换为自己的分页结果对象， 并提供查询对象和实际返回结果的转换
-     *
-     * @param pageRequest 分页请求对象
-     * @param select select参数
-     * @param poClazz POclazz参数
-     * @param <E> 元素泛型类型
-     * @param <R> 返回值泛型类型
-     */
-    public static <E, R> PageResult<R> startPage(PageRequest pageRequest, ISelect select, @NotNull Class<E> poClazz) {
-        return startPage(pageRequest, select, poClazz, null);
-    }
-
-
-    /**
      * 由一个db查询出来的分页对象转换为自定义响应对象
      * <pre>
      * final PageResult<SysRole> result = sysRoleService.pageList(request);
@@ -93,76 +76,6 @@ public class PageUtil {
                 pageResult.getTotal());
         result.setContent(function.apply(pageResult.getContent()));
         return result;
-    }
-
-    /**
-     * 使用PageHelper分页， 但是会转换为自己的分页结果对象， 并提供查询对象和实际返回结果的转换
-     *
-     * @param pageRequest 分页请求对象
-     * @param select select参数
-     * @param poClazz 原始查询出来的对象
-     * @param voClazz 要转换的对象
-     * @param <E> 元素泛型类型
-     * @param <R> 返回值泛型类型
-     */
-    public static <E, R> PageResult<R> startPage(PageRequest pageRequest, ISelect select, @NotNull Class<E> poClazz,
-            @Nullable Class<R> voClazz) {
-        // 查询出原始对象
-        final PageInfo<E> pageInfo = PageHelper.startPage(pageRequest.getPageNumAdaptive(),
-                pageRequest.getPageSizeAdaptive()).doSelectPageInfo(select);
-        if (pageInfo.getSize() <= 0) {
-            return empty(pageRequest);
-        }
-        // 转换为自定义对象
-        if (voClazz == null || poClazz.getName().equals(voClazz.getName())) {
-            List<R> rtnList = (List<R>) pageInfo.getList();
-            return new PageResult<>(pageInfo.getPageNum(), pageInfo.getPageSize(), pageInfo.getTotal(), rtnList);
-        } else {
-            return new PageResult<>(pageInfo.getPageNum(), pageInfo.getPageSize(), pageInfo.getTotal(),
-                    Convert.toList(voClazz, pageInfo.getList()));
-        }
-    }
-
-
-    /**
-     * 使用PageHelper分页， 但是会转换为自己的分页结果对象， 需要自己提供转换方法
-     *
-     * @param pageRequest 分页请求对象
-     * @param select select参数
-     * @param function function参数
-     * @param <E> 元素泛型类型
-     * @param <R> 返回值泛型类型
-     */
-    public static <E, R> PageResult<R> startPage(PageRequest pageRequest, ISelect select,
-            Function<List<E>, List<R>> function) {
-        // 查询出原始对象
-        final PageInfo<E> pageInfo = PageHelper.startPage(pageRequest.getPageNumAdaptive(),
-                pageRequest.getPageSizeAdaptive()).doSelectPageInfo(select);
-        if (pageInfo.getSize() <= 0) {
-            return empty(pageRequest);
-        }
-        final PageResult<R> result = new PageResult<>(pageInfo.getPageNum(), pageInfo.getPageSize(),
-                pageInfo.getTotal());
-        result.setContent(function.apply(pageInfo.getList()));
-        return result;
-    }
-
-
-    /**
-     * 使用PageHelper分页， 转换为自己的分页对象， 但是不转换实体对象
-     *
-     * @param pageRequest 分页请求对象
-     * @param select select参数
-     * @param <E> 元素泛型类型
-     */
-    public static <E> PageResult<E> startPage(PageRequest pageRequest, ISelect select) {
-        // 查询出原始对象
-        final PageInfo<E> pageInfo = PageHelper.startPage(pageRequest.getPageNumAdaptive(),
-                pageRequest.getPageSizeAdaptive()).doSelectPageInfo(select);
-        if (pageInfo.getSize() <= 0) {
-            return empty(pageRequest);
-        }
-        return new PageResult<>(pageInfo.getPageNum(), pageInfo.getPageSize(), pageInfo.getTotal(), pageInfo.getList());
     }
 
     /**

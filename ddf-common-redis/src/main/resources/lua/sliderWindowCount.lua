@@ -30,10 +30,8 @@ end
 -- 增加一个成员数据
 redis.call('ZADD', KEYS[1], currentTime, currentValue)
 
--- 如果是首次插入记录，设置键的过期时间
-if (currentCount == 0) then
-    redis.call('PEXPIRE', KEYS[1], windowIntervalMills)
-end
+-- 每次写入均按窗口时长滑动续期，避免旧元素过期后新元素提前随键失效引发临界双倍穿透
+redis.call('PEXPIRE', KEYS[1], windowIntervalMills)
 
 return cjson.encode({ limited = 0, currentCount = currentCount + 1, maxCount = maxCount })
 

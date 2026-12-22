@@ -22,6 +22,7 @@ import com.ddf.common.ons.console.model.response.ConsoleOnsTopicSubListResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/ons/console")
+@ConditionalOnWebApplication
 public class OnsConsoleController {
 
     /**

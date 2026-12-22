@@ -15,15 +15,11 @@
     <name>ddf-common-core</name>
     <description>Core support module for shared utilities, configuration, cache, and common infrastructure helpers.</description>
 
-
-    <build>
-        <finalName>ddf-common-core</finalName>
-    </build>
-
     <dependencies>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>io.github.dongfangding</groupId>
@@ -34,6 +30,7 @@
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-context</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <dependency>

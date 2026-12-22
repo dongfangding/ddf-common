@@ -6,8 +6,10 @@
 
 | 能力           | 说明                             | 关键类 / 入口                                                 |
 |--------------|--------------------------------|----------------------------------------------------------|
-| 加密工具         | AES / RSA / BCrypt 加密、解密、密码散列  | `com.ddf.boot.common.core.util.SecureUtil`               |
-| ID 生成        | 雪花算法（可配 workerId/dataCenterId） | `com.ddf.boot.common.core.util.IdsUtil`                  |
+| 全局加解密器       | 配置驱动 AES / RSA（支持单侧密钥与热刷新）     | `com.ddf.boot.common.core.crypto.GlobalCrypto`           |
+| 无状态密码原语      | 显式传密钥 AES / RSA / HMAC / BCrypt | `com.ddf.boot.common.core.util.SecureUtil`               |
+| 请求验签器        | 时间戳防过期窗口 + 参数平铺 HMAC 验签        | `com.ddf.boot.common.core.crypto.RequestSignatureVerifier` |
+| 本地发号器        | 雪花算法（支持热刷新；静态委托 `IdsUtil`）     | `com.ddf.boot.common.core.id.LocalIdGenerator` / `util.IdsUtil` |
 | 线程池构建        | 统一构造、优雅关闭、运行状态监控               | `com.ddf.boot.common.core.helper.ThreadBuilderHelper`    |
 | Spring 上下文持有 | 静态获取 Bean / ApplicationContext | `com.ddf.boot.common.core.helper.SpringContextHolder`    |
 | 全局配置属性       | 雪花参数、RSA/AES/签名密钥等             | `com.ddf.boot.common.core.config.GlobalProperties`       |
@@ -26,9 +28,9 @@
 </dependency>
 ```
 
-> `${ddf-common.version}` 当前为 `boot3.5-2026.1-SNAPSHOT`，由父工程的 `<revision>` 统一管理。
+> `${ddf-common.version}` 当前为 `boot3.5.16-2026.2-SNAPSHOT`，由 `ddf-common-parent` 的 `<revision>` 统一管理。
 
-核心模块通过 `CoreAutoConfiguration` 自动装配，无需额外开关。默认注册 `EnvironmentHelper`、`DeferredHelper`、`CompletableFutureHelper`、线程池优雅关闭定义，以及 `TokenGenerator`（见下文扩展点）。
+核心模块通过 `CoreAutoConfiguration` 自动装配，无需额外开关。默认注册 `GlobalCrypto`、`LocalIdGenerator`、`RequestSignatureVerifier`、`TokenGenerator`、`EnvironmentHelper`、`DeferredHelper`、`CompletableFutureHelper` 与线程池优雅关闭定义（均带 `@ConditionalOnMissingBean`）。
 
 ### 关键配置
 
@@ -51,20 +53,20 @@ customizer:
 ### 常用工具示例
 
 ```java
-// AES
-String enc = SecureUtil.aesEncryptHex("明文");
-String dec = SecureUtil.aesDecryptStr(enc);
+// Spring Bean 场景：注入 GlobalCrypto（读取 GlobalProperties，支持 @RefreshScope 热刷新）
+String enc = globalCrypto.aesEncryptHex("明文");
+String dec = globalCrypto.aesDecryptStr(enc);
+String rsa = globalCrypto.rsaPublicEncryptHex(data);
+String origin = globalCrypto.rsaPrivateDecryptStr(rsa);
 
-// RSA
-String rsa = SecureUtil.rsaPublicEncryptHex(data);
-String origin = SecureUtil.rsaPrivateDecryptStr(rsa);
-
-// BCrypt
+// 纯无状态密码学原语（显式传密钥，零 Spring 容器依赖）
+String rawEnc = SecureUtil.aesEncryptHexWithKey("明文", aesSecret);
+String rawDec = SecureUtil.aesDecryptStrWithKey(rawEnc, aesSecret);
 String encoded = SecureUtil.bCryptEncoder("password");
 boolean ok = SecureUtil.bCryptMatch("password", encoded);
 
-// ID
-long id = IdsUtil.getNextLongId();
+// 本地发号器（推荐注入 LocalIdGenerator；非 Spring 场景可用 IdsUtil 静态入口）
+long id = localIdGenerator.nextLongId();
 String strId = IdsUtil.getNextStrId();
 String uniqueId = IdsUtil.getUniqueId();
 
@@ -145,4 +147,5 @@ public void onLoginSuccess(LoginSuccessEvent event) {
 1. **密钥管理**：生产环境必须通过配置中心注入 `rsa-private-key` / `aes-secret` / `sign-secret`，禁止硬编码。
 2. **雪花唯一性**：多实例部署时必须保证 `snowflake-worker-id` 与 `snowflake-data-center-id` 组合唯一，否则可能产生重复 ID。
 3. **线程池**：经 `ThreadBuilderHelper` 构建的线程池会自动注册优雅关闭，无需手动调用 `shutdown`。
-4. **静态上下文**：`SpringContextHolder` / `IdsUtil` 依赖 Spring 容器，仅能在应用上下文初始化后使用。
+4. **静态上下文**：`SpringContextHolder` 依赖 Spring 容器；`SecureUtil`、`GlobalCrypto`、`LocalIdGenerator`、`RequestSignatureVerifier` 均可脱离容器单测，`IdsUtil` 在无容器时自动回退至 `(1, 1)` 本地雪花实例。
+5. **分页工具边界**：`PageUtil` 仅保留不依赖数据库的通用分页与 Spring Data 适配；MyBatis `PageHelper` 分页重载已迁至 `ddf-common-data-mysql-starter` 的 `PageHelperUtil`。

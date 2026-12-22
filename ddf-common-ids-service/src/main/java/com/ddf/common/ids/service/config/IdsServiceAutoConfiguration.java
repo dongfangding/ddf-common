@@ -5,101 +5,86 @@ import com.ddf.common.ids.service.api.impl.IdsApiImpl;
 import com.ddf.common.ids.service.config.properties.IdsProperties;
 import com.ddf.common.ids.service.service.IDGen;
 import com.ddf.common.ids.service.service.IdGenRegistry;
-import com.ddf.common.ids.service.service.SnowflakeService;
 import com.ddf.common.ids.service.service.impl.segment.SegmentIDGenImpl;
 import com.ddf.common.ids.service.service.impl.segment.dao.IDAllocDao;
 import com.ddf.common.ids.service.service.impl.segment.dao.impl.IDAllocDaoImpl;
 import com.ddf.common.ids.service.service.impl.snowflake.SnowflakeIDGenImpl;
+import com.ddf.common.ids.service.service.impl.snowflake.WorkerIdAssigner;
+import com.ddf.common.ids.service.service.impl.snowflake.ZkWorkerIdAssigner;
 import java.util.List;
-import java.util.Optional;
 import javax.sql.DataSource;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
 /**
- * <p>ids自动配置类</p >
+ * 发号服务自动配置：显式托管 {@link SegmentIDGenImpl} 与 {@link SnowflakeIDGenImpl} 的生命周期，
+ * 暴露 {@link WorkerIdAssigner} seam 并消除透传浅壳 {@code SnowflakeService}。
  *
  * @author Snowball
  * @version 1.0
- * @since 2021/07/19 20:20
  */
-@Configuration
+@Slf4j
+@AutoConfiguration(afterName = "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration")
 @EnableConfigurationProperties(value = {IdsProperties.class})
 public class IdsServiceAutoConfiguration {
 
-    /**
-     * 雪花id配置属性
-     */
     private final IdsProperties idsProperties;
 
     public IdsServiceAutoConfiguration(IdsProperties idsProperties) {
         this.idsProperties = idsProperties;
     }
 
-    /**
-     * 将数据源注入到查询Dao中，支持外部重新注册Bean
-     *
-     * @param dataSource 数据source参数
-     */
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, value = "segmentEnable", havingValue = "true")
+    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, name = "segment-enable", havingValue = "true")
     public IDAllocDao idAllocDao(DataSource dataSource) {
         return new IDAllocDaoImpl(dataSource);
     }
 
-    /**
-     * 号段模式id实现类
-     *
-     * @param idAllocDao 参数
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, value = "segmentEnable", havingValue = "true")
-    public IDGen segmentIDGen(IDAllocDao idAllocDao) {
+    @Bean(initMethod = "init", destroyMethod = "destroy")
+    @ConditionalOnMissingBean(SegmentIDGenImpl.class)
+    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, name = "segment-enable", havingValue = "true")
+    public SegmentIDGenImpl segmentIDGen(IDAllocDao idAllocDao) {
         return new SegmentIDGenImpl(idAllocDao, idsProperties);
     }
 
-    /**
-     * ID 生成策略注册表，收集所有 IDGen 实现 Bean
-     *
-     * @param idGens 参数
-     */
     @Bean
+    @ConditionalOnMissingBean(WorkerIdAssigner.class)
+    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, name = "snowflake-enable", havingValue = "true")
+    public WorkerIdAssigner workerIdAssigner() {
+        return new ZkWorkerIdAssigner(idsProperties);
+    }
+
+    @Bean(initMethod = "init")
+    @ConditionalOnMissingBean(SnowflakeIDGenImpl.class)
+    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, name = "snowflake-enable", havingValue = "true")
+    public SnowflakeIDGenImpl snowflakeIDGen(WorkerIdAssigner workerIdAssigner) {
+        return new SnowflakeIDGenImpl(idsProperties, workerIdAssigner);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(IdGenRegistry.class)
     public IdGenRegistry idGenRegistry(List<IDGen> idGens) {
         return new IdGenRegistry(idGens);
     }
 
-    /**
-     * 对外统一暴露的ids服务接口
-     *
-     * @param snowflakeService 参数
-     * @param idGenRegistry 参数
-     */
     @Bean
-    public IdsApi idsApi(Optional<SnowflakeService> snowflakeService, IdGenRegistry idGenRegistry) {
-        return new IdsApiImpl(idsProperties, snowflakeService.orElse(null), idGenRegistry);
-    }
-
-    /**
-     * 雪花id实现类
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, value = "snowflakeEnable",
-            havingValue = "true")
-    public IDGen snowflakeIDGen() {
-        return new SnowflakeIDGenImpl(idsProperties);
-    }
-
-    /**
-     * 包装的雪花id组件类
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, value = "snowflakeEnable",
-            havingValue = "true")
-    public SnowflakeService snowflakeService() {
-        return new SnowflakeService(snowflakeIDGen());
+    @ConditionalOnMissingBean(IdsApi.class)
+    public IdsApi idsApi(ObjectProvider<SnowflakeIDGenImpl> snowflakeIDGenProvider, IdGenRegistry idGenRegistry) {
+        SnowflakeIDGenImpl snowflakeIDGen = snowflakeIDGenProvider.getIfUnique(() -> {
+            List<SnowflakeIDGenImpl> candidates = snowflakeIDGenProvider.orderedStream().toList();
+            if (candidates.isEmpty()) {
+                return null;
+            }
+            log.warn("检测到多个 SnowflakeIDGenImpl Bean（共 {} 个）且未指定 @Primary，将回退使用首个候选 Bean: {}",
+                    candidates.size(), candidates.get(0).getClass().getName());
+            return candidates.get(0);
+        });
+        return new IdsApiImpl(idsProperties, snowflakeIDGen, idGenRegistry);
     }
 }

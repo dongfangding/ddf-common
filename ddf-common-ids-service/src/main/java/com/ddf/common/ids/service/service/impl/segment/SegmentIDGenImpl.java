@@ -16,12 +16,13 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -29,11 +30,12 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.DisposableBean;
 
 /**
- * 号段模式实现
+ * 号段模式实现（构造期零 DB/线程副作用，生命周期交由 Spring init/destroy 管理）。
  */
-public class SegmentIDGenImpl implements IDGen {
+public class SegmentIDGenImpl implements IDGen, DisposableBean {
     private static final Logger logger = LoggerFactory.getLogger(SegmentIDGenImpl.class);
 
     /**
@@ -69,21 +71,32 @@ public class SegmentIDGenImpl implements IDGen {
      * 段更新线程池最大线程数，避免无界线程创建耗尽资源
      */
     private static final int MAX_UPDATE_THREADS = 10;
-    private ExecutorService service = new ThreadPoolExecutor(5, MAX_UPDATE_THREADS, 60L, TimeUnit.SECONDS,
-            new SynchronousQueue<Runnable>(), new UpdateThreadFactory());
-    private volatile boolean initOK = false;
-    private Map<String, SegmentBuffer> cache = new ConcurrentHashMap<String, SegmentBuffer>();
     /**
-     * @param dao 参数
-     * @param idsProperties 参数
+     * 段更新线程池有界等待队列容量，避免 SynchronousQueue 直接拒绝导致预取失败
      */
+    private static final int MAX_UPDATE_QUEUE_SIZE = 64;
+    private final ExecutorService service;
+    private volatile ScheduledExecutorService cacheRefreshScheduler;
+    private volatile boolean initOK = false;
+    private volatile boolean destroyed = false;
+    private Map<String, SegmentBuffer> cache = new ConcurrentHashMap<String, SegmentBuffer>();
     private IDAllocDao dao;
-    private IdsProperties idsProperties;
+    private final IdsProperties idsProperties;
 
     public SegmentIDGenImpl(IDAllocDao dao, IdsProperties idsProperties) {
+        this(dao, idsProperties, new ThreadPoolExecutor(5, MAX_UPDATE_THREADS, 60L, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(MAX_UPDATE_QUEUE_SIZE), new UpdateThreadFactory()));
+    }
+
+    SegmentIDGenImpl(IDAllocDao dao, IdsProperties idsProperties, ExecutorService updateExecutor) {
         this.dao = dao;
         this.idsProperties = idsProperties;
-        init();
+        this.service = Objects.requireNonNull(updateExecutor, "updateExecutor");
+    }
+
+    @Override
+    public boolean supports(String key) {
+        return idsProperties.isSegmentEnable() && initOK && key != null && cache.containsKey(key);
     }
 
     public static class UpdateThreadFactory implements ThreadFactory {
@@ -105,25 +118,51 @@ public class SegmentIDGenImpl implements IDGen {
 
     @Override
     public boolean init() {
+        return init(true);
+    }
+
+    /**
+     * 初始化号段缓存，可显式关闭定时刷新线程以支持纯内存单元测试；具备幂等保护，避免重复创建定时线程池。
+     */
+    public synchronized boolean init(boolean enableScheduledRefresh) {
+        if (destroyed) {
+            throw new IllegalStateException("SegmentIDGenImpl has already been destroyed");
+        }
+        if (initOK) {
+            return true;
+        }
         logger.info("Init ...");
-        // 确保加载到kv后才初始化成功
-        updateCacheFromDb();
+        updateCacheFromDb(true);
         initOK = true;
-        updateCacheFromDbAtEveryMinute();
+        if (enableScheduledRefresh) {
+            updateCacheFromDbAtEveryMinute();
+        }
         return initOK;
     }
 
     private void updateCacheFromDbAtEveryMinute() {
-        ScheduledExecutorService service = Executors.newSingleThreadScheduledExecutor(r -> {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r);
             t.setName("check-idCache-thread");
             t.setDaemon(true);
             return t;
         });
-        service.scheduleWithFixedDelay(this::updateCacheFromDb, 60, 60, TimeUnit.SECONDS);
+        this.cacheRefreshScheduler = scheduler;
+        scheduler.scheduleWithFixedDelay(() -> updateCacheFromDb(false), 60, 60, TimeUnit.SECONDS);
     }
 
-    private void updateCacheFromDb() {
+    @Override
+    public synchronized void destroy() {
+        destroyed = true;
+        initOK = false;
+        if (cacheRefreshScheduler != null) {
+            cacheRefreshScheduler.shutdownNow();
+            cacheRefreshScheduler = null;
+        }
+        service.shutdownNow();
+    }
+
+    private void updateCacheFromDb(boolean failFast) {
         logger.info("update cache from db");
         try {
             List<String> dbTags = dao.getAllTags();
@@ -162,9 +201,16 @@ public class SegmentIDGenImpl implements IDGen {
                 cache.remove(tag);
                 logger.info("Remove tag {} from IdCache", tag);
             }
+        } catch (RuntimeException e) {
+            logger.warn("update cache from db exception", e);
+            if (failFast) {
+                throw e;
+            }
         } catch (Exception e) {
             logger.warn("update cache from db exception", e);
-        } finally {
+            if (failFast) {
+                throw new IllegalStateException("Initial updateCacheFromDb failed", e);
+            }
         }
     }
 
@@ -182,10 +228,10 @@ public class SegmentIDGenImpl implements IDGen {
         if (!initOK) {
             throw new BusinessException(IdsErrorCodeEnum.ID_CACHE_INIT_FALSE);
         }
-        if (!cache.containsKey(key)) {
+        SegmentBuffer buffer = key == null ? null : cache.get(key);
+        if (buffer == null) {
             throw new BusinessException(IdsErrorCodeEnum.KEY_NOT_EXISTS);
         }
-        SegmentBuffer buffer = cache.get(key);
         if (!buffer.isInitOk()) {
             /**
              * @param buffer 参数
@@ -202,7 +248,7 @@ public class SegmentIDGenImpl implements IDGen {
                 }
             }
         }
-        return getIdFromSegmentBuffer(cache.get(key));
+        return getIdFromSegmentBuffer(buffer);
     }
 
 
@@ -290,26 +336,34 @@ public class SegmentIDGenImpl implements IDGen {
                 final Segment segment = buffer.getCurrent();
                 if (!buffer.isNextReady() && (segment.getIdle() < 0.9 * segment.getStep()) && buffer.getThreadRunning()
                         .compareAndSet(false, true)) {
-                    service.execute(() -> {
-                        Segment next = buffer.getSegments()[buffer.nextPos()];
-                        boolean updateOk = false;
-                        try {
-                            updateSegmentFromDb(buffer.getKey(), next);
-                            updateOk = true;
-                            logger.info("update segment {} from db {}", buffer.getKey(), next);
-                        } catch (Exception e) {
-                            logger.warn(buffer.getKey() + " updateSegmentFromDb exception", e);
-                        } finally {
-                            if (updateOk) {
-                                buffer.wLock().lock();
-                                buffer.setNextReady(true);
-                                buffer.getThreadRunning().set(false);
-                                buffer.wLock().unlock();
-                            } else {
-                                buffer.getThreadRunning().set(false);
+                    try {
+                        service.execute(() -> {
+                            Segment next = buffer.getSegments()[buffer.nextPos()];
+                            boolean updateOk = false;
+                            try {
+                                updateSegmentFromDb(buffer.getKey(), next);
+                                updateOk = true;
+                                logger.info("update segment {} from db {}", buffer.getKey(), next);
+                            } catch (Exception e) {
+                                logger.warn(buffer.getKey() + " updateSegmentFromDb exception", e);
+                            } finally {
+                                if (updateOk) {
+                                    buffer.wLock().lock();
+                                    try {
+                                        buffer.setNextReady(true);
+                                        buffer.getThreadRunning().set(false);
+                                    } finally {
+                                        buffer.wLock().unlock();
+                                    }
+                                } else {
+                                    buffer.getThreadRunning().set(false);
+                                }
                             }
-                        }
-                    });
+                        });
+                    } catch (RuntimeException e) {
+                        buffer.getThreadRunning().set(false);
+                        throw e;
+                    }
                 }
                 long value = segment.getValue().getAndIncrement();
                 if (value < segment.getMax()) {

@@ -11,12 +11,12 @@ ddf-common-parent (standalone pom, published to Central on release)
   ├─ revision / encoding / JDK / spring-boot.version properties (single source of truth)
   ├─ pluginManagement: maven-compiler-plugin (-parameters / lombok / configuration-metadata processor)
   ├─ flatten-maven-plugin (main build, materializes ${revision})
-  └─ release profile: javadoc / gpg / central-publishing (single source of truth)
+  └─ release profile: source / javadoc / gpg / central-publishing (single source of truth)
        │
        ├─ ddf-common (aggregator root pom, parent = ddf-common-parent)
        │    ├─ <modules>: ddf-common-parent, ddf-common-dependency, and all business modules
-       │    ├─ imports ddf-common-dependency BOM
-       │    ├─ pluginManagement: spring-boot / enforcer / compiler / source / surefire / site
+       │    ├─ imports ddf-common-dependency BOM + internal optional baseline spring-cloud-context
+       │    ├─ pluginManagement: spring-boot / enforcer / jar / dependency / surefire
        │    └─ business modules (core, mvc, redis ...) have parent = ddf-common
        │
        └─ ddf-common-dependency (BOM, parent = ddf-common-parent, pure dependencyManagement)
@@ -27,7 +27,7 @@ ddf-common-parent (standalone pom, published to Central on release)
 | pom | Responsibility | External role |
 |---|---|---|
 | `ddf-common-parent` | Unified compiler config (compiler + lombok/configuration-metadata processors), release plugins, flatten, shared metadata (license / scm / developers), release profile, `spring-boot.version` baseline | Optional: external projects inherit build config via `<parent>` |
-| `ddf-common` | Module aggregation, day-to-day pluginManagement, enforcer environment checks | Internal use only |
+| `ddf-common` | Module aggregation, day-to-day pluginManagement, enforcer environment checks, internal optional baseline (`spring-cloud-context`) | Published alongside business modules as their `<parent>` (not recommended for direct external inheritance) |
 | `ddf-common-dependency` | Dependency version management (BOM), including all public module coordinates | The only entry point for external `import` |
 
 ## Why the duplication problem is solved here
@@ -83,7 +83,7 @@ mvn -Prelease clean deploy
 - javadoc jar (doclint none) + gpg signing (verify phase) + central-publishing upload.
 - `publishingServerId = snowball`, matching the server credentials in `settings.xml`.
 - `autoPublish = false`: after deploy, log in to the Central portal and confirm the release manually.
-- `excludeArtifacts`: `ddf-common-script`, `ddf-common-netty-broker` (see [Public Module Policy](./public-module-policy.md)).
+- `excludeArtifacts`: `ddf-common-script`, `ddf-common-netty-broker`, `ddf-common-zookeeper`, `ddf-common-third-party`, `ddf-common-vps`, `ddf-common-es`, `ddf-common-mongo`, `ddf-common-websocket` (see [Public Module Policy](./public-module-policy.md)).
 - flatten runs in the main build: poms published to the repository have `${revision}` materialized to a concrete version, so consumers never see the literal placeholder when resolving the parent or importing the BOM.
 
 See [Publishing to Maven Central](./releasing-to-maven-central.md) and [Versioning & Release Policy](./versioning-and-release-policy.md).

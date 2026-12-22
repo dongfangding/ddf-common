@@ -45,9 +45,8 @@
 
 - `spring-boot-starter-validation`（含 `jakarta.validation-api`、`hibernate-validator`）
 - `jackson-datatype-jsr310`、`jackson-dataformat-msgpack`
-- `pagehelper-spring-boot-starter`（分页接口适配）
 - `hutool-core`、`commons-lang3`、`commons-codec`、`guava`
-- `lombok`
+- `lombok`（`provided`）
 
 > 没有 Spring Boot 启动器（`spring-boot-starter`），也没有数据库驱动、Redis 客户端等重型依赖。
 

@@ -12,8 +12,11 @@
 | `com.ddf.boot.common.limit.repeatable.handler.RepeatAspect`                   | 防重复提交切面  |
 | `com.ddf.boot.common.limit.ratelimit.annotation.RateLimit`                    | 限流注解     |
 | `com.ddf.boot.common.limit.repeatable.annotation.Repeatable`                  | 防重复提交注解  |
-| `com.ddf.boot.common.limit.ratelimit.algorithm.RateLimitAlgorithm`            | 限流算法策略接口 |
-| `com.ddf.boot.common.limit.ratelimit.algorithm.TokenBucketRateLimitAlgorithm` | 默认令牌桶算法  |
+| `com.ddf.boot.common.limit.ratelimit.algorithm.RateLimitAlgorithm`              | 限流算法策略接口（消费 `RateLimitContext`）  |
+| `com.ddf.boot.common.limit.ratelimit.algorithm.TokenBucketRateLimitAlgorithm`   | 令牌桶算法（`tokenBucket`，默认）          |
+| `com.ddf.boot.common.limit.ratelimit.algorithm.SlidingWindowRateLimitAlgorithm` | 滑动窗口算法（`slidingWindow`）          |
+| `com.ddf.boot.common.limit.ratelimit.algorithm.LeakyBucketRateLimitAlgorithm`   | 漏桶算法（`leakyBucket`）              |
+| `com.ddf.boot.common.limit.ratelimit.handler.RateLimitExecutor`                 | 限流深执行模块（不可变快照、受限缓存 SpEL、多规则编排） |
 | `com.ddf.boot.common.limit.ratelimit.event.RateLimitTriggeredEvent`           | 限流触发事件   |
 
 ## 使用说明
@@ -126,7 +129,7 @@ public class MyRateLimitAlgorithm implements RateLimitAlgorithm {
     }
 
     @Override
-    public boolean tryAcquire(String key, int max, int rate) {
+    public boolean tryAcquire(RateLimitContext context) {
         // 自定义限流逻辑，返回 false 表示被限流
         return true;
     }
@@ -148,12 +151,12 @@ public void onRateLimit(RateLimitTriggeredEvent event) {
 
 ## 配置说明
 
-限流参数通过 `@RateLimit` 注解的属性配置（`max`/`rate`/`keyGenerator`/`algorithm`/`condition`），
+限流参数通过 `@RateLimit` 注解的属性配置（`max`/`rate`/`windowSeconds`/`keyGenerator`/`algorithm`/`condition`），
 无独立的 YAML 配置前缀。`keyGenerator`、`algorithm` 的取值是策略 Bean 的 bean name（字符串）。
 
 ## 注意事项
 
-1. **Redis Key**：使用 `ApplicationNamedKeyGenerator` 生成，带应用名前缀
-2. **时间单位**：`rate` 单位为秒
-3. **白名单**：通过 `@RateLimitIgnore` 或 `@RepeatableIgnore` 跳过限制
-4. **分布式**：基于 Redis 实现，支持分布式环境
+1. **Redis Key 与维度隔离**：通过 `ApplicationNamedKeyGenerator` 带应用名前缀；非默认 `tokenBucket` 算法会自动追加维度隔离后缀（`slidingWindow` 追加 `:slidingWindow:<windowSeconds>s`，`leakyBucket` 追加 `:leakyBucket:<rate>_<windowSeconds>s`）；`@MultiRateLimit` 内配置多条 `tokenBucket` 规则时需使用不同 `keyGenerator` 避免键碰撞
+2. **SpEL 条件受限求值**：`@RateLimit(condition = ...)` 使用只读 `SimpleEvaluationContext.forReadOnlyDataBinding()` 并缓存 `Expression`，仅支持属性读取与基础运算，**禁止**方法调用与 `T(...)` 类型引用
+3. **切面优先级**：`RateLimitAspect` 标注 `@Order(Ordered.HIGHEST_PRECEDENCE + 20)`，位于 `@RequestSign` 之后、事务/缓存切面之前；`LimitAutoConfiguration` 仅在容器存在 `RedisTemplateHelper` 时条件装配
+4. **白名单与分布式**：通过 `@RateLimitIgnore` 或 `@RepeatableIgnore` 跳过限制；基于 Redis 实现，支持分布式环境

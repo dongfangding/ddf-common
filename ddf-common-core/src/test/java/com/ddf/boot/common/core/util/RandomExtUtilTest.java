@@ -64,18 +64,19 @@ public class RandomExtUtilTest {
         Assertions.assertFalse(result, "0%应该从不命中");
     }
 
-    @RepeatedTest(10)
+    @RepeatedTest(5)
     @DisplayName("测试 hitPercent - 50%概率大致命中一半")
     public void testHitPercent50() {
         int hitCount = 0;
-        int totalCount = 1000;
+        int totalCount = 10000;
         for (int i = 0; i < totalCount; i++) {
             if (RandomExtUtil.hitPercent(50)) {
                 hitCount++;
             }
         }
-        // 允许一定偏差，50% ± 5%
-        Assertions.assertTrue(hitCount > 450 && hitCount < 550, "50%概率应在450-550之间，实际命中: " + hitCount);
+        // 10000 次伯努利(0.5)试验标准差约 50，±300（6σ）兼顾正确性校验与构建确定性
+        Assertions.assertTrue(hitCount >= 4700 && hitCount <= 5300,
+                "50%概率应在4700-5300之间，实际命中: " + hitCount);
     }
 
     @Test

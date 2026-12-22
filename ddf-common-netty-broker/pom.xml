@@ -21,12 +21,12 @@
             <groupId>io.github.dongfangding</groupId>
             <artifactId>ddf-common-core</artifactId>
             <version>${revision}</version>
-            <optional>true</optional>
         </dependency>
 
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
 
         <!-- https://mvnrepository.com/artifact/io.netty/netty-all -->

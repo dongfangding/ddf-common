@@ -20,7 +20,6 @@
             <groupId>io.github.dongfangding</groupId>
             <artifactId>ddf-common-core</artifactId>
             <version>${revision}</version>
-            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

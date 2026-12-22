@@ -6,15 +6,16 @@ import com.aliyuncs.DefaultAcsClient;
 import com.aliyuncs.IAcsClient;
 import com.aliyuncs.profile.DefaultProfile;
 import com.aliyuncs.profile.IClientProfile;
+import com.ddf.boot.common.core.crypto.GlobalCrypto;
 import com.ddf.boot.common.ext.oss.helper.OssHelper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Configurable;
-import org.springframework.boot.autoconfigure.AutoConfigureOrder;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.core.Ordered;
 
 /**
  * <p>Oss自动注入类</p >
@@ -24,8 +25,7 @@ import org.springframework.core.Ordered;
  * @since 2020/11/14 16:22
  */
 @Slf4j
-@Configurable
-@AutoConfigureOrder(Ordered.HIGHEST_PRECEDENCE)
+@Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({OssProperties.class})
 @ConditionalOnProperty(prefix = "customizer.infra.ext.oss", value = "enable", havingValue = "true")
 public class OssBeanAutoConfiguration {
@@ -42,7 +42,9 @@ public class OssBeanAutoConfiguration {
 
     @Bean(name = DEFAULT_OSS_CLIENT_NAME, destroyMethod = "shutdown")
     @Primary
-    public OSS defaultOssClient(OssProperties ossProperties) {
+    @ConditionalOnMissingBean(OSS.class)
+    public OSS defaultOssClient(OssProperties ossProperties, ObjectProvider<GlobalCrypto> globalCryptoProvider) {
+        ossProperties.decryptSecretsIfNeeded(globalCryptoProvider.getIfAvailable());
         return new OSSClientBuilder().build(ossProperties.getEndpoint(), ossProperties.getAccessKeyId(),
                 ossProperties.getAccessKeySecret());
     }
@@ -52,7 +54,10 @@ public class OssBeanAutoConfiguration {
      */
     @Bean(name = DEFAULT_ACS_CLIENT_NAME, destroyMethod = "shutdown")
     @Primary
-    public IAcsClient defaultAcsClient(OssProperties ossProperties) {
+    @ConditionalOnMissingBean(IAcsClient.class)
+    public IAcsClient defaultAcsClient(OssProperties ossProperties,
+            ObjectProvider<GlobalCrypto> globalCryptoProvider) {
+        ossProperties.decryptSecretsIfNeeded(globalCryptoProvider.getIfAvailable());
         DefaultProfile.addEndpoint("", "Sts", ossProperties.getStsEndpoint());
         IClientProfile profile = DefaultProfile.getProfile("", ossProperties.getAccessKeyId(),
                 ossProperties.getAccessKeySecret());
@@ -66,6 +71,7 @@ public class OssBeanAutoConfiguration {
      * @param ossProperties 参数
      */
     @Bean
+    @ConditionalOnMissingBean(OssHelper.class)
     public OssHelper ossHelper(IAcsClient defaultAcsClient, OSS defaultOssClient, OssProperties ossProperties) {
         return new OssHelper(defaultAcsClient, defaultOssClient, ossProperties);
     }

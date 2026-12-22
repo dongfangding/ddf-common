@@ -3,18 +3,22 @@ package com.ddf.common.captcha.config;
 
 import com.anji.captcha.model.common.CaptchaTypeEnum;
 import com.anji.captcha.model.common.Const;
+import com.anji.captcha.service.CaptchaCacheService;
 import com.anji.captcha.service.CaptchaService;
 import com.anji.captcha.service.impl.CaptchaServiceFactory;
 import com.anji.captcha.util.Base64Utils;
 import com.anji.captcha.util.ImageUtils;
 import com.anji.captcha.util.StringUtils;
 import com.ddf.common.captcha.properties.AjCaptchaProperties;
+import com.ddf.common.captcha.properties.CaptchaProperties;
+import com.ddf.common.captcha.properties.DefaultAjCaptchaProperties;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +26,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.lang.Nullable;
 import org.springframework.util.FileCopyUtils;
 
 @Configuration
@@ -38,27 +43,104 @@ public class AjCaptchaServiceAutoConfiguration {
      * 注入默认bean以支持想要的默认验证码类型
      *
      * @param prop 配置属性
+     * @param captchaPropertiesProvider 模块统一验证码配置提供者，在初始化 CaptchaService 前显式合并避免 @PostConstruct 时序竞争
+     * @param captchaCacheServiceProvider 缓存桥接提供者，确保初始化 CaptchaService 前已完成缓存 SPI 注册
      */
     @Bean
     @Primary
     @ConditionalOnMissingBean
-    public CaptchaService captchaService(AjCaptchaProperties prop) {
-        return createCaptchaService(prop, null);
+    public CaptchaService captchaService(AjCaptchaProperties prop,
+            ObjectProvider<CaptchaProperties> captchaPropertiesProvider,
+            ObjectProvider<CaptchaCacheService> captchaCacheServiceProvider) {
+        AjCaptchaProperties effectiveProp = resolveProperties(prop,
+                captchaPropertiesProvider != null ? captchaPropertiesProvider.getIfAvailable() : null);
+        return createCaptchaService(effectiveProp, null, captchaCacheServiceProvider);
     }
 
     /**
      * 另一个非默认的验证码类型也注册上去，因验证码类型已固定，目前没有采用动态注册
      *
      * @param prop 配置属性
+     * @param captchaPropertiesProvider 模块统一验证码配置提供者，在初始化 CaptchaService 前显式合并避免 @PostConstruct 时序竞争
+     * @param captchaCacheServiceProvider 缓存桥接提供者，确保初始化 CaptchaService 前已完成缓存 SPI 注册
      */
     @Bean
-    public CaptchaService otherCaptchaService(AjCaptchaProperties prop) {
-        CaptchaTypeEnum otherType = Objects.equals(CaptchaTypeEnum.CLICKWORD, prop.getType()) ?
+    @ConditionalOnMissingBean(name = "otherCaptchaService")
+    public CaptchaService otherCaptchaService(AjCaptchaProperties prop,
+            ObjectProvider<CaptchaProperties> captchaPropertiesProvider,
+            ObjectProvider<CaptchaCacheService> captchaCacheServiceProvider) {
+        AjCaptchaProperties effectiveProp = resolveProperties(prop,
+                captchaPropertiesProvider != null ? captchaPropertiesProvider.getIfAvailable() : null);
+        CaptchaTypeEnum otherType = Objects.equals(CaptchaTypeEnum.CLICKWORD, effectiveProp.getType()) ?
                 CaptchaTypeEnum.BLOCKPUZZLE : CaptchaTypeEnum.CLICKWORD;
-        return createCaptchaService(prop, otherType);
+        return createCaptchaService(effectiveProp, otherType, captchaCacheServiceProvider);
     }
 
-    private CaptchaService createCaptchaService(AjCaptchaProperties prop, CaptchaTypeEnum overrideType) {
+    /**
+     * 合并 {@link AjCaptchaProperties} 与 {@link CaptchaProperties}，始终以当前模块 {@code customizer.infra.captcha}
+     * 规则为主，不依赖 {@code @PostConstruct} 反向修改 Bean 状态。
+     */
+    static AjCaptchaProperties resolveProperties(AjCaptchaProperties base,
+            @Nullable CaptchaProperties captchaProperties) {
+        if (captchaProperties == null) {
+            return base;
+        }
+        AjCaptchaProperties merged = new AjCaptchaProperties();
+        DefaultAjCaptchaProperties aj = captchaProperties.getAj();
+        if (aj != null) {
+            if (aj.getType() != null) {
+                merged.setType(aj.getType());
+            }
+            if (aj.getJigsaw() != null) {
+                merged.setJigsaw(aj.getJigsaw());
+            }
+            if (aj.getPicClick() != null) {
+                merged.setPicClick(aj.getPicClick());
+            }
+            if (aj.getWaterMark() != null) {
+                merged.setWaterMark(aj.getWaterMark());
+            }
+            if (aj.getWaterFont() != null) {
+                merged.setWaterFont(aj.getWaterFont());
+            }
+            if (aj.getFontType() != null) {
+                merged.setFontType(aj.getFontType());
+            }
+            if (aj.getSlipOffset() != null) {
+                merged.setSlipOffset(aj.getSlipOffset());
+            }
+            if (aj.getAesStatus() != null) {
+                merged.setAesStatus(aj.getAesStatus());
+            }
+            if (aj.getInterferenceOptions() != null) {
+                merged.setInterferenceOptions(aj.getInterferenceOptions());
+            }
+            if (aj.getCacheNumber() != null) {
+                merged.setCacheNumber(aj.getCacheNumber());
+            }
+            if (aj.getTimingClear() != null) {
+                merged.setTimingClear(aj.getTimingClear());
+            }
+            merged.setHistoryDataClearEnable(aj.isHistoryDataClearEnable());
+            merged.setReqFrequencyLimitEnable(aj.isReqFrequencyLimitEnable());
+            merged.setReqGetLockLimit(aj.getReqGetLockLimit());
+            merged.setReqGetLockSeconds(aj.getReqGetLockSeconds());
+            merged.setReqGetMinuteLimit(aj.getReqGetMinuteLimit());
+            merged.setReqCheckMinuteLimit(aj.getReqCheckMinuteLimit());
+            merged.setReqVerifyMinuteLimit(aj.getReqVerifyMinuteLimit());
+        } else if (base != null) {
+            return base;
+        }
+        if (captchaProperties.getCacheType() != null) {
+            merged.setCacheType(captchaProperties.getCacheType());
+        } else if (base != null && base.getCacheType() != null) {
+            merged.setCacheType(base.getCacheType());
+        }
+        return merged;
+    }
+
+    private CaptchaService createCaptchaService(AjCaptchaProperties prop, CaptchaTypeEnum overrideType,
+            ObjectProvider<CaptchaCacheService> captchaCacheServiceProvider) {
         Properties config = buildProperties(prop);
         if ((StringUtils.isNotBlank(prop.getJigsaw()) && prop.getJigsaw().startsWith("classpath:")) || (
                 StringUtils.isNotBlank(prop.getPicClick()) && prop.getPicClick().startsWith("classpath:"))) {
@@ -70,13 +152,17 @@ public class AjCaptchaServiceAutoConfiguration {
         if (overrideType != null) {
             config.put(Const.CAPTCHA_TYPE, overrideType.getCodeValue());
         }
+        if (captchaCacheServiceProvider != null) {
+            captchaCacheServiceProvider.ifAvailable(service -> {
+            });
+        }
         return CaptchaServiceFactory.getInstance(config);
     }
 
     /**
      * @param prop 配置属性
      */
-    private Properties buildProperties(AjCaptchaProperties prop) {
+    Properties buildProperties(AjCaptchaProperties prop) {
         log.info("自定义配置项：{}", prop.toString());
         Properties config = new Properties();
         config.put("captcha.cacheType", prop.getCacheType().name());

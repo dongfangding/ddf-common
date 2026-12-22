@@ -1,5 +1,6 @@
 package com.ddf.common.ids.service.api.impl;
 
+import com.ddf.boot.common.api.exception.BusinessException;
 import com.ddf.boot.common.core.util.PreconditionUtil;
 import com.ddf.common.ids.service.api.IdsApi;
 import com.ddf.common.ids.service.config.properties.IdsProperties;
@@ -10,10 +11,9 @@ import com.ddf.common.ids.service.model.common.DecodeSnowflakeIdData;
 import com.ddf.common.ids.service.model.common.IdsMultiData;
 import com.ddf.common.ids.service.model.common.IdsMultiListData;
 import com.ddf.common.ids.service.model.common.Result;
-import com.ddf.common.ids.service.model.common.ResultList;
 import com.ddf.common.ids.service.model.common.SegmentBufferView;
+import com.ddf.common.ids.service.service.IDGen;
 import com.ddf.common.ids.service.service.IdGenRegistry;
-import com.ddf.common.ids.service.service.SnowflakeService;
 import com.ddf.common.ids.service.service.impl.segment.SegmentIDGenImpl;
 import com.ddf.common.ids.service.service.impl.segment.model.LeafAlloc;
 import com.ddf.common.ids.service.service.impl.segment.model.SegmentBuffer;
@@ -21,97 +21,88 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.springframework.lang.Nullable;
 
 /**
- * <p>雪花ID和</p >
+ * 统一发号服务 API 实现：直接委托 {@link IdGenRegistry}（按 key 路由）与可选雪花 {@link IDGen}（删除透传浅壳 SnowflakeService）。
  *
  * @author Trump
  * @version 1.0
- * @since 2020/04/26 13:34
  */
 public class IdsApiImpl implements IdsApi {
 
+    /**
+     * 单次批量取号上限，防止恶意超大批量请求造成内存与锁竞争风险
+     */
+    public static final int MAX_BATCH_SIZE = 10_000;
+
     private final IdsProperties idsProperties;
-
-    private final SnowflakeService snowflakeService;
-
+    @Nullable
+    private final IDGen snowflakeIdGen;
     private final IdGenRegistry idGenRegistry;
 
-    public IdsApiImpl(IdsProperties idsProperties, SnowflakeService snowflakeService, IdGenRegistry idGenRegistry) {
+    public IdsApiImpl(IdsProperties idsProperties, @Nullable IDGen snowflakeIdGen, IdGenRegistry idGenRegistry) {
         this.idsProperties = idsProperties;
-        this.snowflakeService = snowflakeService;
+        this.snowflakeIdGen = snowflakeIdGen;
         this.idGenRegistry = idGenRegistry;
     }
 
-    /**
-     * snowflake获取单个id
-     */
     @Override
     public String getSnowflakeId() {
-        return get(snowflakeService.get());
+        return get(requireSnowflake().get(null));
     }
 
-    /**
-     * snowflake获取多个id
-     *
-     * @param number 数值
-     */
     @Override
     public List<String> getSnowflakeIds(Integer number) {
-        return list(number, snowflakeService.list(number));
+        IDGen snowflake = requireSnowflake();
+        int count = requireValidNumber(number);
+        return snowflake.list(null, count).getIdList();
     }
 
-    /**
-     * Segment获取单个id
-     *
-     * @param key 目标键
-     */
     @Override
     public String getSegmentId(String key) {
         checkSegment();
+        if (key == null || key.isEmpty()) {
+            throw new NoKeyException();
+        }
         return get(idGenRegistry.get(key));
     }
 
-    /**
-     * Segment获取多个id
-     *
-     * @param key 目标键
-     * @param number 数值
-     */
     @Override
     public List<String> getSegmentIds(String key, Integer number) {
         checkSegment();
-        return list(key, idGenRegistry.list(key, number));
+        if (key == null || key.isEmpty()) {
+            throw new NoKeyException();
+        }
+        int count = requireValidNumber(number);
+        return idGenRegistry.list(key, count).getIdList();
     }
 
-    /**
-     * 获取组合ID
-     *
-     * @param key 目标键
-     */
     @Override
     public IdsMultiData getMultiId(String key) {
         checkSegment();
-        return new IdsMultiData().setSequenceId(get(idGenRegistry.get(key))).setSnowflakeId(
-                get(snowflakeService.get()));
+        if (key == null || key.isEmpty()) {
+            throw new NoKeyException();
+        }
+        IDGen snowflake = requireSnowflake();
+        return new IdsMultiData()
+                .setSequenceId(get(idGenRegistry.get(key)))
+                .setSnowflakeId(get(snowflake.get(null)));
     }
 
-    /**
-     * 获取组合批量ID
-     *
-     * @param key 目标键
-     * @param number 数值
-     */
     @Override
     public IdsMultiListData getMultiIds(String key, Integer number) {
         checkSegment();
-        return new IdsMultiListData().setSequenceIds(list(number, idGenRegistry.list(key, number))).setSnowflakeIds(
-                list(number, snowflakeService.list(number)));
+        if (key == null || key.isEmpty()) {
+            throw new NoKeyException();
+        }
+        IDGen snowflake = requireSnowflake();
+        int count = requireValidNumber(number);
+        return new IdsMultiListData()
+                .setSequenceIds(idGenRegistry.list(key, count).getIdList())
+                .setSnowflakeIds(snowflake.list(null, count).getIdList());
     }
 
-    /**
-     * 获取号段模式缓存信息
-     */
     @Override
     public Map<String, SegmentBufferView> getSegmentCache() {
         checkSegment();
@@ -141,6 +132,7 @@ public class IdsApiImpl implements IdsApi {
 
     @Override
     public List<LeafAlloc> getDb() {
+        checkSegment();
         SegmentIDGenImpl segment = idGenRegistry.find(SegmentIDGenImpl.class);
         if (segment == null) {
             throw new IllegalStateException("号段模式 IDGen 未注册");
@@ -148,53 +140,40 @@ public class IdsApiImpl implements IdsApi {
         return segment.getAllLeafAllocs();
     }
 
-    /**
-     * 解析雪花id信息
-     *
-     * @param snowflakeIdStr snowflakeIDSTR参数
-     */
     @Override
     public DecodeSnowflakeIdData decodeSnowflakeId(String snowflakeIdStr) {
-        final DecodeSnowflakeIdData data = new DecodeSnowflakeIdData();
+        Objects.requireNonNull(idsProperties, "idsProperties");
+        Long beginTimestamp = Objects.requireNonNull(idsProperties.getBeginTimestamp(), "ids.beginTimestamp 不能为空");
+        DecodeSnowflakeIdData data = new DecodeSnowflakeIdData();
         long snowflakeId = Long.parseLong(snowflakeIdStr);
-        long originTimestamp = (snowflakeId >> 22) + idsProperties.getBeginTimestamp();
+        long originTimestamp = (snowflakeId >> 22) + beginTimestamp;
         data.setOriginTimestamp(originTimestamp);
         data.setWorkerId((snowflakeId >> 12) ^ (snowflakeId >> 22 << 10));
         data.setSequence(snowflakeId ^ (snowflakeId >> 12 << 12));
         return data;
     }
 
-    /**
-     * @param result 参数
-     */
+    private IDGen requireSnowflake() {
+        PreconditionUtil.checkArgument(Objects.nonNull(snowflakeIdGen), IdsErrorCodeEnum.SNOWFLAKE_IS_DISABLED);
+        return snowflakeIdGen;
+    }
+
     private String get(Result result) {
         return result.getId();
     }
 
-    /**
-     * @param key 目标键
-     * @param resultList 参数
-     */
-    private List<String> list(String key, ResultList resultList) {
-        if (key == null || key.isEmpty()) {
-            throw new NoKeyException();
-        }
-        return resultList.getIdList();
-    }
-
-    /**
-     * @param length 参数
-     * @param resultList 参数
-     */
-    private List<String> list(Integer length, ResultList resultList) {
-        if (length == null || 0 == length) {
+    private int requireValidNumber(Integer number) {
+        if (number == null || number <= 0) {
             throw new LengthZeroException();
         }
-        return resultList.getIdList();
+        if (number > MAX_BATCH_SIZE) {
+            throw new BusinessException(IdsErrorCodeEnum.BATCH_NUMBER_IS_VALID);
+        }
+        return number;
     }
 
     private void checkSegment() {
-        PreconditionUtil.checkArgument(Objects.nonNull(idGenRegistry), IdsErrorCodeEnum.SEGMENT_IS_DISABLED);
+        PreconditionUtil.checkArgument(Objects.nonNull(idGenRegistry) && idGenRegistry.hasKeyBasedGen(),
+                IdsErrorCodeEnum.SEGMENT_IS_DISABLED);
     }
-
 }

@@ -64,8 +64,8 @@ BOM 中所有版本号集中在 `<properties>` 中管理：
 
 | 属性                    | 当前版本                      | 说明                           |
 |-----------------------|---------------------------|------------------------------|
-| `spring-boot.version` | `3.5.9`                   | Spring Boot 基础版本             |
-| `revision`            | `boot3.5-2026.1-SNAPSHOT` | ddf-common 全局版本              |
+| `spring-boot.version` | `3.5.16`                     | Spring Boot 基础版本             |
+| `revision`            | `boot3.5.16-2026.2-SNAPSHOT` | ddf-common 全局版本              |
 | `java.version`        | `17`                      | JDK 版本                       |
 | `mysql.version`       | `9.1.0`                   | MySQL 驱动                     |
 | `druid.version`       | `1.2.27`                  | Druid 连接池                    |
@@ -83,7 +83,7 @@ BOM 中所有版本号集中在 `<properties>` 中管理：
 
 BOM 管理两类依赖：
 
-1. **ddf-common 内部模块**：所有 `ddf-common-*` 模块的版本统一使用 `${revision}`
+1. **ddf-common 内部模块**：所有发布至 Maven Central 的 `ddf-common-*` 公开模块统一使用 `${revision}`（不随 Maven Central 发布的 8 个模块 `script`、`netty-broker`、`zookeeper`、`websocket`、`mongo`、`third-party`、`es`、`vps` 不纳入 BOM）
 2. **第三方依赖**：Spring Boot、数据库、缓存、消息队列、工具库等
 
 > 添加新依赖前，先检查 `spring-boot-dependencies` 中是否已有该依赖。如有，直接使用 Spring Boot 管理的版本，避免重复声明。

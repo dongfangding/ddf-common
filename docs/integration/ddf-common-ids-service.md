@@ -7,11 +7,12 @@
 | 能力     | 说明                                          | 关键类 / 入口                                    |
 |--------|---------------------------------------------|---------------------------------------------|
 | 统一 API | 单个 / 批量 / 组合 / 解析 ID                        | `api.IdsApi`                                |
-| 生成器接口  | 顶层策略，`supportsKey()` 区分 key-based / keyless | `service.IDGen`                             |
-| 策略注册表  | 收集 key-based 实现并按 key 分发                    | `service.IdGenRegistry`                     |
-| 雪花算法   | Zookeeper 分配 workerId，keyless               | `service.impl.snowflake.SnowflakeIDGenImpl` |
-| 号段模式   | 双 Segment 缓存 + 数据库分配，key-based              | `service.impl.segment.SegmentIDGenImpl`     |
-| 配置属性   | 雪花 / 号段开关与参数                                | `config.properties.IdsProperties`           |
+| 生成器接口   | 顶层策略，`supportsKey()` / `supports(String key)` 路由 | `service.IDGen`                               |
+| 策略注册表   | 收集 key-based 实现并按 `supports(key)` 精准分发         | `service.IdGenRegistry`                       |
+| 节点标识分配器 | 雪花 `workerId` 分配接缝（默认 ZK 实现，可替换）              | `service.impl.snowflake.WorkerIdAssigner` / `ZkWorkerIdAssigner` |
+| 雪花算法    | 10 位 `workerId`（0..1023），keyless              | `service.impl.snowflake.SnowflakeIDGenImpl`   |
+| 号段模式    | 双 Segment 缓存 + 数据库分配，key-based                | `service.impl.segment.SegmentIDGenImpl`       |
+| 配置属性    | 雪花 / 号段开关与参数                                   | `config.properties.IdsProperties`             |
 
 ## 接入方式
 
@@ -72,7 +73,7 @@ DecodeSnowflakeIdData decoded = idsApi.decodeSnowflakeId(snowflakeId);
 
 ### 1. IDGen 策略注册（自定义生成器）
 
-实现 `IDGen` 并注册 Bean，即被 `IdGenRegistry` 收集。**key-based 实现返回 `supportsKey() = true` 参与按 key 分发，雪花等 keyless 实现返回 `false` 不参与**：
+实现 `IDGen` 并注册 Bean，即被 `IdGenRegistry` 收集。**key-based 实现须返回 `supportsKey() = true` 并覆写 `supports(String key)` 精确声明可处理的业务键，否则默认 `supports(key)` 会返回 `supportsKey()` 导致匹配所有 key；无匹配实现时 `IdGenRegistry` 抛出 `BusinessException(IdsErrorCodeEnum.KEY_NOT_EXISTS)`**：
 
 ```java
 @Component
@@ -80,18 +81,21 @@ public class RedisIDGen implements IDGen {
 
     @Override
     public boolean supportsKey() {
-        return true;   // key-based 实现返回 true；keyless 返回 false
+        return true;
+    }
+
+    @Override
+    public boolean supports(String key) {
+        return key != null && key.startsWith("redis:");
     }
 
     @Override
     public Result get(String key) {
-        // 按 key 生成单个 ID
         return new Result(generate(key), Status.SUCCESS);
     }
 
     @Override
     public ResultList list(String key, int number) {
-        // 按 key 批量生成 ID
         return resultList;
     }
 
@@ -102,18 +106,22 @@ public class RedisIDGen implements IDGen {
 }
 ```
 
+### 2. WorkerIdAssigner 节点标识分配器 SPI（可替换）
+
+注册自定义 `WorkerIdAssigner` Bean（`@ConditionalOnMissingBean`）即可替换默认的 `ZkWorkerIdAssigner`（例如改为 Redis / K8s StatefulSet 序号分配），无需强依赖 Zookeeper。
+
 `IdGenRegistry` 提供三个方法：
 
-| 方法                                   | 说明                                        |
-|--------------------------------------|-------------------------------------------|
-| `get(String key)`                    | 遍历 key-based 实现，返回第一个非空 `Result`          |
-| `list(String key, int number)`       | 遍历 key-based 实现，批量生成                      |
-| `<T extends IDGen> T find(Class<T>)` | 按类型查找实现（如 `find(SegmentIDGenImpl.class)`） |
+| 方法                                   | 说明                                                   |
+|--------------------------------------|------------------------------------------------------|
+| `get(String key)`                    | 按 `supports(key)` 路由至首个匹配实现，无匹配抛 `KEY_NOT_EXISTS` |
+| `list(String key, int number)`       | 按 `supports(key)` 路由批量生成，无匹配抛 `KEY_NOT_EXISTS`     |
+| `<T extends IDGen> T find(Class<T>)` | 按类型查找实现（如 `find(SegmentIDGenImpl.class)`）          |
 
 ## 注意事项
 
-1. **算法开关**：`snowflakeEnable` / `segmentEnable` 均为 `false` 时，对应 Bean 不注册，调用会失败。
-2. **雪花依赖 ZK**：`SnowflakeIDGenImpl.init()` 通过 Zookeeper 分配 workerId，`zk-address` 必须配置；workerId 上限 1023。
+1. **算法开关**：`snowflake-enable` / `segment-enable` 均为 `false` 时，对应 Bean 不注册，调用将抛出 `BusinessException`（`IDS_009` / `IDS_005`）。
+2. **雪花依赖 ZK**：默认 `ZkWorkerIdAssigner` 通过 Zookeeper 分配 10 位 `workerId`（0..1023），可通过自定义 `WorkerIdAssigner` 替换。
 3. **时钟回拨**：雪花算法检测到时钟回拨超过 5ms 会抛 `BusinessException(CLOCK_BACK)`。
-4. **号段依赖 DB**：号段模式需要 `DataSource` 与号段表（`IDAllocDao`），tag 需预先在 DB 中配置；每次从 DB 取 `step` 个 ID，应用重启可能造成已分配 ID 的浪费。
-5. **批量入参**：批量接口 `number` 为 0 或负数会抛异常（`LengthZeroException` / `BATCH_NUMBER_IS_VALID`）。
+4. **号段依赖 DB**：号段模式需要 `DataSource` 与 `leaf_alloc` 表，构造器不再隐式执行 `init()`，由 Spring `initMethod`/`destroyMethod` 托管生命周期。
+5. **批量入参**：批量接口 `number` 须为正数且受最大批量上限保护（超出或 `<= 0` 将抛异常）。

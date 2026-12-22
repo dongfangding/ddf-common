@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -48,9 +49,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.redisson.api.RBloomFilter;
 import org.redisson.api.RRateLimiter;
-import org.redisson.api.RateIntervalUnit;
+import org.redisson.api.RateLimiterConfig;
 import org.redisson.api.RateType;
 import org.redisson.api.RedissonClient;
+import org.redisson.client.RedisException;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
@@ -69,6 +71,13 @@ public class RedisTemplateHelper {
      * 快照分页单次最大条数，与 ZsetSnapshotRead.lua 中的上限保持一致
      */
     static final long MAX_SNAPSHOT_PAGE_SIZE = 10000L;
+
+    /**
+     * 漏桶限流本地配置快照最大缓存容量，避免动态 key 无限增长
+     */
+    private static final int MAX_LEAKY_BUCKET_CONFIG_CACHE_SIZE = 10000;
+
+    private final ConcurrentHashMap<String, LeakyBucketRateConfig> leakyBucketConfigCache = new ConcurrentHashMap<>();
 
     private final StringRedisTemplate stringRedisTemplate;
 
@@ -188,9 +197,14 @@ public class RedisTemplateHelper {
      * @param request 请求对象
      */
     public boolean tokenBucketRateLimitAcquire(RateLimitRequest request) {
+        if (Objects.isNull(request)) {
+            throw new IllegalArgumentException("令牌桶限流请求参数不能为空");
+        }
+        if (StringUtils.isBlank(request.getKey())) {
+            throw new IllegalArgumentException("令牌桶限流 key 不能为空");
+        }
         final Integer max = request.getMax();
         final Integer rate = request.getRate();
-        // max/rate 为空或非正数会导致 Lua 脚本执行出错，提前校验给出明确错误
         if (Objects.isNull(max) || max <= 0) {
             throw new IllegalArgumentException("令牌桶最大数量参数异常, max = " + max);
         }
@@ -244,13 +258,70 @@ public class RedisTemplateHelper {
      * @param request 请求对象
      */
     public boolean leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest request) {
-        RRateLimiter limiter = redissonClient.getRateLimiter(request.getKey());
-        boolean result = limiter.trySetRate(RateType.OVERALL, request.getRate(), request.getRateIntervalSeconds(),
-                RateIntervalUnit.SECONDS);
-        if (!Objects.equals(Boolean.TRUE, result)) {
-            return Boolean.FALSE;
+        if (Objects.isNull(request)) {
+            throw new IllegalArgumentException("漏桶限流请求参数不能为空");
         }
-        return limiter.tryAcquire();
+        if (StringUtils.isBlank(request.getKey())) {
+            throw new IllegalArgumentException("漏桶限流 key 不能为空");
+        }
+        if (request.getRate() <= 0) {
+            throw new IllegalArgumentException("漏桶限流速率参数异常, rate = " + request.getRate());
+        }
+        if (request.getRateIntervalSeconds() <= 0) {
+            throw new IllegalArgumentException(
+                    "漏桶限流时间窗口参数异常, rateIntervalSeconds = " + request.getRateIntervalSeconds());
+        }
+        long permits = request.getPermits();
+        if (permits <= 0 || permits > request.getRate()) {
+            throw new IllegalArgumentException(
+                    "漏桶限流获取令牌数参数异常, permits = " + permits + ", rate = " + request.getRate());
+        }
+        RRateLimiter limiter = redissonClient.getRateLimiter(request.getKey());
+        long intervalSeconds = request.getRateIntervalSeconds();
+        // 限制秒数上限，避免 2 倍计算与 Duration.toMillis() 发生 long 溢出
+        long maxSafeSeconds = Long.MAX_VALUE / 2000L;
+        long safeIntervalSeconds = Math.min(intervalSeconds, maxSafeSeconds);
+        Duration rateInterval = Duration.ofSeconds(safeIntervalSeconds);
+        long doubled = safeIntervalSeconds > maxSafeSeconds / 2 ? maxSafeSeconds : safeIntervalSeconds * 2L;
+        Duration keepAliveTime = Duration.ofSeconds(Math.max(doubled, 60L));
+        long expectedIntervalMillis = rateInterval.toMillis();
+        LeakyBucketRateConfig expectedConfig = new LeakyBucketRateConfig(request.getRate(), expectedIntervalMillis);
+        // 仅在首次访问或配置变更时同步远端限流器配置，稳态直接进入 tryAcquire 减少 RTT 并避免并发 setRate 重置
+        if (!expectedConfig.equals(leakyBucketConfigCache.get(request.getKey()))) {
+            boolean initialized = limiter.trySetRate(RateType.OVERALL, request.getRate(), rateInterval, keepAliveTime);
+            if (!initialized) {
+                RateLimiterConfig config = limiter.getConfig();
+                if (Objects.isNull(config)
+                        || !Objects.equals(config.getRate(), request.getRate())
+                        || !Objects.equals(config.getRateInterval(), expectedIntervalMillis)) {
+                    limiter.setRate(RateType.OVERALL, request.getRate(), rateInterval, keepAliveTime);
+                }
+            }
+            cacheLeakyBucketConfig(request.getKey(), expectedConfig);
+        }
+        try {
+            return limiter.tryAcquire(permits);
+        } catch (RedisException e) {
+            // 并发边界下限流器可能恰好过期被清理，尝试重建一次后重试获取令牌
+            if (StringUtils.contains(e.getMessage(), "RateLimiter is not initialized")) {
+                log.warn("限流器 key={} 在 tryAcquire 时未初始化或已过期，尝试重建后重试", request.getKey(), e);
+                leakyBucketConfigCache.remove(request.getKey());
+                limiter.trySetRate(RateType.OVERALL, request.getRate(), rateInterval, keepAliveTime);
+                cacheLeakyBucketConfig(request.getKey(), expectedConfig);
+                return limiter.tryAcquire(permits);
+            }
+            throw e;
+        }
+    }
+
+    private void cacheLeakyBucketConfig(String key, LeakyBucketRateConfig config) {
+        if (leakyBucketConfigCache.size() < MAX_LEAKY_BUCKET_CONFIG_CACHE_SIZE
+                || leakyBucketConfigCache.containsKey(key)) {
+            leakyBucketConfigCache.put(key, config);
+        }
+    }
+
+    private record LeakyBucketRateConfig(long rate, long rateIntervalMillis) {
     }
 
 
@@ -826,14 +897,13 @@ public class RedisTemplateHelper {
      * @param request 请求对象
      */
     public ZsetZaddWithMaxCheckResponse zSetAddWithMaxCheckSupportBiz(ZSetAddDoubleWithMaxCheckCommand request) {
-        final Integer scoreFactory = request.getScoreFactory();
-        if (Objects.isNull(scoreFactory) || (scoreFactory != 1 && scoreFactory % 10 != 0)) {
-            throw new IllegalArgumentException("scoreFactory must be a multiple of 10 or 1");
-        }
+        validateZSetMaxCheckCommand(request);
+        BigDecimal scoreDecimal = request.getScoreDecimal() == null ? BigDecimal.ZERO : request.getScoreDecimal();
+        long expireSeconds = request.getExpireSeconds() == null ? 0L : request.getExpireSeconds();
         final String execute = stringRedisTemplate.execute(RedisLuaScript.ZSET_ZADD_WITH_TIME_MAX_CHECK,
                 Lists.newArrayList(request.getRankingKey(), request.getDetailKey(), request.getSumKey()),
                 request.getElement(), request.getScore().toString(), String.valueOf(request.getScoreFactory()),
-                String.valueOf(request.getScoreDecimal()), String.valueOf(request.getExpireSeconds()),
+                scoreDecimal.toString(), String.valueOf(expireSeconds),
                 StringUtils.isNotBlank(request.getDetailJson()) ? request.getDetailJson() : "");
         return JsonUtil.toBean(execute, ZsetZaddWithMaxCheckResponse.class);
     }
@@ -851,10 +921,13 @@ public class RedisTemplateHelper {
      * @param query 查询参数
      */
     public ZRevRangeBizRankingResponse zSetRevRangeBizRankingQuery(ZRevRangeBizRankingQuery query) {
-        final Integer scoreFactory = query.getScoreFactory();
-        if (Objects.isNull(scoreFactory) || (scoreFactory != 1 && scoreFactory % 10 != 0)) {
-            throw new IllegalArgumentException("scoreFactory must be a multiple of 10 or 1");
+        if (Objects.isNull(query)) {
+            throw new IllegalArgumentException("query must not be null");
         }
+        if (StringUtils.isBlank(query.getRankingKey())) {
+            throw new IllegalArgumentException("rankingKey must not be blank");
+        }
+        validateScoreFactory(query.getScoreFactory());
         final String execute = stringRedisTemplate.execute(RedisLuaScript.ZSET_REV_RANGE_BIZ_RANKING_QUERY,
                 Lists.newArrayList(query.getRankingKey(), query.getDetailKey(), query.getSumKey()),
                 String.valueOf(query.getStartIndex()), String.valueOf(query.getEndIndex()),
@@ -918,10 +991,16 @@ public class RedisTemplateHelper {
      */
     public ZRevRangeBizRankingResponse.Element zSetRevRangeBizRankingQueryElement(
             ZRevRangeBizRankingElementQuery query) {
-        final Integer scoreFactory = query.getScoreFactory();
-        if (Objects.isNull(scoreFactory) || (scoreFactory != 1 && scoreFactory % 10 != 0)) {
-            throw new IllegalArgumentException("scoreFactory must be a multiple of 10 or 1");
+        if (Objects.isNull(query)) {
+            throw new IllegalArgumentException("query must not be null");
         }
+        if (StringUtils.isBlank(query.getRankingKey())) {
+            throw new IllegalArgumentException("rankingKey must not be blank");
+        }
+        if (StringUtils.isBlank(query.getElement())) {
+            throw new IllegalArgumentException("element must not be blank");
+        }
+        validateScoreFactory(query.getScoreFactory());
         final String execute = stringRedisTemplate.execute(RedisLuaScript.ZSET_REV_RANGE_USER_BIZ_RANKING_ELEMENT_QUERY,
                 Lists.newArrayList(query.getRankingKey(), query.getDetailKey()), query.getElement(),
                 String.valueOf(query.getScoreFactory()));
@@ -934,15 +1013,36 @@ public class RedisTemplateHelper {
      * @param command 参数
      */
     public ZsetZaddWithMaxCheckResponse zSetDeleteWithMaxScoreCheck(ZSetAddDoubleWithMaxCheckCommand command) {
-        final Integer scoreFactory = command.getScoreFactory();
-        if (Objects.isNull(scoreFactory) || (scoreFactory != 1 && scoreFactory % 10 != 0)) {
-            throw new IllegalArgumentException("scoreFactory must be a multiple of 10 or 1");
-        }
+        validateZSetMaxCheckCommand(command);
+        BigDecimal scoreDecimal = command.getScoreDecimal() == null ? BigDecimal.ZERO : command.getScoreDecimal();
+        long expireSeconds = command.getExpireSeconds() == null ? 0L : command.getExpireSeconds();
         final String execute = stringRedisTemplate.execute(RedisLuaScript.ZSET_DELETE_WITH_MAX_SCORE_CHECK,
                 Lists.newArrayList(command.getRankingKey(), command.getDetailKey(), command.getSumKey()),
                 command.getElement(), command.getScore().toString(), String.valueOf(command.getScoreFactory()),
-                String.valueOf(command.getScoreDecimal()), String.valueOf(command.getExpireSeconds()));
+                scoreDecimal.toString(), String.valueOf(expireSeconds));
         return JsonUtil.toBean(execute, ZsetZaddWithMaxCheckResponse.class);
+    }
+
+    private void validateZSetMaxCheckCommand(ZSetAddDoubleWithMaxCheckCommand command) {
+        if (Objects.isNull(command)) {
+            throw new IllegalArgumentException("command must not be null");
+        }
+        if (StringUtils.isBlank(command.getRankingKey())) {
+            throw new IllegalArgumentException("rankingKey must not be blank");
+        }
+        if (StringUtils.isBlank(command.getElement())) {
+            throw new IllegalArgumentException("element must not be blank");
+        }
+        if (Objects.isNull(command.getScore())) {
+            throw new IllegalArgumentException("score must not be null");
+        }
+        validateScoreFactory(command.getScoreFactory());
+    }
+
+    private void validateScoreFactory(Integer scoreFactory) {
+        if (Objects.isNull(scoreFactory) || scoreFactory <= 0 || (scoreFactory != 1 && scoreFactory % 10 != 0)) {
+            throw new IllegalArgumentException("scoreFactory must be a positive multiple of 10 or 1");
+        }
     }
 
 /**

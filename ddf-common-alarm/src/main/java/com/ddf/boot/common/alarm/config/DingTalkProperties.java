@@ -4,8 +4,8 @@ import cn.hutool.core.collection.CollUtil;
 import java.util.Map;
 import lombok.Data;
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
 
 /**
  * <p>description</p >
@@ -15,7 +15,6 @@ import org.springframework.cloud.context.config.annotation.RefreshScope;
  * @since 2024/06/04 14:56
  */
 @Data
-@RefreshScope
 @ConfigurationProperties(prefix = "customizer.infra.alarm.dingtalk")
 public class DingTalkProperties {
 
@@ -71,7 +70,8 @@ public class DingTalkProperties {
      * @param mappingCode 映射编码
      */
     public Properties getCodeProperties(String mappingCode) {
-        if (CollUtil.isNotEmpty(mappingException) && mappingException.containsKey(mappingCode)) {
+        if (StringUtils.isNotBlank(mappingCode) && CollUtil.isNotEmpty(mappingException)
+                && mappingException.containsKey(mappingCode)) {
             return mappingException.get(mappingCode);
         }
         return ObjectUtils.defaultIfNull(codeException, Properties.defaultInstance());
@@ -83,7 +83,8 @@ public class DingTalkProperties {
      * @param mappingCode 映射编码
      */
     public Properties getBizProperties(String mappingCode) {
-        if (CollUtil.isNotEmpty(mappingException) && mappingException.containsKey(mappingCode)) {
+        if (StringUtils.isNotBlank(mappingCode) && CollUtil.isNotEmpty(mappingException)
+                && mappingException.containsKey(mappingCode)) {
             return mappingException.get(mappingCode);
         }
         return ObjectUtils.defaultIfNull(bizResource, Properties.defaultInstance());

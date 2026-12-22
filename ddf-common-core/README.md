@@ -20,12 +20,12 @@ modules a shared foundation.
 | Category                              | Typical Problem                                                     | What the Module Provides                                             |
 |---------------------------------------|---------------------------------------------------------------------|----------------------------------------------------------------------|
 | Spring bean access from non-bean code | A `static` helper needs `RedisTemplate`                             | `SpringContextHolder.getBeanWithStatic(...)` with silent degradation |
-| Distributed snowflake IDs             | workerId / dataCenterId must be unique per instance                 | `IdsUtil.getNextLongId()` + `customizer.infra.global-properties`     |
-| RSA / AES / HMAC                      | Gateway signing, link-layer encryption, at-rest encryption          | `SecureUtil` + `rsa-*`/`aes-secret`/`sign-secret`                    |
-| Request signatures                    | ASCII-sorted, nested-DTO-flattened HMAC signing                     | `SignatureUtil` over `BaseSign`                                      |
-| Thread-pool governance                | Graceful shutdown, leak detection, unified metrics                  | `ThreadBuilderHelper.buildThreadPoolTaskExecutor` (auto-registered)  |
-| Tree assembly                         | Department / menu / region trees                                    | `TreeConvertUtil.convert(...)`                                       |
-| Pagination bridging                   | Convert between MyBatis PageHelper and Spring Data `Pageable`       | `PageUtil`                                                           |
+| Distributed snowflake IDs             | workerId / dataCenterId must be unique per instance                 | `LocalIdGenerator` / `IdsUtil` + `customizer.infra.global-properties` |
+| RSA / AES / HMAC                      | Gateway signing, link-layer encryption, at-rest encryption          | `GlobalCrypto` (config-driven) + `SecureUtil` (stateless primitives)  |
+| Request signatures                    | ASCII-sorted, nested-DTO-flattened HMAC signing + timestamp window  | `RequestSignatureVerifier` + `SignatureUtil`                          |
+| Thread-pool governance                | Graceful shutdown, leak detection, unified metrics                  | `ThreadBuilderHelper.buildThreadPoolTaskExecutor` (auto-registered)   |
+| Tree assembly                         | Department / menu / region trees                                    | `TreeConvertUtil.convert(...)`                                        |
+| Pagination bridging                   | Convert between `PageRequest`/`PageResult` and Spring Data `Pageable` | `PageUtil` (PageHelper bridge lives in `ddf-common-data-mysql-starter`'s `PageHelperUtil`) |
 | Bean copy                             | Hot path DTO ↔ entity conversion                                    | `BeanCopierUtils` (CGLIB BeanCopier + ReflectASM constructor cache)  |
 | Promise / blocking await              | "Place order, then wait for the async callback, time out otherwise" | `DeferredHelper` / `CompletableFutureHelper`                         |
 | Environment awareness                 | prod/dev/test detection, skip-on-profile                            | `EnvironmentHelper`                                                  |
@@ -57,7 +57,7 @@ library project:
 Major transitive dependencies:
 
 - `ddf-common-api` (protocol root: `BaseSign` / `ITreeTagCollection` / `ResponseData`, …)
-- `spring-cloud-context` (provides `@RefreshScope` so `GlobalProperties` is hot-reloadable)
+- `spring-cloud-context` (**`optional`**, enables `@RefreshScope` when Spring Cloud is present)
 - `spring-boot-starter-cache`, `caffeine`, `guava` (local caching)
 - `hutool-core` / `crypto` / `cache` / `extra` / `http` / `json` — **do not** mix with `hutool-all`
 - `aspectjweaver`, `httpclient5`, `jdeferred-core`, `reflectasm`
@@ -87,12 +87,9 @@ customizer:
         ...
         -----END PUBLIC KEY-----
 
-      # AES / HMAC keys (required when calling SecureUtil#aes* / SignatureUtil)
+      # AES / HMAC keys (required when calling GlobalCrypto / SignatureUtil)
       aes-secret: ${AES_SECRET:}
       sign-secret: ${SIGN_SECRET:}
-
-      # When true, BusinessException's code is mirrored to HTTP response.status
-      exception-code-to-response-status: false
 
       # Verbose logging + log-suppression blacklist
       global-log-print-details: false
@@ -111,6 +108,10 @@ After startup `CoreAutoConfiguration` injects:
 | Bean                                   | Type                                        | Notes                                                    |
 |----------------------------------------|---------------------------------------------|----------------------------------------------------------|
 | `globalProperties`                     | `GlobalProperties`                          | Hot-reloadable global knobs                              |
+| `globalCrypto`                         | `GlobalCrypto`                              | Config-driven AES/RSA crypto (single-key & refresh-aware) |
+| `localIdGenerator`                     | `LocalIdGenerator`                          | Local snowflake ID generator (refresh-aware)             |
+| `requestSignatureVerifier`             | `RequestSignatureVerifier`                  | Timestamp window + flattened HMAC signature verifier     |
+| `tokenGenerator`                       | `TokenGenerator` (`DefaultTokenGenerator`)  | Default token issuer/verifier (injects `GlobalCrypto`)   |
 | `springContextHolder`                  | `SpringContextHolder`                       | Enables Hutool `SpringUtil`; provides static bean lookup |
 | `environmentHelper`                    | `EnvironmentHelper`                         | App name / port / profile helpers                        |
 | `threadPoolExecutorShutdownDefinition` | `ExecutorServiceGracefulShutdownDefinition` | Default: 120 s graceful shutdown                         |
@@ -157,29 +158,27 @@ Backed by Hutool `IdUtil.getSnowflake(workerId, dataCenterId)`, with values read
 > ConfigMap / start-up arg, etc.); otherwise you risk ID collisions. For high-volume systems, prefer
 > the centralized service in `ddf-common-ids-service` and treat the local snowflake as a fallback.
 
-### 4.3 SecureUtil — RSA / AES
+### 4.3 GlobalCrypto & SecureUtil — RSA / AES / HMAC / BCrypt
 
 ```java
-// RSA (PKCS#8 PEM keys are eagerly loaded from GlobalProperties)
-String signature = SecureUtil.rsaSign("payload-to-sign");
-boolean ok = SecureUtil.rsaVerify("payload-to-sign", signature);
+// 1. Spring bean usage: inject GlobalCrypto (backed by GlobalProperties, @RefreshScope-aware)
+String aesCipher = globalCrypto.aesEncryptHex("plain-text");
+String aesPlain  = globalCrypto.aesDecryptStr(aesCipher);
+String rsaCipher = globalCrypto.rsaPublicEncryptHex("sensitive-data");
+String rsaPlain  = globalCrypto.rsaPrivateDecryptStr(rsaCipher);
 
-// Payload encryption
-String cipher = SecureUtil.rsaEncryptByPublicKey("sensitive-data");
-String plain  = SecureUtil.rsaDecryptByPrivateKey(cipher);
+// 2. Stateless primitives: SecureUtil (explicit key arguments, zero Spring dependency)
+String rawCipher = SecureUtil.aesEncryptHexWithKey("plain-text", aesSecret);
+String rawPlain  = SecureUtil.aesDecryptStrWithKey(rawCipher, aesSecret);
+String macHex    = SecureUtil.signWithHMac("payload", hmacKey);
 
-// AES
-String aesCipher = SecureUtil.aesEncrypt("plain-text");
-String aesPlain  = SecureUtil.aesDecrypt(aesCipher);
-
-// Password hashing
-String hash = SecureUtil.bcryptEncode("user-password");
-boolean matches = SecureUtil.bcryptMatches("user-password", hash);
+// Password hashing (BCrypt)
+String hash = SecureUtil.bCryptEncoder("user-password");
+boolean matches = SecureUtil.bCryptMatch("user-password", hash);
 ```
 
-> Calling these methods without configured keys throws `IllegalStateException`. Inject private
-> material via KMS / Vault / env vars into `customizer.infra.global-properties.rsa-private-key` —
-> do not commit it to `application.yml`.
+> Missing or blank keys throw `SecureException`. `GlobalCrypto` supports public-only or private-only
+> deployments; inject private material via KMS / Vault / env vars — do not commit it to `application.yml`.
 
 ### 4.4 SignatureUtil — Request signing
 
@@ -245,15 +244,13 @@ DTOs must implement `ITreeTagCollection<K, T>` to expose self-ID, parent-ID, and
 ### 4.8 PageUtil — Pagination bridge
 
 ```java
-// Service-side: PageRequest → PageHelper
-PageHelper.startPage(PageUtil.toPageNum(query), query.getPageSize());
-List<UserVO> list = userMapper.list(query);
-
-// Return: PageInfo → unified PageResult
-return PageUtil.buildPageResult(new PageInfo<>(list));
+// Spring Data pagination bridge & PageResult conversion (zero JDBC/MyBatis dependency)
+Pageable pageable = PageUtil.toSpringData(pageRequest);
+PageResult<UserVO> result = PageUtil.convertFromSpringData(springPage);
+PageResult<UserDTO> mapped = PageUtil.convertPageResult(result, list -> ...);
 ```
 
-`PageResult<T>` comes from `ddf-common-api` and is consumed by frontends through a uniform shape.
+> `PageResult<T>` comes from `ddf-common-api`. For MyBatis `PageHelper` pagination, use `PageHelperUtil.startPage(...)` in `ddf-common-data-mysql-starter`.
 
 ### 4.9 LocalCacheUtil — Local cache
 
@@ -350,17 +347,17 @@ public void onGlobalException(GlobalExceptionEvent event) {
 | `ddf-common-mvc`                        | Reuses `SpringContextHolder` + `GlobalExceptionEvent` for the global exception handler and request logging |
 | `ddf-common-authentication`             | Uses `SecureUtil` / `SignatureUtil` for token issuance and signature validation                            |
 | `ddf-common-redis`                      | `ApplicationNamedKeyGenerator` resolves `spring.application.name` through `SpringContextHolder`            |
-| `ddf-common-data-mysql-starter`         | Reuses `BaseDomain`, `PageUtil`, `IdsUtil` and inherits thread-pool governance                             |
-| `ddf-common-ids-service`                | Provides centralized ID dispatch; `IdsUtil` snowflake remains as local fallback                            |
-| `ddf-common-limit` / `ddf-common-alarm` | Pull `RedisTemplate` and other infra beans through `SpringContextHolder`                                   |
+| `ddf-common-data-mysql-starter`         | Reuses `BaseDomain`, `PageUtil`, `IdsUtil` and provides `PageHelperUtil` for MyBatis PageHelper            |
+| `ddf-common-ids-service`                | Provides centralized ID dispatch; `LocalIdGenerator` / `IdsUtil` snowflake remains as local fallback       |
+| `ddf-common-limit` / `ddf-common-alarm` | Consumes `GlobalCrypto`, `GlobalExceptionEvent`, and `LogErrorEvent` via constructor injection             |
 
 ---
 
 ## 7. FAQ
 
-**Q1: `SecureUtil` throws `IllegalStateException: rsa private key is blank`. Why?**  
-`customizer.infra.global-properties.rsa-private-key` is not set. In production, inject the value
-via environment variable or a secret manager — do not store it in `application.yml`.
+**Q1: `GlobalCrypto` / `SecureUtil` throws `SecureException`. Why?**  
+The required key (e.g. `customizer.infra.global-properties.rsa-private-key` or `aes-secret`) is blank or missing.
+In production, inject keys via environment variables or a secret manager — do not commit them to `application.yml`.
 
 **Q2: How do I debug duplicate snowflake IDs across instances?**  
 Check that every process has a distinct `customizer.infra.global-properties.snowflake-worker-id`.
@@ -379,9 +376,7 @@ will be picked up automatically.
 **Q5: Can I use these utilities outside Spring?**
 
 - `SpringContextHolder.getBeanWithStatic(...)` — yes, returns `null`.
-- `IdsUtil` / `SecureUtil` / `SignatureUtil` — they depend on `GlobalProperties`; you must either
-  bootstrap a Spring context (`@SpringBootTest`) or construct `GlobalProperties` manually and
-  inject it through `SpringContextHolder`.
+- `SecureUtil` / `SignatureUtil` / `RequestSignatureVerifier` / `LocalIdGenerator` / `GlobalCrypto` — all work in pure unit tests without a Spring container; `IdsUtil` also falls back to a default `(1, 1)` local snowflake generator when no Spring context is present.
 
 **Q6: I'm worried about `@RefreshScope` causing transient inconsistency. What should I do?**  
 `snowflake-worker-id` / `snowflake-data-center-id` should **not** be hot-refreshed — flipping them

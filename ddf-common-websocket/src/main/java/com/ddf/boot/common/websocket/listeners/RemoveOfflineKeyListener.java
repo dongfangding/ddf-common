@@ -1,60 +1,70 @@
 package com.ddf.boot.common.websocket.listeners;
 
-import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.net.NetUtil;
-import com.ddf.boot.common.websocket.enumu.CacheKeyEnum;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import lombok.RequiredArgsConstructor;
+import com.ddf.boot.common.api.util.DateUtils;
+import com.ddf.boot.common.api.util.NetUtils;
+import com.ddf.boot.common.websocket.helper.WsNodeAddressHelper;
+import com.ddf.boot.common.websocket.helper.WsSessionRegistry;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.beans.BeansException;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.core.env.Environment;
-import org.springframework.data.redis.core.Cursor;
-import org.springframework.data.redis.core.ScanOptions;
-import org.springframework.data.redis.core.StringRedisTemplate;
 
 /**
- * 强制删除无效下线key$
+ * 强制删除无效下线key
  *
  * @author dongfang.ding
  * @since 2020/9/17 0017 23:33
  */
-@RequiredArgsConstructor
-public class RemoveOfflineKeyListener implements ApplicationListener<ContextRefreshedEvent> {
+public class RemoveOfflineKeyListener implements ApplicationListener<ContextRefreshedEvent>, ApplicationContextAware {
 
-    private final StringRedisTemplate stringRedisTemplate;
-
+    private final WsSessionRegistry sessionRegistry;
     private final Environment environment;
+    private final long startupMillis;
+    private final AtomicBoolean startupCleaned = new AtomicBoolean(false);
+    private volatile ApplicationContext applicationContext;
 
+    public RemoveOfflineKeyListener(WsSessionRegistry sessionRegistry, Environment environment) {
+        this.sessionRegistry = Objects.requireNonNull(sessionRegistry, "sessionRegistry must not be null");
+        this.environment = Objects.requireNonNull(environment, "environment must not be null");
+        this.startupMillis = DateUtils.CLOCK.millis();
+    }
 
+    @Override
+    public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
+        this.applicationContext = applicationContext;
+    }
 
-    /**
-     * Handle an application event.
-     *
-     * @param event event参数
-     */
     @Override
     public void onApplicationEvent(ContextRefreshedEvent event) {
-        // 删除当前服务节点在线客户端
-        clearOnline();
+        if (event == null || event.getApplicationContext() != this.applicationContext) {
+            return;
+        }
+        if (startupCleaned.compareAndSet(false, true)) {
+            clearOnline(startupMillis);
+        }
     }
 
     /**
      * 清空当前服务的在线设备
      */
     public void clearOnline() {
-        String host = NetUtil.getLocalhostStr();
-        String port = environment.getProperty("server.port");
-        String key = CacheKeyEnum.AUTH_PRINCIPAL_SERVER_MONITOR.getTemplate();
-        ScanOptions scanOptions = ScanOptions.scanOptions().match(host + ":" + port + "*").build();
-        Cursor<Map.Entry<Object, Object>> scan = stringRedisTemplate.opsForHash().scan(key, scanOptions);
-        List<Object> list = new ArrayList<>();
-        scan.forEachRemaining((v) -> {
-            list.add(v.getKey());
-        });
-        if (CollUtil.isNotEmpty(list)) {
-            stringRedisTemplate.opsForHash().delete(key, list.toArray());
-        }
+        clearOnline(DateUtils.CLOCK.millis());
+    }
+
+    /**
+     * 清空当前服务不晚于指定时间戳的历史在线设备
+     */
+    public void clearOnline(long maxStatusChangeTime) {
+        String host = NetUtils.getLocalHostAddress();
+        String port = String.valueOf(WsNodeAddressHelper.resolvePort(environment));
+        sessionRegistry.clearNodeSessions(host, port, maxStatusChangeTime);
+    }
+
+    long getStartupMillis() {
+        return startupMillis;
     }
 }

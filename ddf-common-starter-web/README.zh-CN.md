@@ -44,16 +44,16 @@
 |--------------------|------------------------------------------------------------------------------------------------------|------------------------------|
 | `ddf-common-api`   | 统一响应体 `ResponseData`、业务异常 `BusinessException`、错误码接口 `BaseCallbackCode`、预定义枚举 `BaseErrorCallbackCode` | 无（纯协议，无 Bean）                |
 | `ddf-common-core`  | Hutool / Guava / Fastjson2 工具集、Spring 上下文支撑、AES/MD5/SHA 加密、雪花 ID、本地缓存（Caffeine/Guava/Hutool）、线程池     | `CoreAutoConfiguration`      |
-| `ddf-common-mvc`   | 全局异常处理、响应体自动包装 (`@ResponseBodyAdvice`)、Jackson 序列化配置、用户上下文 `UserContextUtil`、登录拦截器                   | `MvcAutoConfiguration`       |
-| `ddf-common-limit` | 令牌桶限流 (`@RateLimit`)、防重复提交 (`@Repeatable`)、限流 Key 生成器扩展                                              | `RateLimitAutoConfiguration` |
-| `ddf-common-log4j` | Log4j2 + Disruptor 异步日志、已排除 Spring Boot 默认 Logback                                                   | 无（依赖替换）                      |
+| `ddf-common-mvc`            | 全局异常处理（`GlobalExceptionProcessor`）、国际化（`I18nMessageResolver`）、请求验签（`@RequestSign`）、请求体缓存 | `MvcAutoConfiguration`            |
+| `ddf-common-authentication` | AES Token 认证拦截器、签名校验、用户上下文 `UserContextUtil`、可替换 `TokenCache`                                  | `AuthenticationAutoConfiguration` |
+| `ddf-common-limit`          | 令牌桶/滑动窗口/漏桶限流（`@RateLimit`）、防重复提交（`@Repeatable`）、限流 Key 生成器扩展                           | `LimitAutoConfiguration`          |
+| `ddf-common-log4j`          | Log4j2 + Disruptor 异步日志 + `ErrorInterceptorAppender`，已排除 Spring Boot 默认 Logback                  | 无（依赖替换）                          |
 
 **不包含的能力**：
 
-- 数据库接入（JDBC / MySQL / Druid / MyBatis）
+- 数据库接入（JDBC / MySQL / Druid / MyBatis / PageHelper）
 - 邮件服务（Mail / JavaMailSender）
 - Actuator 治理扩展（线程池指标绑定等）
-- 认证加密工具（`ddf-common-authentication` 为独立模块，非本 starter 的一部分）
 
 ---
 
@@ -110,7 +110,8 @@ public Order createOrder(@RequestBody OrderRequest request) {
 在拦截器链通过的请求中，通过 `UserContextUtil` 获取当前用户：
 
 ```java
-Long userId = UserContextUtil.getUserId();
+String userId = UserContextUtil.getUserId();
+Long uid = UserContextUtil.getLongUserId();
 String imei = UserContextUtil.getImei();
 ```
 
@@ -214,8 +215,8 @@ public class CustomRateLimitKeyGenerator implements RateLimitKeyGenerator {
 - 只需要 Web + 工具 + 限流 → `starter-web`
 - 还需要 MySQL + Druid + Mail + Actuator → `starter-default`
 
-**Q2：为什么 `starter-web` 没有包含 `ddf-common-authentication`？**
-`ddf-common-authentication` 提供 AES 加密 Token 和认证工具，属于可选安全增强。部分业务可能使用 OAuth2 / JWT 等其他认证方案，因此保持独立引入，不强制打包。
+**Q2：引入 `starter-web` 后默认会自动拦截所有请求做 Token 认证吗？**
+不会。虽然 `starter-web` 聚合了 `ddf-common-authentication`，但认证拦截器默认需要应用显式标注 `@EnableAuthenticate` 才会启用（并可通过 `customizer.infra.authentication.auto-register-filter=false` 关闭自动注册）；使用 OAuth2 / Spring Security 等其他认证方案时可直接不加 `@EnableAuthenticate` 或排除该依赖。
 
 **Q3：引入后没有日志输出？**
 `ddf-common-log4j` 已排除 Logback，需要在 `src/main/resources` 下提供 `log4j2.xml` 配置文件。参考 `ddf-common-log4j` 模块的 `log4j2_demo.xml`。

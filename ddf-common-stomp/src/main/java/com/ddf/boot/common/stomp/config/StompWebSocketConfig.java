@@ -109,11 +109,11 @@ public class StompWebSocketConfig implements WebSocketMessageBrokerConfigurer {
      * 消息发送
      *
      * @param messagingTemplate STOMP消息模板
-     * @param redissonClientProvider Redisson客户端（可选，用于跨实例广播）
+     * @param redissonClient Redisson客户端（用于跨实例广播）
      */
     @Bean
     public StompMessageHelper stompMessageHelper(SimpMessagingTemplate messagingTemplate,
-                                                  ObjectProvider<RedissonClient> redissonClientProvider) {
-        return new StompMessageHelper(messagingTemplate, redissonClientProvider.getIfAvailable());
+                                                  RedissonClient redissonClient) {
+        return new StompMessageHelper(messagingTemplate, redissonClient);
     }
 }

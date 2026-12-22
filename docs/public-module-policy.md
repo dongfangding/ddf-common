@@ -15,10 +15,16 @@ The following types of modules are suitable for public publishing by default:
 
 ## Excluded By Default
 
-These modules are currently excluded from the default Maven Central publishing set:
+These 8 modules are currently excluded in `ddf-common-parent/pom.xml`'s `release` profile `excludeArtifacts` (and omitted from the external `ddf-common-dependency` BOM):
 
 - `ddf-common-script`
 - `ddf-common-netty-broker`
+- `ddf-common-zookeeper`
+- `ddf-common-third-party`
+- `ddf-common-vps`
+- `ddf-common-es`
+- `ddf-common-mongo`
+- `ddf-common-websocket`
 
 ## Rationale
 

@@ -1,11 +1,16 @@
 package com.ddf.boot.common.ext.oss.config;
 
 import cn.hutool.core.collection.CollUtil;
+import com.ddf.boot.common.core.crypto.GlobalCrypto;
 import com.ddf.boot.common.core.util.PreconditionUtil;
-import com.ddf.boot.common.core.util.SecureUtil;
 import com.google.common.base.Preconditions;
 import java.util.List;
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -36,14 +41,16 @@ public class OssProperties implements InitializingBean {
      *
      * @see com.aliyun.oss.OSSClientBuilder#build(java.lang.String, java.lang.String, java.lang.String)
      */
-    private String accessKeyId;
+    @ToString.Exclude
+    private volatile String accessKeyId;
 
     /**
      * 构建OSS对象的属性
      *
      * @see com.aliyun.oss.OSSClientBuilder#build(java.lang.String, java.lang.String, java.lang.String)
      */
-    private String accessKeySecret;
+    @ToString.Exclude
+    private volatile String accessKeySecret;
 
     /**
      * Endpoint（地域节点） SDK中需要的，和bucket无关，和OSS所在地域有关
@@ -89,6 +96,15 @@ public class OssProperties implements InitializingBean {
     private String cdnAddr;
 
 
+    /**
+     * 防止重复解密的内部标记（禁止 Lombok 生成 getter/setter，防止外部配置绑定绕过解密）
+     */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private transient volatile boolean decrypted;
+
     @Override
     public void afterPropertiesSet() throws Exception {
         if (!enable) {
@@ -102,18 +118,24 @@ public class OssProperties implements InitializingBean {
         final List<BucketProperty> buckets = this.getBuckets();
         boolean includePrimary = buckets.size() == 1 || buckets.stream().filter(BucketProperty::isPrimary).count() == 1;
         PreconditionUtil.checkArgument(includePrimary, "请且只能配置一个主存储桶， 参考属性primary");
-        boolean isDecrypt = false;
         for (BucketProperty property : this.getBuckets()) {
             Preconditions.checkArgument(StringUtils.isNotBlank(property.getBucketName()), "请检查bucket配置");
-            if (this.isSecret()) {
-                // 在运行时解密存储
-                if (!isDecrypt) {
-                    this.setAccessKeyId(SecureUtil.aesDecryptStr(this.getAccessKeyId()));
-                    this.setAccessKeySecret(SecureUtil.aesDecryptStr(this.getAccessKeySecret()));
-                    isDecrypt = true;
-                }
-            }
         }
+    }
+
+    /**
+     * 当开启 {@link #secret} 时，使用注入的 {@link GlobalCrypto} 原子且幂等解密 AK/SK。
+     */
+    public synchronized void decryptSecretsIfNeeded(GlobalCrypto globalCrypto) {
+        if (!enable || !secret || decrypted) {
+            return;
+        }
+        Preconditions.checkNotNull(globalCrypto, "已开启 OSS 密钥加密，但未找到 GlobalCrypto Bean");
+        String decryptedAccessKeyId = globalCrypto.aesDecryptStr(this.accessKeyId);
+        String decryptedAccessKeySecret = globalCrypto.aesDecryptStr(this.accessKeySecret);
+        this.accessKeyId = decryptedAccessKeyId;
+        this.accessKeySecret = decryptedAccessKeySecret;
+        this.decrypted = true;
     }
 
 }

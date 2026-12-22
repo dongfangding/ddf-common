@@ -1,8 +1,13 @@
 package com.ddf.boot.common.ext.sms.aliyun.config;
 
-import com.ddf.boot.common.core.util.SecureUtil;
+import com.ddf.boot.common.core.crypto.GlobalCrypto;
 import com.google.common.base.Preconditions;
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -46,12 +51,14 @@ public class AliYunSmsProperties implements InitializingBean {
      * access_key_id
      * 必须再RAM 访问控制中创建的用户具有对应权限
      */
-    private String accessKeyId;
+    @ToString.Exclude
+    private volatile String accessKeyId;
 
     /**
      * access_key_secret
      */
-    private String accessKeySecret;
+    @ToString.Exclude
+    private volatile String accessKeySecret;
 
     // todo 支持多个短信模板
 
@@ -77,6 +84,15 @@ public class AliYunSmsProperties implements InitializingBean {
     private String queueName;
 
 
+    /**
+     * 防止重复解密的内部标记（禁止 Lombok 生成 getter/setter，防止外部配置绑定绕过解密）
+     */
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private transient volatile boolean decrypted;
+
     @Override
     public void afterPropertiesSet() throws Exception {
         if (!enable) {
@@ -84,10 +100,21 @@ public class AliYunSmsProperties implements InitializingBean {
         }
         Preconditions.checkArgument(!StringUtils.isAnyBlank(this.getAccessKeyId(), this.getAccessKeySecret()),
                 "请检查sms配置属性");
-        if (secretAccessKey) {
-            this.setAccessKeyId(SecureUtil.aesDecryptStr(this.getAccessKeyId()));
-            this.setAccessKeySecret(SecureUtil.aesDecryptStr(this.getAccessKeySecret()));
+    }
+
+    /**
+     * 当开启 {@link #secretAccessKey} 时，使用注入的 {@link GlobalCrypto} 原子且幂等解密 AK/SK。
+     */
+    public synchronized void decryptSecretsIfNeeded(GlobalCrypto globalCrypto) {
+        if (!enable || !secretAccessKey || decrypted) {
+            return;
         }
+        Preconditions.checkNotNull(globalCrypto, "已开启 SMS 密钥加密，但未找到 GlobalCrypto Bean");
+        String decryptedAccessKeyId = globalCrypto.aesDecryptStr(this.accessKeyId);
+        String decryptedAccessKeySecret = globalCrypto.aesDecryptStr(this.accessKeySecret);
+        this.accessKeyId = decryptedAccessKeyId;
+        this.accessKeySecret = decryptedAccessKeySecret;
+        this.decrypted = true;
     }
 
 

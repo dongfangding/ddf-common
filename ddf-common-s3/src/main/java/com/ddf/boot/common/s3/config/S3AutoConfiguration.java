@@ -5,10 +5,12 @@ import com.ddf.boot.common.s3.helper.FileUploadHelper;
 import com.ddf.boot.common.s3.helper.S3Helper;
 import com.ddf.boot.common.s3.service.S3Service;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * S3 兼容存储自动配置类.
@@ -39,6 +41,7 @@ public class S3AutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnClass(MultipartFile.class)
     @ConditionalOnMissingBean(FileUploadHelper.class)
     public FileUploadHelper fileUploadHelper(S3Api s3Api, S3Properties s3Properties) {
         return new FileUploadHelper(s3Api, s3Properties);

@@ -39,12 +39,17 @@ public @interface RateLimit {
     int max() default 0;
 
     /**
-     * 令牌桶恢复速率,单位秒
+     * 令牌桶恢复速率或漏桶放行速率（单位：秒）
      */
     int rate() default 0;
 
     /**
-     * 限流算法 bean name，默认令牌桶
+     * 滑动窗口或漏桶统计时间窗口（单位：秒，默认 1 秒）
+     */
+    int windowSeconds() default 1;
+
+    /**
+     * 限流算法 bean name，默认令牌桶（支持 tokenBucket / slidingWindow / leakyBucket 及自定义实现）
      *
      * @see RateLimitAlgorithm
      */

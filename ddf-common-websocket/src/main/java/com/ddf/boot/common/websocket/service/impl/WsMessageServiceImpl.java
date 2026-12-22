@@ -2,10 +2,11 @@ package com.ddf.boot.common.websocket.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import com.ddf.boot.common.api.util.JsonUtil;
-import com.ddf.boot.common.mvc.util.WebUtil;
 import com.ddf.boot.common.websocket.constant.WebsocketConst;
-import com.ddf.boot.common.websocket.enumu.CacheKeyEnum;
-import com.ddf.boot.common.websocket.helper.WebsocketSessionStorage;
+import com.ddf.boot.common.websocket.exception.SocketSendException;
+import com.ddf.boot.common.websocket.helper.PendingRequestTracker;
+import com.ddf.boot.common.websocket.helper.WsNodeAddressHelper;
+import com.ddf.boot.common.websocket.helper.WsSessionRegistry;
 import com.ddf.boot.common.websocket.interceptor.WsMessageFilter;
 import com.ddf.boot.common.websocket.model.AuthPrincipal;
 import com.ddf.boot.common.websocket.model.ChannelTransfer;
@@ -17,22 +18,20 @@ import com.ddf.boot.common.websocket.service.ChannelTransferService;
 import com.ddf.boot.common.websocket.service.WsMessageService;
 import com.google.common.base.Preconditions;
 import jakarta.validation.constraints.NotNull;
-import java.io.IOException;
-import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-import org.springframework.web.socket.TextMessage;
 
 /**
  * 提供rest接口允许对在线的客户端发送消息
@@ -43,34 +42,27 @@ import org.springframework.web.socket.TextMessage;
 @Slf4j
 public class WsMessageServiceImpl implements WsMessageService {
     private final ChannelTransferService channelTransferService;
-
     private final StringRedisTemplate redisTemplate;
-
     private final Environment environment;
-
     private final ThreadPoolTaskExecutor batchCmdExecutor;
-    /**
-     * @param requestList 参数
-     */
     private final List<WsMessageFilter> wsMessageFilters;
+    private final WsSessionRegistry sessionRegistry;
+    private final PendingRequestTracker pendingRequestTracker;
 
     public WsMessageServiceImpl(Optional<ChannelTransferService> channelTransferService,
-            StringRedisTemplate redisTemplate, Environment environment, ThreadPoolTaskExecutor batchCmdExecutor,
-            List<WsMessageFilter> wsMessageFilters) {
+            StringRedisTemplate redisTemplate, Environment environment,
+            ThreadPoolTaskExecutor batchCmdExecutor, List<WsMessageFilter> wsMessageFilters,
+            WsSessionRegistry sessionRegistry, PendingRequestTracker pendingRequestTracker) {
         this.channelTransferService = channelTransferService.orElse(null);
         this.redisTemplate = redisTemplate;
-        this.environment = environment;
+        this.environment = Objects.requireNonNull(environment, "environment must not be null");
         this.batchCmdExecutor = batchCmdExecutor;
         this.wsMessageFilters = wsMessageFilters;
+        this.sessionRegistry = Objects.requireNonNull(sessionRegistry, "sessionRegistry must not be null");
+        this.pendingRequestTracker = Objects.requireNonNull(pendingRequestTracker,
+                "pendingRequestTracker must not be null");
     }
 
-
-    /**
-     * 批量发送指令，该方法目前只支持异步
-     *
-     * @param requestList 请求列表
-     * @since 2019/10/18 9:49
-     */
     @Override
     public <T, Q> MessageResponse<T> executeCmd(List<MessageRequest<Q>> requestList) {
         if (requestList == null || requestList.isEmpty()) {
@@ -82,14 +74,6 @@ public class WsMessageServiceImpl implements WsMessageService {
         return MessageResponse.confirm();
     }
 
-
-
-    /**
-     * 对设备进行指令下发
-     *
-     * @param request 请求对象
-     * @since 2019/08/21 11:00
-     */
     @Override
     public <T, Q> MessageResponse<T> executeCmd(MessageRequest<Q> request) {
         try {
@@ -108,35 +92,36 @@ public class WsMessageServiceImpl implements WsMessageService {
                 request.setAsync(false);
             }
             boolean isAll = MessageRequest.SendMode.ALL.equals(request.getSendMode());
-            String localAddress = WebUtil.getHost() + ":" + environment.getProperty("server.port");
+            String localAddress = WsNodeAddressHelper.resolveLocalAddress(environment);
             if (request.isRedirect() && localAddress.equals(request.getRedirectFrom())) {
                 log.warn("来自[{}]的转发数据[{}]本机不能处理！本机IP: [{}], ", request.getRedirectFrom(), request,
                         localAddress);
                 return null;
             }
-            // TODO 处理群发机器转发
             if (isAll) {
-                ConcurrentHashMap<AuthPrincipal, WebSocketSessionWrapper> all = WebsocketSessionStorage.getAll();
-                Map<AuthPrincipal, String> messageMap = channelTransferService.batchRecordRequest(all, request);
+                ConcurrentHashMap<AuthPrincipal, WebSocketSessionWrapper> all = sessionRegistry.getAll();
+                Map<AuthPrincipal, Message<?>> messageMap = resolveBroadcastMessages(all, request);
                 if (messageMap != null) {
-                    messageMap.forEach((k, v) -> {
+                    messageMap.forEach((k, msg) -> {
                         try {
-                            // forEach的return其实是普通循环的continue
-                            if (!canSend(request, k)) {
+                            if (msg == null || !canSend(request, k)) {
                                 return;
                             }
-                            all.get(k).getWebSocketSession().sendMessage(new TextMessage(v));
-                        } catch (IOException ignored) {
-                            log.error(ExceptionUtils.getStackTrace(ignored));
+                            WebSocketSessionWrapper target = all.get(k);
+                            if (target == null) {
+                                return;
+                            }
+                            sessionRegistry.sendMessage(target, msg);
+                        } catch (Exception e) {
+                            log.error("群发消息至[{}]失败，已隔离单连接异常继续广播", k, e);
                         }
                     });
                 }
                 if (!request.isRedirect()) {
-                    // 转发
                     log.warn("本机[{}]无法处理请求数据[{}]，转发指令", localAddress, request);
                     request.setRedirect(true);
                     request.setRedirectFrom(localAddress);
-                    redisTemplate.convertAndSend(WebsocketConst.REDIRECT_CMD_TOPIC, request);
+                    redisTemplate.convertAndSend(WebsocketConst.REDIRECT_CMD_TOPIC, JsonUtil.asString(request));
                     return MessageResponse.successWithNoneRequestId();
                 }
                 return MessageResponse.successWithNoneRequestId();
@@ -149,18 +134,10 @@ public class WsMessageServiceImpl implements WsMessageService {
         }
     }
 
-
-    /**
-     * 之前过滤器校验，有一个校验不通过，则不会继续执行
-     *
-     * @param request 请求对象
-     * @param <Q> 请求泛型类型
-     */
     private <Q> boolean filter(MessageRequest<Q> request) {
         if (CollUtil.isNotEmpty(wsMessageFilters)) {
             for (WsMessageFilter wsMessageFilter : wsMessageFilters) {
-                boolean filter = wsMessageFilter.filter(request);
-                if (!filter) {
+                if (!wsMessageFilter.filter(request)) {
                     return false;
                 }
             }
@@ -168,13 +145,6 @@ public class WsMessageServiceImpl implements WsMessageService {
         return true;
     }
 
-    /**
-     * 必传参数校验
-     *
-     * @param request 请求对象
-     * @param <T> 泛型类型
-     * @param <Q> 请求泛型类型
-     */
     private <T, Q> MessageResponse<T> validRequiredParam(MessageRequest<Q> request) {
         if (request == null || request.getCmd() == null) {
             return MessageResponse.fastFailure("指令不能为空!");
@@ -189,36 +159,20 @@ public class WsMessageServiceImpl implements WsMessageService {
         return null;
     }
 
-    /**
-     * 尝试从本地缓存获取数据
-     *
-     * @param request 请求对象
-     * @param authPrincipal 参数
-     */
     private <T, Q> MessageResponse<T> tryLoadByLocalCache(MessageRequest<Q> request, AuthPrincipal authPrincipal) {
-        // TODO: 本地缓存加载逻辑待实现
         return null;
     }
 
-    /**
-     * 校验是否可以发送指令
-     *
-     * @param request 请求对象
-     * @param authPrincipal 认证主体对象
-     */
     private <Q> boolean canSend(MessageRequest<Q> request, AuthPrincipal authPrincipal) {
-        if (request.isCheckLastTime()) {
-            // 如果需要检查上次发送时间，则必须在指定的间隔时间之后
+        if (request.isCheckLastTime() && channelTransferService != null) {
             List<ChannelTransfer> preLogs = channelTransferService.getTodayLog(authPrincipal.getAccessKeyId(),
                     request.getCmd(), true);
             if (preLogs != null && !preLogs.isEmpty()) {
-                // 小于等于0，代表不限制；如果限制了的话，今日次数如果已大于参数，则不可以发送指令
                 if (request.getDailyMaxTimes() > 0 && preLogs.size() > request.getDailyMaxTimes()) {
                     log.warn("今日已发送次数: {}, 限额次数: {}", preLogs.size(), request.getDailyMaxTimes());
                     return false;
                 }
                 Date lastDate = preLogs.get(0).getCreateTime();
-                // 如果没有达到间隔时间，则不发送指令
                 if (request.getSendMinutesInterval() > 0 && DateUtils.addMinutes(lastDate,
                         request.getSendMinutesInterval()).after(new Date())) {
                     log.warn("该指令没有达到指定[{}]间隔时间，不允许再次发送！上次发送时间: {}",
@@ -230,13 +184,6 @@ public class WsMessageServiceImpl implements WsMessageService {
         return true;
     }
 
-
-    /**
-     * 处理发送指令逻辑
-     *
-     * @param request 请求对象
-     * @param localAddress 本地address参数
-     */
     private <T, Q> MessageResponse<T> sendCmd(MessageRequest<Q> request, String localAddress) {
         Message<?> message;
         String messageStr;
@@ -244,13 +191,11 @@ public class WsMessageServiceImpl implements WsMessageService {
         String authCode = request.getAuthCode();
         AuthPrincipal authPrincipal = AuthPrincipal.buildChannelPrincipal(accessKeyId, authCode,
                 request.getLoginType());
-        // 远程发送前本地尝试取数据
         MessageResponse<T> response = tryLoadByLocalCache(request, authPrincipal);
         if (response != null) {
             return response;
         }
 
-        // 校验是否可以发送指令
         if (!canSend(request, authPrincipal)) {
             return MessageResponse.fastFailure(
                     "[%s]-[%s]指令未达到发送间隔或今日次数已超限！".formatted(accessKeyId, request.getCmd()));
@@ -261,7 +206,6 @@ public class WsMessageServiceImpl implements WsMessageService {
             message.setLogicPrimaryKey(request.getLogicPrimaryKey());
             messageStr = JsonUtil.asString(message);
         } else {
-            // 该台机器并不能处理这个请求
             if (!localAddress.equals(request.getSocketSessionOn())) {
                 log.info("连接不在本机，无法处理转发接口!【{}】", localAddress);
                 return null;
@@ -269,76 +213,152 @@ public class WsMessageServiceImpl implements WsMessageService {
             messageStr = request.getMessage();
             message = JsonUtil.toBean(request.getMessage(), Message.class);
         }
-        WebSocketSessionWrapper webSocketSessionWrapper = WebsocketSessionStorage.get(authPrincipal);
+        boolean shouldAwait = shouldAwaitResponse(request);
+        WebSocketSessionWrapper webSocketSessionWrapper = sessionRegistry.get(authPrincipal);
         if (webSocketSessionWrapper == null || WebSocketSessionWrapper.STATUS_OFF_LINE.equals(
                 webSocketSessionWrapper.getStatus())) {
-
-            String monitorJson = (String) redisTemplate.opsForHash().get(
-                    CacheKeyEnum.AUTH_PRINCIPAL_SERVER_MONITOR.getTemplate(),
-                    MessageFormat.format(CacheKeyEnum.AUTH_PRINCIPAL_MONITOR.getTemplate(), request.getLoginType(),
-                            request.getAccessKeyId(), request.getAuthCode()));
-            if (StringUtils.isBlank(monitorJson)) {
+            if (request.isRedirect()) {
+                return publishRedirectFailure(request, message, "设备不在线！");
+            }
+            webSocketSessionWrapper = sessionRegistry.findRemoteSession(authPrincipal);
+            if (webSocketSessionWrapper == null) {
                 return MessageResponse.fastFailure("设备不存在！");
             }
-            webSocketSessionWrapper = JsonUtil.toBean(monitorJson, WebSocketSessionWrapper.class);
             if (WebSocketSessionWrapper.STATUS_OFF_LINE.equals(webSocketSessionWrapper.getStatus())) {
                 return MessageResponse.fastFailure("设备不在线！");
             }
-            if (!request.isRedirect()) {
-                log.info("设备连接在本机不存在，指令下发请求被转发..............");
-                // 转发
-                request.setRedirect(true);
-                request.setRedirectFrom(localAddress);
-                request.setSocketSessionOn(webSocketSessionWrapper.getServerAddress());
-                // 必须在接口的源头出生成请求对象，这样实际能处理业务的机器返回的数据才能使用request_id和这里对应起来
-                request.setMessage(messageStr);
+            if (StringUtils.isBlank(webSocketSessionWrapper.getServerAddress())
+                    || localAddress.equals(webSocketSessionWrapper.getServerAddress())) {
+                log.warn("Redis 远端记录地址[{}]指向本机或为空，但本机会话不存在，跳过自转发直接返回不在线",
+                        webSocketSessionWrapper.getServerAddress());
+                return MessageResponse.fastFailure("设备不在线！");
+            }
+            log.info("设备连接在本机不存在，指令下发请求被转发..............");
+            request.setRedirect(true);
+            request.setRedirectFrom(localAddress);
+            request.setSocketSessionOn(webSocketSessionWrapper.getServerAddress());
+            request.setMessage(messageStr);
+            if (shouldAwait) {
+                pendingRequestTracker.register(message.getRequestId());
+            }
+            try {
                 log.info("广播指令下发数据: {}", request);
                 redisTemplate.convertAndSend(WebsocketConst.REDIRECT_CMD_TOPIC, JsonUtil.asString(request));
-                return blockUntilDataFlush(request, message.getRequestId(), request.isAsync(),
-                        request.getBlockMilliSeconds());
-            } else {
-                return null;
+            } catch (RuntimeException e) {
+                if (shouldAwait) {
+                    pendingRequestTracker.cancel(message.getRequestId());
+                }
+                throw e;
             }
+            return blockUntilDataFlush(request, message.getRequestId(), request.isAsync(),
+                    request.getBlockMilliSeconds());
         }
-        // 取出更详细的存储的数据
         authPrincipal = webSocketSessionWrapper.getAuthPrincipal();
 
-        // 日志必须记录成功，才能发送消息；接收消息时如果没有对应的请求，则不会做业务处理
         if (channelTransferService != null) {
             channelTransferService.recordRequest(authPrincipal, messageStr, message, request);
         }
-        log.info("对设备[{}]下发指令: {}", accessKeyId, messageStr);
-        WebsocketSessionStorage.sendMessage(authPrincipal, message);
+        if (shouldAwait) {
+            pendingRequestTracker.register(message.getRequestId());
+        }
+        try {
+            log.info("对设备[{}]下发指令: {}", accessKeyId, messageStr);
+            sessionRegistry.sendMessage(authPrincipal, message);
+        } catch (SocketSendException e) {
+            if (shouldAwait) {
+                pendingRequestTracker.cancel(message.getRequestId());
+            }
+            if (request.isRedirect()) {
+                return publishRedirectFailure(request, message,
+                        StringUtils.defaultIfBlank(e.getMessage(), "设备发送指令失败！"));
+            }
+            throw e;
+        } catch (RuntimeException e) {
+            if (shouldAwait) {
+                pendingRequestTracker.cancel(message.getRequestId());
+            }
+            throw e;
+        }
         MessageResponse<T> messageResponse = blockUntilDataFlush(request, message.getRequestId(), request.isAsync(),
                 request.getBlockMilliSeconds());
         if (request.isRedirect()) {
             log.info("本次接口请求为{}转发过来，数据处理完成，广播返回数据: {}", request.getRedirectFrom(),
                     messageResponse);
             messageResponse.setRequestId(message.getRequestId());
-            redisTemplate.convertAndSend(WebsocketConst.RETURN_MESSAGE_TOPIC, messageResponse);
+            redisTemplate.convertAndSend(WebsocketConst.RETURN_MESSAGE_TOPIC, JsonUtil.asString(messageResponse));
         }
         return messageResponse;
     }
 
-    /**
-     * 对于某些命令阻塞至数据传输回来
-     *
-     * @param requestId 请求id，数据回传回来之后需要根据这个来对应起来
-     * @param async 是否需要阻塞
-     * @param messageRequest 参数
-     * @param blockMilliSeconds 参数
-     */
+    private <T, Q> MessageResponse<T> publishRedirectFailure(MessageRequest<Q> request, Message<?> message,
+            String errorMessage) {
+        String requestId = message == null ? null : message.getRequestId();
+        MessageResponse<T> failure = MessageResponse.failure(requestId, errorMessage);
+        if (StringUtils.isNotBlank(requestId)) {
+            log.warn("转发指令[{}]在本机执行失败，立即回传失败响应至[{}]: {}", requestId, request.getRedirectFrom(),
+                    errorMessage);
+            redisTemplate.convertAndSend(WebsocketConst.RETURN_MESSAGE_TOPIC, JsonUtil.asString(failure));
+        }
+        return failure;
+    }
+
+    private <Q> Map<AuthPrincipal, Message<?>> resolveBroadcastMessages(
+            ConcurrentHashMap<AuthPrincipal, WebSocketSessionWrapper> all, MessageRequest<Q> request) {
+        if (channelTransferService == null) {
+            return buildBroadcastMessages(all, request);
+        }
+        Map<AuthPrincipal, String> rawMap = channelTransferService.batchRecordRequest(all, request);
+        if (rawMap == null || rawMap.isEmpty()) {
+            return Map.of();
+        }
+        Map<AuthPrincipal, Message<?>> messageMap = new HashMap<>(rawMap.size());
+        rawMap.forEach((principal, json) -> {
+            if (StringUtils.isBlank(json)) {
+                return;
+            }
+            try {
+                Message<?> parsed = JsonUtil.toBean(json, Message.class);
+                if (parsed != null) {
+                    messageMap.put(principal, parsed);
+                }
+            } catch (Exception e) {
+                log.error("反序列化群发消息失败，跳过目标[{}]", principal, e);
+            }
+        });
+        return messageMap;
+    }
+
+    private <Q> Map<AuthPrincipal, Message<?>> buildBroadcastMessages(
+            ConcurrentHashMap<AuthPrincipal, WebSocketSessionWrapper> all, MessageRequest<Q> request) {
+        if (all == null || all.isEmpty()) {
+            return Map.of();
+        }
+        Map<AuthPrincipal, Message<?>> messageMap = new HashMap<>(all.size());
+        for (Map.Entry<AuthPrincipal, WebSocketSessionWrapper> entry : all.entrySet()) {
+            WebSocketSessionWrapper wrapper = entry.getValue();
+            if (wrapper == null || WebSocketSessionWrapper.STATUS_OFF_LINE.equals(wrapper.getStatus())) {
+                continue;
+            }
+            Message<Q> message = Message.request(request.getCmd(), request.getClientChannel(), request.getPayload());
+            message.setLogicPrimaryKey(request.getLogicPrimaryKey());
+            messageMap.put(entry.getKey(), message);
+        }
+        return messageMap;
+    }
+
+    private <Q> boolean shouldAwaitResponse(MessageRequest<Q> messageRequest) {
+        return !messageRequest.isAsync() && MessageRequest.SendMode.SINGLE.equals(messageRequest.getSendMode());
+    }
+
     private <T, Q> MessageResponse<T> blockUntilDataFlush(@NotNull MessageRequest<Q> messageRequest,
             @NotNull String requestId, boolean async, long blockMilliSeconds) {
-        // 非单个设备的指令阻塞没有意义
         if (async || !MessageRequest.SendMode.SINGLE.equals(messageRequest.getSendMode())) {
             return MessageResponse.success(requestId);
         }
         Preconditions.checkNotNull(requestId, "请求id不能为空!");
-        WebsocketSessionStorage.put(requestId);
         if (blockMilliSeconds <= 0) {
-            return WebsocketSessionStorage.getResponse(requestId);
+            return pendingRequestTracker.await(requestId);
         }
-        return WebsocketSessionStorage.getResponse(requestId, blockMilliSeconds);
+        return pendingRequestTracker.await(requestId, blockMilliSeconds);
     }
 }

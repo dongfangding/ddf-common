@@ -55,12 +55,17 @@ class PreconditionUtilTest {
     }
 
     @Test
-    @DisplayName("requiredParamCheck 在合法对象时应通过")
+    @DisplayName("requiredParamCheck 在合法对象时应通过，且多次复用校验器保持可用")
     void shouldPassWhenRequiredParametersAreValid() {
         DemoParam param = new DemoParam();
         param.setName("codex");
 
         PreconditionUtil.requiredParamCheck(param);
+        PreconditionUtil.requiredParamCheck(param);
+
+        DemoParam invalid = new DemoParam();
+        invalid.setName("   ");
+        assertThrows(BadRequestException.class, () -> PreconditionUtil.requiredParamCheck(invalid));
     }
 
     /**

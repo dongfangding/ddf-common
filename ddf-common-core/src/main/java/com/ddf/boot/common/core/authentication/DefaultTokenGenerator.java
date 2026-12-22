@@ -8,41 +8,48 @@ import com.ddf.boot.common.api.model.authentication.AuthenticateToken;
 import com.ddf.boot.common.api.model.authentication.UserClaim;
 import com.ddf.boot.common.api.util.JsonUtil;
 import com.ddf.boot.common.core.constant.CoreExceptionCode;
+import com.ddf.boot.common.core.crypto.GlobalCrypto;
 import com.ddf.boot.common.core.event.LoginSuccessEvent;
 import com.ddf.boot.common.core.event.TokenRefreshEvent;
 import com.ddf.boot.common.core.util.PreconditionUtil;
-import com.ddf.boot.common.core.util.SecureUtil;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.lang.Nullable;
 
+/**
+ * 默认令牌签发器（深模块）：经构造显式注入 {@link GlobalCrypto}、可选 {@link TokenCache} 与可选
+ * {@link ApplicationEventPublisher}，零静态全局状态依赖，可直接纯内存实例化单测。
+ */
 @Slf4j
 public class DefaultTokenGenerator implements TokenGenerator {
 
-    private final ObjectProvider<TokenCache> tokenCacheProvider;
-    private final ObjectProvider<ApplicationEventPublisher> eventPublisherProvider;
+    private final GlobalCrypto globalCrypto;
+    @Nullable
+    private final TokenCache tokenCache;
+    @Nullable
+    private final ApplicationEventPublisher eventPublisher;
 
-    public DefaultTokenGenerator(ObjectProvider<TokenCache> tokenCacheProvider,
-            ObjectProvider<ApplicationEventPublisher> eventPublisherProvider) {
-        this.tokenCacheProvider = tokenCacheProvider;
-        this.eventPublisherProvider = eventPublisherProvider;
+    public DefaultTokenGenerator(GlobalCrypto globalCrypto, @Nullable TokenCache tokenCache,
+            @Nullable ApplicationEventPublisher eventPublisher) {
+        this.globalCrypto = Objects.requireNonNull(globalCrypto, "globalCrypto");
+        this.tokenCache = tokenCache;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
     public AuthenticateToken createToken(UserClaim userClaim) {
         final String originUserClaimStr = JsonUtil.asString(userClaim);
         final AuthenticateToken authenticateToken = AuthenticateToken.of(
-                SecureUtil.aesEncryptHex(userClaim.getUserId()), SecureUtil.aesEncryptHex(originUserClaimStr));
-        final TokenCache tokenCache = tokenCacheProvider.getIfAvailable();
+                globalCrypto.aesEncryptHex(userClaim.getUserId()),
+                globalCrypto.aesEncryptHex(originUserClaimStr));
         if (Objects.nonNull(tokenCache)) {
             tokenCache.setToken(userClaim, authenticateToken);
         }
-        ApplicationEventPublisher publisher = eventPublisherProvider.getIfAvailable();
-        if (Objects.nonNull(publisher)) {
-            publisher.publishEvent(new LoginSuccessEvent(this, userClaim));
+        if (Objects.nonNull(eventPublisher)) {
+            eventPublisher.publishEvent(new LoginSuccessEvent(this, userClaim));
         }
         return authenticateToken;
     }
@@ -52,7 +59,7 @@ public class DefaultTokenGenerator implements TokenGenerator {
         UserClaim claim;
         try {
             final AuthenticateToken tokenObj = AuthenticateToken.fromToken(token);
-            final String originDetailsToken = SecureUtil.aesDecryptStr(tokenObj.getDetailsToken());
+            final String originDetailsToken = globalCrypto.aesDecryptStr(tokenObj.getDetailsToken());
             claim = JsonUtil.toBean(originDetailsToken, UserClaim.class);
             if (Objects.isNull(claim)) {
                 throw new UnauthorizedException(CoreExceptionCode.ILLEGAL_TOKEN);
@@ -67,10 +74,12 @@ public class DefaultTokenGenerator implements TokenGenerator {
     public AuthenticateCheckResult checkToken(String token) {
         try {
             final AuthenticateToken authenticateToken = AuthenticateToken.fromToken(token);
-            final String originDetailsToken = SecureUtil.aesDecryptStr(authenticateToken.getDetailsToken());
+            final String originDetailsToken = globalCrypto.aesDecryptStr(authenticateToken.getDetailsToken());
             UserClaim userClaim = JsonUtil.toBean(originDetailsToken, UserClaim.class);
+            if (Objects.isNull(userClaim) || StrUtil.isBlank(userClaim.getUserId())) {
+                throw new UnauthorizedException(CoreExceptionCode.ILLEGAL_TOKEN);
+            }
             String userId = userClaim.getUserId();
-            final TokenCache tokenCache = tokenCacheProvider.getIfAvailable();
             if (Objects.nonNull(tokenCache)) {
                 final String cacheToken = tokenCache.getToken(userId);
                 PreconditionUtil.checkArgument(StrUtil.isNotBlank(cacheToken),
@@ -91,13 +100,11 @@ public class DefaultTokenGenerator implements TokenGenerator {
 
     @Override
     public void refreshToken(String userId, String token) {
-        final TokenCache tokenCache = tokenCacheProvider.getIfAvailable();
         if (Objects.nonNull(tokenCache)) {
             tokenCache.refreshToken(userId, token);
         }
-        ApplicationEventPublisher publisher = eventPublisherProvider.getIfAvailable();
-        if (Objects.nonNull(publisher)) {
-            publisher.publishEvent(new TokenRefreshEvent(this, userId));
+        if (Objects.nonNull(eventPublisher)) {
+            eventPublisher.publishEvent(new TokenRefreshEvent(this, userId));
         }
     }
 }

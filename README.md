@@ -9,7 +9,7 @@ It is not a runnable business application template. It is intended to be a reusa
 ## Baseline
 
 - Java 17
-- Spring Boot 3.5.9
+- Spring Boot 3.5.16
 - Maven 3.9.6+
 
 ## Design Goals

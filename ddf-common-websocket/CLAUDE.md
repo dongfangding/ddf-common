@@ -6,13 +6,16 @@
 
 ## 核心类
 
-| 类路径                                                               | 功能         |
-|-------------------------------------------------------------------|------------|
-| `com.ddf.boot.common.websocket.service.impl.WsMessageServiceImpl` | 消息服务       |
-| `com.ddf.boot.common.websocket.handler.DefaultWebSocketHandler`   | 默认处理器      |
-| `com.ddf.boot.common.websocket.helper.WebsocketSessionStorage`    | Session 存储 |
-| `com.ddf.boot.common.websocket.config.WebSocketConfig`            | 配置类        |
-| `com.ddf.boot.common.websocket.properties.WebSocketProperties`    | 配置属性       |
+| 类路径                                                               | 功能             |
+|-------------------------------------------------------------------|----------------|
+| `com.ddf.boot.common.websocket.service.impl.WsMessageServiceImpl` | 消息服务           |
+| `com.ddf.boot.common.websocket.handler.DefaultWebSocketHandler`   | 默认处理器          |
+| `com.ddf.boot.common.websocket.helper.WsSessionRegistry`          | 会话注册表（本机+集群）   |
+| `com.ddf.boot.common.websocket.helper.PendingRequestTracker`      | 异步指令待响应追踪器     |
+| `com.ddf.boot.common.websocket.helper.CmdDispatcher`              | Spring 托管指令分发器 |
+| `com.ddf.boot.common.websocket.interceptor.RSAEncryptProcessor`   | 对称 RSA 加解密验签器  |
+| `com.ddf.boot.common.websocket.config.WebSocketConfig`            | 配置类            |
+| `com.ddf.boot.common.websocket.properties.WebSocketProperties`    | 配置属性           |
 
 ## 使用说明
 
@@ -106,7 +109,7 @@ public class CustomWebSocketHandler extends DefaultWebSocketHandler {
 ## 注意事项
 
 1. **CORS 安全**：`allowed-origins` 生产环境建议指定具体域名，不要使用 `*`
-2. **会话管理**：`WebsocketSessionStorage` 使用 ConcurrentHashMap 存储会话
-3. **消息加密**：支持 SSL/TLS 加密传输，配置证书路径
+2. **会话管理**：`WsSessionRegistry` 托管本机会话与 Redis 集群在线状态（按主体唯一定位），`PendingRequestTracker` 基于 `CompletableFuture` 实现响应即时唤醒，无静态 `SpringContextHolder` 初始化依赖
+3. **消息加密**：`RSAEncryptProcessor` 对出站/入站统一使用 `WebSocketProperties` 配置的 RSA 密钥对与 HMAC 验签；注意当前以明文 `cmd` 作 HMAC 密钥且仅覆盖 `body` 的验签机制属于兼容既有客户端的历史协议完整性校验，不等同于抗伪造身份认证（身份认证依赖握手鉴权与会话绑定）
 4. **集群部署**：多实例部署时消息不会自动同步，需要使用 Redis Topic 或其他方案
 5. **心跳检测**：建议客户端实现心跳机制保活连接

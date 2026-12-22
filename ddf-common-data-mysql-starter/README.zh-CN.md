@@ -205,7 +205,7 @@ public class DataSourceConfig {
 | 模块                              | 协作方式                                            |
 |---------------------------------|-------------------------------------------------|
 | `ddf-common-dependency`         | 版本在 BOM 中统一声明，子模块引用不写版本号                        |
-| `ddf-common-core`               | `BaseDomain` 实体基类、`PageUtil` 分页工具与 MyBatis 配合使用 |
+| `ddf-common-core`               | `BaseDomain` 实体基类、`PageUtil` 通用分页工具与本模块 `PageHelperUtil`（PageHelper 分页桥接）配合使用 |
 | `ddf-common-sharding`           | 分库分表场景下叠加 ShardingSphere 配置                     |
 | `ddf-common-starter-default`    | 默认 starter 已包含本模块                               |
 | `ddf-common-governance-starter` | 若开启 Actuator，Druid 监控数据可被聚合暴露                   |

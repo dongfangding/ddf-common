@@ -24,11 +24,10 @@
         <maven.enforcer.plugin.version>3.5.0</maven.enforcer.plugin.version>
         <!-- JUnit 5 requires Surefire version 2.22.0 or higher -->
         <maven.surefire.plugin.version>3.5.4</maven.surefire.plugin.version>
-        <maven.archetype.plugin.version>3.3.0</maven.archetype.plugin.version>
-        <maven.deploy.plugin.version>3.1.4</maven.deploy.plugin.version>
         <maven.jar.plugin.version>3.4.1</maven.jar.plugin.version>
         <maven.dependency.plugin.version>3.9.0</maven.dependency.plugin.version>
-        <maven.sonar.plugin.version>5.5.0.6356</maven.sonar.plugin.version>
+        <!-- spring-cloud-context 仅作为 @RefreshScope 的可选能力：不进对外 BOM，版本由消费方的 Spring Cloud BOM 决定 -->
+        <spring-cloud-context.version>4.3.3</spring-cloud-context.version>
     </properties>
 
     <dependencyManagement>
@@ -39,6 +38,12 @@
                 <version>${revision}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- 仅供本仓库模块继承的构建基线：根 pom 不在 BOM 的继承链上，消费方 import BOM 时不会带走这一条 -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-context</artifactId>
+                <version>${spring-cloud-context.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -208,35 +213,7 @@
                     <version>${maven.surefire.plugin.version}</version>
                     <configuration>
                         <reportsDirectory>${project.build.directory}/surefire-reports</reportsDirectory>
-                        <testFailureIgnore>true</testFailureIgnore>
                         <argLine>-Djdk.traceVirtualThreadLocals=false</argLine>
-                    </configuration>
-                </plugin>
-                <plugin>
-                    <groupId>org.apache.maven.plugins</groupId>
-                    <artifactId>maven-site-plugin</artifactId>
-                    <version>3.9.1</version>
-                    <executions>
-                        <execution>
-                            <goals>
-                                <goal>site</goal> <!-- 生成站点报告 -->
-                            </goals>
-                        </execution>
-                    </executions>
-                </plugin>
-                <!-- Surefire Report Plugin，用于汇总测试报告 -->
-                <plugin>
-                    <groupId>org.apache.maven.plugins</groupId>
-                    <artifactId>maven-surefire-report-plugin</artifactId>
-                    <version>3.0.0-M2</version>
-                    <executions>
-                        <execution>
-                            <goals>
-                                <goal>report</goal>
-                            </goals>
-                        </execution>
-                    </executions>
-                    <configuration>
                     </configuration>
                 </plugin>
             </plugins>
@@ -268,22 +245,7 @@
 
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-source-plugin</artifactId>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-            </plugin>
-
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-site-plugin</artifactId>
-            </plugin>
-            <!-- Surefire Report Plugin，用于汇总测试报告 -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-report-plugin</artifactId>
             </plugin>
         </plugins>
     </build>

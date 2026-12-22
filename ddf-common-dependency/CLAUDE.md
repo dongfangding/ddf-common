@@ -33,8 +33,8 @@
 </dependencies>
 ```
 
-本 BOM 已统管 ddf-common 全部自有模块坐标（版本统一为 `${revision}`，发布时由 flatten 物化）。
-**例外**：`ddf-common-script`、`ddf-common-netty-broker` 不发布到 Maven Central，不在 BOM 管理范围，需要时须显式指定版本。
+本 BOM 统管全部发布到 Maven Central 的 ddf-common 公开模块坐标（版本统一为 `${revision}`，发布时由 flatten 物化）。
+**例外**：`ddf-common-script`、`ddf-common-netty-broker`、`ddf-common-zookeeper`、`ddf-common-websocket`、`ddf-common-mongo`、`ddf-common-third-party`、`ddf-common-es`、`ddf-common-vps` 共 8 个模块不发布到 Maven Central（见父 POM `excludeArtifacts`），不在 BOM 管理范围，内部源码使用或消费时须显式指定版本。
 
 ## 添加新依赖
 

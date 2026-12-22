@@ -20,14 +20,12 @@
             <groupId>io.github.dongfangding</groupId>
             <artifactId>ddf-common-api</artifactId>
             <version>${revision}</version>
-            <optional>true</optional>
         </dependency>
 
         <dependency>
             <groupId>io.github.dongfangding</groupId>
             <artifactId>ddf-common-core</artifactId>
             <version>${revision}</version>
-            <optional>true</optional>
         </dependency>
 
         <dependency>
@@ -38,6 +36,7 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

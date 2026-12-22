@@ -48,9 +48,8 @@ Transitive dependencies:
 
 - `spring-boot-starter-validation` (includes `jakarta.validation-api`, `hibernate-validator`)
 - `jackson-datatype-jsr310`, `jackson-dataformat-msgpack`
-- `pagehelper-spring-boot-starter` (pagination interface adaptation)
 - `hutool-core`, `commons-lang3`, `commons-codec`, `guava`
-- `lombok`
+- `lombok` (`provided`)
 
 > No Spring Boot starter, no database driver, no Redis client, and no other heavy dependencies.
 

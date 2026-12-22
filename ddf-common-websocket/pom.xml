@@ -17,35 +17,21 @@
 
     <dependencies>
 
-        <!-- 引入mybatis-plus -->
-        <dependency>
-            <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-boot-starter</artifactId>
-            <version>3.5.3</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.springframework.boot</groupId>
-                    <artifactId>spring-boot-autoconfigure</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>org.springframework.boot</groupId>
-                    <artifactId>spring-boot-starter-jdbc</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-
         <dependency>
             <groupId>io.github.dongfangding</groupId>
-            <artifactId>ddf-common-mvc</artifactId>
+            <artifactId>ddf-common-api</artifactId>
             <version>${revision}</version>
-            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>io.github.dongfangding</groupId>
+            <artifactId>ddf-common-core</artifactId>
+            <version>${revision}</version>
         </dependency>
 
         <dependency>
             <groupId>io.github.dongfangding</groupId>
             <artifactId>ddf-common-distributed-lock</artifactId>
             <version>${revision}</version>
-            <scope>provided</scope>
         </dependency>
 
         <dependency>
@@ -111,6 +97,7 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
 
         <dependency>

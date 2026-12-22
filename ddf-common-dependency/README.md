@@ -64,8 +64,8 @@ All versions in the BOM are centrally managed in `<properties>`:
 
 | Property              | Current version           | Description                  |
 |-----------------------|---------------------------|------------------------------|
-| `spring-boot.version` | `3.5.9`                   | Spring Boot base version     |
-| `revision`            | `boot3.5-2026.1-SNAPSHOT` | ddf-common global version    |
+| `spring-boot.version` | `3.5.16`                     | Spring Boot base version     |
+| `revision`            | `boot3.5.16-2026.2-SNAPSHOT` | ddf-common global version    |
 | `java.version`        | `17`                      | JDK version                  |
 | `mysql.version`       | `9.1.0`                   | MySQL driver                 |
 | `druid.version`       | `1.2.27`                  | Druid connection pool        |
@@ -83,7 +83,7 @@ All versions in the BOM are centrally managed in `<properties>`:
 
 The BOM manages two categories:
 
-1. **Internal ddf-common modules**: All `ddf-common-*` modules use `${revision}` uniformly
+1. **Internal ddf-common modules**: All publicly released `ddf-common-*` modules use `${revision}` uniformly (the 8 modules excluded from Maven Central — `script`, `netty-broker`, `zookeeper`, `websocket`, `mongo`, `third-party`, `es`, `vps` — are intentionally omitted from the BOM)
 2. **Third-party dependencies**: Spring Boot, databases, caches, message queues, utility libraries, etc.
 
 > Before adding a new dependency, check whether `spring-boot-dependencies` already manages it.

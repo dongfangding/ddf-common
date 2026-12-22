@@ -2,7 +2,6 @@ package com.ddf.boot.common.websocket.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.io.Serializable;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
@@ -15,7 +14,6 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
  */
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 public class WebSocketSessionWrapper implements Serializable {
 
     /**
@@ -41,17 +39,23 @@ public class WebSocketSessionWrapper implements Serializable {
     /**
      * 连接状态 0 离线 1在线
      */
-    private Integer status;
+    private volatile Integer status;
 
     /**
      * 连接状态变化后需要与数据库做同步，加一个标识代表是否已同步过，如果已同步的话，则不会触发数据库更新
      */
-    private boolean sync;
+    private volatile boolean sync;
 
     /**
      * 连接状态最后一次变化的时间，单位毫秒
      */
-    private long statusChangeTime;
+    private volatile long statusChangeTime;
+
+    /**
+     * 会话上线时间戳（仅本机使用，避免重复下线覆盖上线时间导致条件删 Redis 放宽时间窗口）
+     */
+    @JsonIgnore
+    private transient volatile long onlineTime;
 
     /**
      * 连接到服务器的地址
@@ -62,5 +66,17 @@ public class WebSocketSessionWrapper implements Serializable {
      * 客户端地址
      */
     private String clientAddress;
+
+    public WebSocketSessionWrapper(AuthPrincipal authPrincipal, ConcurrentWebSocketSessionDecorator webSocketSession,
+            Integer status, boolean sync, long statusChangeTime, String serverAddress, String clientAddress) {
+        this.authPrincipal = authPrincipal;
+        this.webSocketSession = webSocketSession;
+        this.status = status;
+        this.sync = sync;
+        this.statusChangeTime = statusChangeTime;
+        this.onlineTime = statusChangeTime;
+        this.serverAddress = serverAddress;
+        this.clientAddress = clientAddress;
+    }
 
 }

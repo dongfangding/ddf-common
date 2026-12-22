@@ -6,10 +6,11 @@
 
 | 能力     | 说明                                      | 关键类 / 入口                                   |
 |--------|-----------------------------------------|--------------------------------------------|
-| 全局异常处理 | 捕获未处理异常，统一返回 `ResponseData`，支持 i18n 与扩展 | `exception200.AbstractExceptionHandler`    |
+| 全局异常处理 | 捕获未处理异常，统一返回 `ResponseData`，支持 i18n 与扩展 | `exception200.GlobalExceptionProcessor` / `AbstractExceptionHandler` |
+| 国际化消息解析 | 按请求 `language` 头解析多语言错误文案与占位符           | `i18n.I18nMessageResolver` / `util.MessageSourceUtil` |
 | 异常扩展接口 | 通知 / 接管 / 映射自定义异常                       | `exception200.ExceptionHandlerMapping`     |
 | 请求体缓存  | 包装请求体支持重复读取（验签等场景）                      | `filter.CachingRequestBodyFilter`          |
-| 请求验签   | 方法级 `@RequestSign` 验签 + 防重放             | `requestsign.RequestSignAccessFilterChain` |
+| 请求验签   | 方法/类级 `@RequestSign` 验签 + 时间戳防过期窗口校验（支持 `ignore=true` 豁免） | `requestsign.RequestSignAspect`            |
 | 权限菜单扫描 | 从注解扫描菜单/按钮权限树                           | `permissionscan.PermissionMenuScanner`     |
 | 日志切面   | 控制层方法日志、慢方法回调                           | `logaccess.EnableLogAspect`                |
 | 常用装配   | 事务/AOP/异步/定时/缓存、默认线程池                   | `config.CoreWebConfig`                     |
@@ -36,8 +37,7 @@ mvc 模块本身无独立 `@ConfigurationProperties`，复用 core 的 `customiz
 customizer:
   infra:
     global-properties:
-      sign-secret: "..."                            # 验签密钥（RequestSignAccessFilterChain 使用）
-      exception-code-to-response-status: false      # 异常码是否同步为 HTTP 状态码
+      sign-secret: "..."                            # 验签密钥（RequestSignAspect 使用）
       ignore-log-exception-class-name:              # 不打印 error 日志的异常全类名
         - com.ddf.boot.common.api.exception.BusinessException
 ```
@@ -101,25 +101,7 @@ public class MyExceptionMapping implements ExceptionHandlerMapping {
 }
 ```
 
-### 2. 横切链 `AccessFilterChain`
-
-在日志切面拦截点注入自定义校验逻辑（多实现按 `getOrder()` 升序执行）：
-
-```java
-@Component
-public class MyAccessFilter implements AccessFilterChain {
-    @Override
-    public Integer getOrder() { return 1; }
-
-    @Override
-    public boolean filter(ProceedingJoinPoint joinPoint, Class<?> pointClass, MethodSignature pointMethod) {
-        // 返回 false 中断链路；返回 true 继续
-        return true;
-    }
-}
-```
-
-### 3. 权限菜单扫描 `PermissionValueSelector`
+### 2. 权限菜单扫描 `PermissionValueSelector`
 
 `PermissionMenuScanner.scanPreAuthorizeMethods()` 扫描 `@PermissionMenu` / `@PermissionFunction` 注解生成菜单树。若要自定义「权限标识」的取值方式，提供 `PermissionValueSelector`：
 
@@ -139,4 +121,4 @@ public class MyPermissionValueSelector implements PermissionValueSelector {
 1. **跨域**：`CoreWebConfig` 的 `addCorsMappings` 已废弃，建议在网关层处理跨域。
 2. **异常屏蔽**：生产环境 `isMaskErrorDetails()=true` 的异常不会回吐堆栈，仅返回状态码与业务消息。
 3. **响应体包装**：早期版本的 `AbstractCommonResponseBodyAdvice` / `@WrapperIgnore` / `response-body-advice` 自动包装能力已删除，请勿再引用。
-4. **消息转换器**：`CoreWebConfig` 将 Jackson 转换器置于首位，避免 `ResponseData` 被强转为 `String` 报错。
+4. **消息转换器**：`CoreWebConfig` 不再覆写 `configureMessageConverters`，完全沿用 Spring Boot 默认消息转换器与 `spring.jackson.*` / 自定义 `ObjectMapper` 配置（返回原生 `String` 的接口按默认 `StringHttpMessageConverter` 输出纯文本）。

@@ -1,10 +1,9 @@
 package com.ddf.common.ons.console.util;
 
+import com.ddf.boot.common.api.util.NetUtils;
 import com.ddf.common.ons.enume.MessageModel;
-import java.net.InetAddress;
 import java.util.Objects;
 import java.util.StringJoiner;
-import lombok.SneakyThrows;
 
 /**
  * <p>相关工具类</p >
@@ -22,9 +21,8 @@ public class OnsConsoleUtil {
     /**
      * 获取本机地址
      */
-    @SneakyThrows
     public static String getLocalHost() {
-        return InetAddress.getLocalHost().getHostAddress();
+        return NetUtils.getLocalHostAddress();
     }
 
 

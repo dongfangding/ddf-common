@@ -34,9 +34,9 @@ Use the `release` profile to attach sources, Javadocs, signatures, and invoke th
 mvn -Prelease clean deploy
 ```
 
-Current first public release candidate:
+Current development version:
 
-- `boot3.5-2026.1-SNAPSHOT`
+- `boot3.5.16-2026.2-SNAPSHOT`
 
 ## GitHub Actions Secrets
 
@@ -51,6 +51,5 @@ If you use the repository workflow `.github/workflows/release-central.yml`, defi
 
 - The root POM already declares the required project metadata for Maven Central.
 - Child modules should keep clear `name` and `description` values because they are visible in repository indexes.
-- `ddf-common-script` is more suitable as an internal utility module than a public runtime dependency.
-- `ddf-common-netty-broker` is currently treated as a demo or specialized module and is excluded from the default Central publishing set.
+- `ddf-common-script`, `ddf-common-netty-broker`, `ddf-common-zookeeper`, `ddf-common-third-party`, `ddf-common-vps`, `ddf-common-es`, `ddf-common-mongo`, and `ddf-common-websocket` are currently excluded in `ddf-common-parent/pom.xml`'s `excludeArtifacts` and omitted from the default Central publishing set.
 - If publishing credentials or GPG setup changes, update local `settings.xml` rather than committing secrets into the repository.

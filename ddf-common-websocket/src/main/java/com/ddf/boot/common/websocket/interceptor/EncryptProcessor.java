@@ -31,4 +31,15 @@ public interface EncryptProcessor {
         return JsonUtil.asString(message);
     }
 
+    /**
+     * 解密并校验接收到的消息载荷
+     *
+     * @param payload 收到的文本消息载荷
+     * @return 解密验签后的消息对象；格式无效或验签失败时返回 {@code null}
+     */
+    default Message<?> decryptMessage(String payload) {
+        throw new UnsupportedOperationException(
+                "EncryptProcessor must implement decryptMessage when messageSecret is enabled");
+    }
+
 }

@@ -1,6 +1,6 @@
 package com.ddf.boot.common.core.config;
 
-import com.ddf.boot.common.core.util.SecureUtil;
+import com.ddf.boot.common.core.crypto.GlobalCrypto;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
@@ -32,15 +32,9 @@ public class GlobalProperties {
     private long snowflakeDataCenterId = 1;
 
     /**
-     * 是否将异常的状态码同时作为http的状态码，默认false
-     * 这里只是做一个尝试， 如果异常状态码可以被转换成int类型则转，如果不能再这种模式下就为500
-     */
-    private boolean exceptionCodeToResponseStatus;
-
-    /**
      * rsa 通用秘钥
      *
-     * @see SecureUtil
+     * @see GlobalCrypto
      */
     private String rsaPrivateKey;
 
@@ -48,7 +42,7 @@ public class GlobalProperties {
     /**
      * rsa rsa通用公钥
      *
-     * @see SecureUtil
+     * @see GlobalCrypto
      */
     private String rsaPublicKey;
 
@@ -56,7 +50,7 @@ public class GlobalProperties {
      * AES 秘钥
      * 最基本要求，采用对称分组密码体制， 秘钥长度的最少支持为128、192、256位，即16、24、32个字节
      *
-     * @see SecureUtil
+     * @see GlobalCrypto
      */
     private String aesSecret;
 

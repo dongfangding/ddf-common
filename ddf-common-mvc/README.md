@@ -17,13 +17,13 @@ shared by controllers live here, so business code can focus purely on endpoint l
 
 | Category                        | Typical Problem                                                                        | What the Module Provides                                              |
 |---------------------------------|----------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| Global exception handling       | Hand-written try-catch in every controller, inconsistent formats                       | `AbstractExceptionHandler` auto-captures and maps to `ResponseData`   |
+| Global exception handling       | Hand-written try-catch in every controller, inconsistent formats                       | `GlobalExceptionProcessor` + `AbstractExceptionHandler` map to `ResponseData` |
 | Multiple request-body reads     | Signature verification needs to read the body first, then the framework reads it again | `CachingRequestBodyFilter` wraps with `ContentCachingRequestWrapper`  |
 | Access logging + slow endpoints | Need to log every endpoint's params, result, and elapsed time; alert on timeout        | `@EnableLogAspect` enables AOP logging and slow-event callbacks       |
 | Permission-menu scanning        | Need to auto-collect all `@PermissionMenu` annotations to build an RBAC menu tree      | `PermissionMenuScanner` scans `@PermissionMenu` on controllers        |
-| Request tamper protection       | Open-gateway integration needs signature verification                                  | `RequestSignAccessFilterChain` auto-verifies based on `BaseSign`      |
+| Request tamper protection       | Open-gateway integration needs signature verification                                  | `RequestSignAspect` auto-verifies `@RequestSign` endpoints            |
 | Custom argument resolution      | Same parameter needs to support multiple content-type parsers                          | `MultiArgumentResolver` / `QueryParamArgumentResolver`                |
-| i18n error messages             | Error messages should be returned in the client's language                             | `AbstractExceptionHandler` resolves Locale from `app_language` header |
+| i18n error messages             | Error messages should be returned in the client's language                             | `I18nMessageResolver` + `GlobalExceptionProcessor` resolve Locale from `language` header |
 
 > ⚠️ Database connection pools, Druid, and similar infrastructure have been moved to
 > `ddf-common-data-mysql-starter`.
@@ -66,7 +66,9 @@ No mandatory configuration.
 
 ### 4.1 Global exception handling
 
-`MvcAutoConfiguration` auto-injects `CommonExceptionAdvice` (extends `AbstractExceptionHandler`).
+`MvcAutoConfiguration` auto-registers `I18nMessageResolver`, `GlobalExceptionProcessor`, and
+`CommonExceptionAdvice` (extends `AbstractExceptionHandler`, delegating full exception orchestration
+to `GlobalExceptionProcessor`).
 All uncaught exceptions are automatically mapped to `ResponseData`:
 
 ```java
@@ -88,9 +90,6 @@ Exception handling behavior:
 | `ServerErrorException`  | 200         | Yes     | Returns `bizMessage` (default: "Request failed, please contact support") |
 | `BindException`         | 200         | No      | Concatenates all field validation errors                                 |
 | `DuplicateKeyException` | 200         | No      | Maps to `DUPLICATE_KEY`                                                  |
-
-> When `customizer.infra.global-properties.exception-code-to-response-status: true`, some exception
-> codes are also mirrored to the HTTP response.status.
 
 ### 4.2 Request-body caching filter
 
@@ -158,8 +157,9 @@ subscribe to the scan result to generate an RBAC menu tree.
 
 ### 4.5 Request-signature verification
 
-The request DTO implements `BaseSign` (from `ddf-common-api`), and `RequestSignAccessFilterChain`
-is registered in the filter chain:
+Annotate controller methods or classes with `@RequestSign`; the request DTO can implement `BaseSign`
+(from `ddf-common-api`) or pass flat request parameters, and `RequestSignAspect` is auto-registered
+by `MvcAutoConfiguration`:
 
 ```java
 @Data
@@ -170,12 +170,11 @@ public class GatewayRequest implements BaseSign {
 }
 ```
 
-`RequestSignAccessFilterChain` will:
+`RequestSignAspect` will (for active `@RequestSign`; annotate a method with `@RequestSign(ignore = true)` to opt out inside a class-level `@RequestSign` controller):
 
-1. Extract `sign` and `nonceTimestamp`
-2. Re-compute the HMAC-SHA256 signature
-3. Throw `BusinessException(SIGN_ERROR)` on mismatch
-4. Check whether the timestamp has expired (default: 5 minutes)
+1. Fail-closed (`BusinessException(SIGN_ERROR)`) if the method has no arguments or no serializable arguments
+2. When `nonce = true` (default: `nonce = false`, `nonceIntervalSeconds = 60`), validate the `nonceTimestamp` freshness window (`|now - nonceTimestamp| <= nonceIntervalSeconds`) **first**, throwing `BusinessException(SIGN_TIMESTAMP_ERROR)` if missing/malformed/expired (note: this enforces timestamp freshness only, not single-use nonce deduplication)
+3. Flatten request parameters (including `BaseSign` + any extra serializable arguments, or JSON-normalized non-`BaseSign` POJO arguments) and verify the HMAC-SHA256 signature using `GlobalProperties.signSecret`, throwing `BusinessException(SIGN_ERROR)` on mismatch
 
 ### 4.6 Custom argument resolvers
 
@@ -193,8 +192,10 @@ property name.
 
 ### 4.7 i18n exception messages
 
-`AbstractExceptionHandler` resolves Locale from the `app_language` request header and looks up the
-corresponding message from `MessageSource`. Falls back to English if no translation is found.
+`GlobalExceptionProcessor` resolves Locale from the `language` request header (`RequestHeaderEnum.LANGUAGE`)
+and delegates message lookup/formatting to `I18nMessageResolver` backed by Spring's `MessageSource`.
+Falls back to English (`Locale.ENGLISH`) when no header is supplied, and safely falls back to the raw
+default message if a message template is missing or malformed.
 
 ---
 
@@ -251,9 +252,8 @@ public void onGlobalException(GlobalExceptionEvent event) {
 | Module                      | How They Cooperate                                                                                                               |
 |-----------------------------|----------------------------------------------------------------------------------------------------------------------------------|
 | `ddf-common-api`            | Exception taxonomy (`BaseException` / `ResponseData`), signing interface (`BaseSign`), request-header enum (`RequestHeaderEnum`) |
-| `ddf-common-core`           | Reuses `GlobalProperties` (status mapping, ignored log exception classes), `EnvironmentHelper`, `SpringContextHolder`            |
+| `ddf-common-core`           | Reuses `GlobalProperties` (ignored log exception classes, `sign-secret`), `RequestSignatureVerifier`, `EnvironmentHelper`, `SpringContextHolder` |
 | `ddf-common-authentication` | Auth exceptions (`UnauthorizedException` / `AccessDeniedException`) are uniformly wrapped by the global handler                  |
-| `ddf-common-redis`          | Signature verification reads `sign-secret` from `GlobalProperties`                                                               |
 | `ddf-common-limit`          | Rate-limit interceptor exceptions are caught and wrapped by the global handler                                                   |
 | `ddf-common-starter-web`    | This module is the web-layer core of that starter                                                                                |
 
@@ -278,9 +278,10 @@ Log files (at `error` level) still retain the full stack trace and request param
 
 ## 8. References
 
-- Source: `exception200/AbstractExceptionHandler.java`, `exception200/CommonExceptionAdvice.java`
+- Source: `exception200/GlobalExceptionProcessor.java`, `exception200/AbstractExceptionHandler.java`, `exception200/CommonExceptionAdvice.java`
+- Source: `i18n/I18nMessageResolver.java`
 - Source: `filter/CachingRequestBodyFilter.java`
 - Source: `logaccess/AccessLogAspect.java`, `logaccess/EnableLogAspect.java`
 - Source: `permissionscan/PermissionMenuScanner.java`
-- Source: `requestsign/RequestSignAccessFilterChain.java`
+- Source: `requestsign/RequestSignAspect.java`
 - Source: `resolver/MultiArgumentResolver.java`

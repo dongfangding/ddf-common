@@ -1,5 +1,7 @@
 package com.ddf.common.ids.service.service;
 
+import com.ddf.boot.common.api.exception.BusinessException;
+import com.ddf.common.ids.service.exception.IdsErrorCodeEnum;
 import com.ddf.common.ids.service.model.common.Result;
 import com.ddf.common.ids.service.model.common.ResultList;
 import com.ddf.common.ids.service.model.common.Status;
@@ -17,63 +19,98 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * {@link IdGenRegistry} 扩展点单元测试：验证 supportsKey=false 的实现（雪花）被过滤，
- * 按 key 分发只命中 key-based 实现。
+ * {@link IdGenRegistry} 行为测试：过滤 keyless 实现，按 {@link IDGen#supports(String)} 路由防止短路。
  */
 class IdGenRegistryTest {
 
-    private final IDGen snowflake = mock(IDGen.class);
-    private final IDGen segment = mock(IDGen.class);
-
-    IdGenRegistryTest() {
+    @Test
+    @DisplayName("应按 supports(key) 精确路由到自定义策略，不被前序 SegmentIDGen 抛异常短路")
+    void shouldRouteBySupportsKeyWithoutShortCircuitingCustomStrategy() {
+        IDGen snowflake = mock(IDGen.class);
         when(snowflake.supportsKey()).thenReturn(false);
+
+        IDGen segment = mock(IDGen.class);
         when(segment.supportsKey()).thenReturn(true);
-    }
+        when(segment.supports("custom-biz")).thenReturn(false);
+        when(segment.supports("order")).thenReturn(true);
+        when(segment.get("order")).thenReturn(new Result("1001", Status.SUCCESS));
+        when(segment.get("custom-biz")).thenThrow(new AssertionError("不应调用不支持该 key 的号段实现"));
 
-    private IdGenRegistry newRegistry() {
-        return new IdGenRegistry(List.of(snowflake, segment));
-    }
+        IDGen custom = mock(IDGen.class);
+        when(custom.supportsKey()).thenReturn(true);
+        when(custom.supports("custom-biz")).thenReturn(true);
+        when(custom.get("custom-biz")).thenReturn(new Result("C-99", Status.SUCCESS));
+        when(custom.list("custom-biz", 2)).thenReturn(new ResultList(List.of("C-1", "C-2"), Status.SUCCESS));
 
-    @Test
-    @DisplayName("get 只命中 supportsKey=true 的实现，雪花实现被过滤")
-    void shouldDispatchGetToKeyBasedImplAndSkipSnowflake() {
-        Result expected = new Result("1001", Status.SUCCESS);
-        when(segment.get("order")).thenReturn(expected);
+        IdGenRegistry registry = new IdGenRegistry(List.of(snowflake, segment, custom));
 
-        IdGenRegistry registry = newRegistry();
-
-        assertThat(registry.get("order")).isSameAs(expected);
-        verify(segment).get("order");
+        assertThat(registry.hasKeyBasedGen()).isTrue();
+        assertThat(registry.get("order").getId()).isEqualTo("1001");
+        assertThat(registry.get("custom-biz").getId()).isEqualTo("C-99");
+        assertThat(registry.list("custom-biz", 2).getIdList()).containsExactly("C-1", "C-2");
         verify(snowflake, never()).get(anyString());
-    }
-
-    @Test
-    @DisplayName("list 只命中 supportsKey=true 的实现，雪花实现被过滤")
-    void shouldDispatchListToKeyBasedImplAndSkipSnowflake() {
-        ResultList expected = new ResultList(List.of("1001", "1002", "1003"), Status.SUCCESS);
-        when(segment.list("order", 3)).thenReturn(expected);
-
-        IdGenRegistry registry = newRegistry();
-
-        assertThat(registry.list("order", 3)).isSameAs(expected);
-        verify(segment).list("order", 3);
         verify(snowflake, never()).list(anyString(), anyInt());
     }
 
     @Test
-    @DisplayName("find 按类型查找，过滤后返回 key-based 实现而非雪花")
-    void shouldFindByTypeAfterFiltering() {
-        IdGenRegistry registry = newRegistry();
+    @DisplayName("全部实现均为 keyless 时 hasKeyBasedGen=false 且 get 抛出 IllegalStateException")
+    void shouldThrowWhenNoKeyBasedImplAvailable() {
+        IDGen snowflake = mock(IDGen.class);
+        when(snowflake.supportsKey()).thenReturn(false);
+        IdGenRegistry registry = new IdGenRegistry(List.of(snowflake));
 
-        // 原始顺序为 [snowflake, segment]，若过滤失效会返回 snowflake
-        assertThat(registry.find(IDGen.class)).isSameAs(segment);
+        assertThat(registry.hasKeyBasedGen()).isFalse();
+        assertThatThrownBy(() -> registry.get("order")).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
-    @DisplayName("全部实现均被过滤时 get 抛出 IllegalStateException")
-    void shouldThrowWhenNoKeyBasedImplAvailable() {
-        IdGenRegistry registry = new IdGenRegistry(List.of(snowflake));
+    @DisplayName("多个支持策略中前序返回 null 时应继续尝试后续策略，全部返回 null 时抛出 IllegalStateException")
+    void shouldFallbackAcrossMatchingStrategiesAndThrowIfAllReturnNull() {
+        IDGen first = mock(IDGen.class);
+        when(first.supportsKey()).thenReturn(true);
+        when(first.supports("biz")).thenReturn(true);
+        when(first.get("biz")).thenReturn(null);
+        when(first.list("biz", 2)).thenReturn(null);
 
-        assertThatThrownBy(() -> registry.get("order")).isInstanceOf(IllegalStateException.class);
+        IDGen second = mock(IDGen.class);
+        when(second.supportsKey()).thenReturn(true);
+        when(second.supports("biz")).thenReturn(true);
+        when(second.get("biz")).thenReturn(new Result("S-1", Status.SUCCESS));
+        when(second.list("biz", 2)).thenReturn(new ResultList(List.of("S-1", "S-2"), Status.SUCCESS));
+
+        IdGenRegistry registry = new IdGenRegistry(List.of(first, second));
+        assertThat(registry.get("biz").getId()).isEqualTo("S-1");
+        assertThat(registry.list("biz", 2).getIdList()).containsExactly("S-1", "S-2");
+
+        IDGen onlyNull = mock(IDGen.class);
+        when(onlyNull.supportsKey()).thenReturn(true);
+        when(onlyNull.supports("biz")).thenReturn(true);
+        when(onlyNull.get("biz")).thenReturn(null);
+        when(onlyNull.list("biz", 2)).thenReturn(null);
+
+        IdGenRegistry nullRegistry = new IdGenRegistry(List.of(onlyNull));
+        assertThatThrownBy(() -> nullRegistry.get("biz")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> nullRegistry.list("biz", 2)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("无策略声明支持时应直接抛出 KEY_NOT_EXISTS 而不回退调用首个策略")
+    void shouldThrowKeyNotExistsWhenNoneSupportsKey() {
+        IDGen primary = mock(IDGen.class);
+        when(primary.supportsKey()).thenReturn(true);
+        when(primary.supports("missing")).thenReturn(false);
+
+        IdGenRegistry registry = new IdGenRegistry(List.of(primary));
+        assertThatThrownBy(() -> registry.get("missing"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("code")
+                .isEqualTo(IdsErrorCodeEnum.KEY_NOT_EXISTS.getCode());
+        assertThatThrownBy(() -> registry.list("missing", 2))
+                .isInstanceOf(BusinessException.class)
+                .extracting("code")
+                .isEqualTo(IdsErrorCodeEnum.KEY_NOT_EXISTS.getCode());
+
+        verify(primary, never()).get(anyString());
+        verify(primary, never()).list(anyString(), anyInt());
     }
 }

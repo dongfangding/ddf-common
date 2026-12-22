@@ -3,63 +3,62 @@ package com.ddf.boot.common.redis.constant;
 import com.ddf.boot.common.core.helper.SpringContextHolder;
 import com.google.common.base.Joiner;
 import java.util.Optional;
+import org.apache.commons.lang3.StringUtils;
 import reactor.util.annotation.NonNull;
 
 /**
- * <p>key generator</p >
- * 该类提供以模块名命名的风格：applicationName:key
+ * 以应用名作为命名空间前缀的 Redis Key 拼接器：{@code applicationName:key1:key2...}。
+ * <p>
+ * 按需动态读取 {@code spring.application.name}（不再在类加载期静态冻结），
+ * 并提供 {@link #genKeyWithApp(String, String...)} 供构造注入应用名的模块显式调用。
+ * </p>
  *
  * @author ropbot
  */
 public class ApplicationNamedKeyGenerator {
 
     private static final String KEY_SPLIT = ":";
-
     private static final Joiner JOINER = Joiner.on(KEY_SPLIT);
-
     private static final String GLOBAL_NAME = "global";
+    private static final String UNKNOWN_APP = "unknown";
 
-    private static String getApplicationName() {
-        return Holder.APPLICATION_NAME;
-    }
-
-    private static class Holder {
-        // 注意：未配置 spring.application.name 时统一回退为 "unknown"，多应用共享同一 Redis 时会导致 key 前缀冲突。
-        // 接入方应显式配置 spring.application.name 以保证 key 隔离。
-        private static final String APPLICATION_NAME = Optional.ofNullable(SpringContextHolder.getApplicationContext())
+    private static String resolveApplicationName() {
+        return Optional.ofNullable(SpringContextHolder.getApplicationContext())
                 .map(ctx -> ctx.getEnvironment().getProperty("spring.application.name"))
-                .orElse("unknown");
+                .filter(StringUtils::isNotBlank)
+                .orElse(UNKNOWN_APP);
     }
 
     /**
-     * 拼凑key
-     *
-     * @param keys 键集合
+     * 使用当前容器动态读取的 {@code spring.application.name} 拼凑 key。
      */
     public static String genKey(@NonNull String... keys) {
         return genKey(false, keys);
     }
 
     /**
-     * 拼凑key
-     *
-     * @param ignoreApplicationName 是否忽略applicationName，若忽略则用'global'代替
-     * @param keys 键集合
+     * 拼凑 key；当 {@code ignoreApplicationName=true} 时使用 {@code global} 前缀。
      */
     public static String genKey(boolean ignoreApplicationName, @NonNull String... keys) {
+        String prefix = ignoreApplicationName ? GLOBAL_NAME : resolveApplicationName();
+        return genKeyWithApp(prefix, keys);
+    }
+
+    /**
+     * 使用显式传入的应用名拼凑 key（零 Spring 容器依赖，适合注入式模块与单元测试）。
+     */
+    public static String genKeyWithApp(String applicationName, @NonNull String... keys) {
+        String prefix = StringUtils.isNotBlank(applicationName) ? applicationName : UNKNOWN_APP;
         String[] params = new String[keys.length + 1];
-        params[0] = ignoreApplicationName ? GLOBAL_NAME : getApplicationName();
-        System.arraycopy(keys, 0, params, 1, params.length - 1);
+        params[0] = prefix;
+        System.arraycopy(keys, 0, params, 1, keys.length);
         return JOINER.join(params);
     }
 
     /**
-     * 拼凑key
-     *
-     * @param keys 键集合
+     * 无前缀直接拼接 key。
      */
     public static String genNormalKey(@NonNull String... keys) {
         return JOINER.join(keys);
     }
-
 }

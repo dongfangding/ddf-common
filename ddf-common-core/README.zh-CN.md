@@ -16,12 +16,12 @@
 | 场景                      | 典型问题                                         | 模块提供的能力                                                          |
 |-------------------------|----------------------------------------------|------------------------------------------------------------------|
 | 非 Bean 环境访问 Spring Bean | `static` 工具类里需要拿到 `RedisTemplate`            | `SpringContextHolder.getBeanWithStatic(...)` 静默降级                |
-| 分布式雪花 ID                | 不同实例 ID 不可重复，需配置 workerId / dataCenterId     | `IdsUtil.getNextLongId()` + `customizer.infra.global-properties` |
-| RSA / AES / HMAC        | 网关签名、链路加密、敏感字段落库加密                           | `SecureUtil` + 启动期注入的 `rsa-*`/`aes-secret`/`sign-secret`         |
-| 接口签名                    | 三方对接需要 ASCII 排序、嵌套对象扁平化                      | `SignatureUtil` 围绕 `BaseSign` 实现                                 |
+| 分布式雪花 ID                | 不同实例 ID 不可重复，需配置 workerId / dataCenterId     | `LocalIdGenerator` / `IdsUtil` + `customizer.infra.global-properties` |
+| RSA / AES / HMAC        | 网关签名、链路加密、敏感字段落库加密                           | `GlobalCrypto`（配置驱动）+ `SecureUtil`（纯无状态原语）                   |
+| 接口签名                    | 三方对接需要 ASCII 排序、嵌套对象扁平化、时间戳窗口                 | `RequestSignatureVerifier` + `SignatureUtil`                       |
 | 线程池治理                   | 优雅停机、连接池泄漏排查、统一监控指标                          | `ThreadBuilderHelper.buildThreadPoolTaskExecutor` 自动登记           |
 | 树形结构组装                  | 部门树、菜单树、地区树                                  | `TreeConvertUtil.convert(...)`                                   |
-| 分页桥接                    | MyBatis PageHelper 与 Spring Data Pageable 互转 | `PageUtil`                                                       |
+| 分页桥接                    | `PageRequest`/`PageResult` 与 Spring Data `Pageable` 互转 | `PageUtil`（MyBatis PageHelper 桥接在 `ddf-common-data-mysql-starter` 的 `PageHelperUtil`） |
 | Bean 拷贝                 | DTO ↔ Entity 高频转换，反射开销大                      | `BeanCopierUtils`（CGLIB BeanCopier + ReflectASM 构造缓存）            |
 | Promise / 异步等待          | "下单后等回调，超时即失败" 的同步等待场景                       | `DeferredHelper` / `CompletableFutureHelper`                     |
 | 环境识别                    | 区分 prod/dev/test，自动跳过某些初始化                   | `EnvironmentHelper`                                              |
@@ -50,7 +50,7 @@
 主要传递依赖：
 
 - `ddf-common-api`（协议根，提供 `BaseSign` / `ITreeTagCollection` / `ResponseData` 等）
-- `spring-cloud-context`（提供 `@RefreshScope`，让 `GlobalProperties` 可被 SCG / Nacos 热刷新）
+- `spring-cloud-context`（**`optional`**，业务引入 Spring Cloud 后启用 `@RefreshScope` 动态热刷新）
 - `spring-boot-starter-cache`、`caffeine`、`guava`（本地缓存）
 - `hutool-core` / `crypto` / `cache` / `extra` / `http` / `json`（工具集，**不要**和 `hutool-all` 混用）
 - `aspectjweaver`、`httpclient5`、`jdeferred-core`、`reflectasm`
@@ -79,12 +79,9 @@ customizer:
         ...
         -----END PUBLIC KEY-----
 
-      # AES / HMAC 密钥（使用 SecureUtil#aesEncrypt / SignatureUtil 时必须配置）
+      # AES / HMAC 密钥（使用 GlobalCrypto / SignatureUtil 时必须配置）
       aes-secret: ${AES_SECRET:}
       sign-secret: ${SIGN_SECRET:}
-
-      # 全局异常 → HTTP 状态码：true 时 BusinessException 会把自身 code 写回 response.status
-      exception-code-to-response-status: false
 
       # 详细日志开关 + 异常黑名单
       global-log-print-details: false
@@ -102,6 +99,10 @@ customizer:
 | Bean                                   | 类型                                          | 说明                                  |
 |----------------------------------------|---------------------------------------------|-------------------------------------|
 | `globalProperties`                     | `GlobalProperties`                          | 全局可调项（`@RefreshScope`）              |
+| `globalCrypto`                         | `GlobalCrypto`                              | 配置驱动全局加解密器（AES / RSA，支持单侧密钥与热刷新） |
+| `localIdGenerator`                     | `LocalIdGenerator`                          | 本地发号器（雪花算法，支持热刷新）                   |
+| `requestSignatureVerifier`             | `RequestSignatureVerifier`                  | 请求验签器（时间戳窗口 + 参数平铺摘要验签）             |
+| `tokenGenerator`                       | `TokenGenerator`（`DefaultTokenGenerator`）   | 默认令牌签发器（注入 `GlobalCrypto`）           |
 | `springContextHolder`                  | `SpringContextHolder`                       | 启用 Hutool `SpringUtil`，提供静态 Bean 查找 |
 | `environmentHelper`                    | `EnvironmentHelper`                         | 当前应用名 / 端口 / profile 工具             |
 | `threadPoolExecutorShutdownDefinition` | `ExecutorServiceGracefulShutdownDefinition` | 默认 120s 优雅停机                        |
@@ -147,28 +148,26 @@ workerId / dataCenterId 从 `GlobalProperties` 读取。
 > ⚠️ **多实例部署时 workerId 必须按实例区分**（例如通过 ConfigMap / 启动参数注入），
 > 否则会出现极小概率的 ID 重复。生产环境强烈建议结合 ddf-common-ids-service 集中分发。
 
-### 4.3 SecureUtil：RSA / AES
+### 4.3 GlobalCrypto 与 SecureUtil：RSA / AES / HMAC / BCrypt
 
 ```java
-// RSA：私钥签名 / 公钥验签（PKCS#8 PEM 已被加载到 GlobalProperties）
-String signature = SecureUtil.rsaSign("payload-to-sign");
-boolean ok = SecureUtil.rsaVerify("payload-to-sign", signature);
+// 1. Spring Bean 场景：注入 GlobalCrypto（读取 GlobalProperties 并支持 @RefreshScope 热刷新）
+String aesCipher = globalCrypto.aesEncryptHex("plain-text");
+String aesPlain  = globalCrypto.aesDecryptStr(aesCipher);
+String rsaCipher = globalCrypto.rsaPublicEncryptHex("sensitive-data");
+String rsaPlain  = globalCrypto.rsaPrivateDecryptStr(rsaCipher);
 
-// 报文加解密
-String cipher = SecureUtil.rsaEncryptByPublicKey("sensitive-data");
-String plain  = SecureUtil.rsaDecryptByPrivateKey(cipher);
+// 2. 纯无状态原语：SecureUtil（所有加解密均显式传入密钥，零 Spring 容器依赖）
+String rawCipher = SecureUtil.aesEncryptHexWithKey("plain-text", aesSecret);
+String rawPlain  = SecureUtil.aesDecryptStrWithKey(rawCipher, aesSecret);
+String macHex    = SecureUtil.signWithHMac("payload", hmacKey);
 
-// 对称加密
-String aesCipher = SecureUtil.aesEncrypt("plain-text");
-String aesPlain  = SecureUtil.aesDecrypt(aesCipher);
-
-// 密码强校验
-String hash = SecureUtil.bcryptEncode("user-password");
-boolean matches = SecureUtil.bcryptMatches("user-password", hash);
+// 密码强校验（BCrypt）
+String hash = SecureUtil.bCryptEncoder("user-password");
+boolean matches = SecureUtil.bCryptMatch("user-password", hash);
 ```
 
-> 密钥未配置时调用相关方法会抛 `IllegalStateException`。建议把私钥放到密钥管理服务（KMS / Vault），
-> 通过环境变量注入 `customizer.infra.global-properties.rsa-private-key`，不要直接写入 `application.yml`。
+> 密钥未配置或为空白时调用加解密方法会抛 `SecureException`。`GlobalCrypto` 支持公私钥独立配置（单侧最小权限部署），建议通过 KMS / Vault 或环境变量注入密钥，不要直接写入 `application.yml`。
 
 ### 4.4 SignatureUtil：接口签名
 
@@ -229,18 +228,16 @@ List<DeptDTO> sortedTree = TreeConvertUtil.convertWithSort(flatList);
 
 要求 DTO 实现 `ITreeTagCollection<K, T>`：声明自身 ID、父 ID、子节点容器即可。
 
-### 4.8 PageUtil：分页桥接
+### 4.8 PageUtil：通用分页桥接
 
 ```java
-// Service 层：Spring Data PageRequest → PageHelper
-PageHelper.startPage(PageUtil.toPageNum(query), query.getPageSize());
-List<UserVO> list = userMapper.list(query);
-
-// 出参：PageInfo → 通用 PageResult
-return PageUtil.buildPageResult(new PageInfo<>(list));
+// Spring Data 分页桥接与通用 PageResult 转换（无 JDBC/MyBatis 依赖）
+Pageable pageable = PageUtil.toSpringData(pageRequest);
+PageResult<UserVO> result = PageUtil.convertFromSpringData(springPage);
+PageResult<UserDTO> mapped = PageUtil.convertPageResult(result, list -> ...);
 ```
 
-`PageResult<T>` 来自 `ddf-common-api`，可直接被前端按统一结构消费。
+> `PageResult<T>` 来自 `ddf-common-api`。如需 MyBatis `PageHelper` 分页桥接，请使用 `ddf-common-data-mysql-starter` 中的 `PageHelperUtil.startPage(...)`。
 
 ### 4.9 LocalCacheUtil：本地缓存
 
@@ -335,17 +332,16 @@ public void onGlobalException(GlobalExceptionEvent event) {
 | `ddf-common-mvc`                        | 复用 `SpringContextHolder` + `GlobalExceptionEvent` 做全局异常处理与日志增强                       |
 | `ddf-common-authentication`             | 使用 `SecureUtil` / `SignatureUtil` 完成 Token / 验签                                      |
 | `ddf-common-redis`                      | `ApplicationNamedKeyGenerator` 通过 `SpringContextHolder` 读取 `spring.application.name` |
-| `ddf-common-data-mysql-starter`         | 复用 `BaseDomain`、`PageUtil`、`IdsUtil`，并接管线程池治理                                        |
-| `ddf-common-ids-service`                | 提供集中式 ID 分发；`IdsUtil` 雪花是它的本地兜底                                                      |
-| `ddf-common-limit` / `ddf-common-alarm` | 通过 `SpringContextHolder` 拿到 RedisTemplate 等基础 Bean                                   |
+| `ddf-common-data-mysql-starter`         | 复用 `BaseDomain`、`PageUtil`、`IdsUtil`，并提供 `PageHelperUtil` 承载 MyBatis PageHelper 分页 |
+| `ddf-common-ids-service`                | 提供集中式 ID 分发；`LocalIdGenerator` / `IdsUtil` 雪花是它的本地兜底                                  |
+| `ddf-common-limit` / `ddf-common-alarm` | 通过构造注入消费 `GlobalCrypto`、`GlobalExceptionEvent` / `LogErrorEvent` 等基础能力                 |
 
 ---
 
 ## 7. 常见问题（FAQ）
 
-**Q1：调用 SecureUtil 报 `IllegalStateException: rsa private key is blank` ？**  
-说明 `customizer.infra.global-properties.rsa-private-key` 未配置。生产环境建议从环境变量或 KMS
-动态注入，而不是落到 `application.yml`。
+**Q1：调用 `GlobalCrypto` / `SecureUtil` 报 `SecureException` ？**  
+说明所需密钥（如 `customizer.infra.global-properties.rsa-private-key`、`aes-secret`）未配置或为空白。生产环境建议从环境变量或 KMS 动态注入，而不是落到 `application.yml`。
 
 **Q2：多实例 ID 重复，怎么排查？**  
 检查每个实例进程的 `customizer.infra.global-properties.snowflake-worker-id` 是否互不相同。
@@ -362,8 +358,7 @@ CGLIB 严格按字段名 + 完全一致的类型匹配，`int ↔ Integer`、`Lo
 **Q5：可以在非 Spring 环境使用这些工具吗？**
 
 - `SpringContextHolder.getBeanWithStatic(...)`：可，返回 null
-- `IdsUtil` / `SecureUtil` / `SignatureUtil`：依赖 `GlobalProperties` Bean，**无法在纯单测环境直接用**，
-  需要手动构造 `GlobalProperties` 并塞入 `SpringContextHolder`，或通过 `@SpringBootTest` 启动上下文。
+- `SecureUtil` / `SignatureUtil` / `RequestSignatureVerifier` / `LocalIdGenerator` / `GlobalCrypto`：均可脱离 Spring 容器在纯单测环境直接实例化或静态调用；`IdsUtil` 在无 Spring 容器时也会自动回退至默认 `(1, 1)` 本地雪花发号器。
 
 **Q6：`@RefreshScope` 让我担心配置刷新瞬间的不一致，怎么办？**  
 雪花 ID 的 workerId / dataCenterId **不建议**热刷新（会导致刷新后产生冲突 ID）。

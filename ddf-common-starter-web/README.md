@@ -46,16 +46,16 @@ This starter aggregates the following modules. One dependency gives you all:
 |--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------|
 | `ddf-common-api`   | Uniform response `ResponseData`, business exception `BusinessException`, error-code interface `BaseCallbackCode`, predefined enums                         | None (pure protocol, no beans) |
 | `ddf-common-core`  | Hutool / Guava / Fastjson2 utilities, Spring context support, AES/MD5/SHA encryption, Snowflake IDs, local cache (Caffeine/Guava/Hutool), thread pools     | `CoreAutoConfiguration`        |
-| `ddf-common-mvc`   | Global exception handling, auto response wrapping (`@ResponseBodyAdvice`), Jackson serialization config, user context `UserContextUtil`, login interceptor | `MvcAutoConfiguration`         |
-| `ddf-common-limit` | Token-bucket rate limiting (`@RateLimit`), anti-replay (`@Repeatable`), rate-limit key generator extension                                                 | `RateLimitAutoConfiguration`   |
-| `ddf-common-log4j` | Log4j2 + Disruptor async logging, excludes Spring Boot default Logback                                                                                     | None (dependency replacement)  |
+| `ddf-common-mvc`            | Global exception handling (`GlobalExceptionProcessor`), i18n (`I18nMessageResolver`), `@RequestSign`, request body caching | `MvcAutoConfiguration`            |
+| `ddf-common-authentication` | AES token interceptor, signature verification, `UserContextUtil`, pluggable `TokenCache`                                      | `AuthenticationAutoConfiguration` |
+| `ddf-common-limit`          | Token-bucket / sliding-window / leaky-bucket rate limiting (`@RateLimit`), anti-replay (`@Repeatable`)                      | `LimitAutoConfiguration`          |
+| `ddf-common-log4j`          | Log4j2 + Disruptor async logging + `ErrorInterceptorAppender`, excludes Spring Boot default Logback                         | None (dependency replacement)     |
 
 **Not included**:
 
-- Database access (JDBC / MySQL / Druid / MyBatis)
+- Database access (JDBC / MySQL / Druid / MyBatis / PageHelper)
 - Mail service (Mail / JavaMailSender)
 - Actuator governance extensions (thread-pool metrics binding, etc.)
-- Authentication utilities (`ddf-common-authentication` is a separate module, not part of this starter)
 
 ---
 
@@ -112,7 +112,8 @@ public Order createOrder(@RequestBody OrderRequest request) {
 In requests that pass the interceptor chain, retrieve the current user via `UserContextUtil`:
 
 ```java
-Long userId = UserContextUtil.getUserId();
+String userId = UserContextUtil.getUserId();
+Long uid = UserContextUtil.getLongUserId();
 String imei = UserContextUtil.getImei();
 ```
 
@@ -217,9 +218,8 @@ And restore the default logging starter:
 - Web + utilities + rate limiting only → `starter-web`
 - Also need MySQL + Druid + Mail + Actuator → `starter-default`
 
-**Q2: Why isn't `ddf-common-authentication` included in `starter-web`?**
-`ddf-common-authentication` provides AES-encrypted tokens and authentication tools, which is an optional security enhancement.
-Some businesses use OAuth2 / JWT / other auth schemes, so it remains an independent import and is not forced into the bundle.
+**Q2: Does `starter-web` enforce token authentication automatically?**
+No. Although `ddf-common-authentication` is bundled in `starter-web`, authentication interception only activates when the application declares `@EnableAuthenticate` (and can also be disabled via `customizer.infra.authentication.auto-register-filter=false`). Services using OAuth2 / Spring Security can simply omit `@EnableAuthenticate` or exclude the module.
 
 **Q3: No logs after importing this starter?**
 `ddf-common-log4j` excludes Logback; you must provide a `log4j2.xml` under `src/main/resources`.

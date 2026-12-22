@@ -1,6 +1,7 @@
 # ddf-common-third-party
 
-> 第三方服务集成模块。目前聚焦阿里云 OSS 和短信服务，为业务系统提供可复用的第三方接口封装。
+> 第三方服务集成模块。聚焦阿里云 OSS（含 STS 临时授权）与阿里云 SMS 短信服务封装，
+> 通过 `ExtAutoConfiguration` 自动装配。
 
 [English](./README.md) · 简体中文
 
@@ -8,13 +9,15 @@
 
 ## 1. 适用场景
 
-`ddf-common-third-party` 解决的是 **"第三方云服务接入的重复开发"** 问题。
+`ddf-common-third-party` 解决的是 **"阿里云 OSS / SMS 接入的重复样板代码"** 问题。
 
-| 场景        | 典型问题                  | 模块提供的能力        |
-|-----------|-----------------------|----------------|
-| 文件上传至对象存储 | 各业务各自对接 OSS，SDK 用法不一致 | 统一 `OssApi` 封装 |
-| 短信验证码/通知  | 短信签名、模板管理散落在各业务       | 统一 `SmsApi` 封装 |
-| 多云厂商切换    | 从阿里云迁到其他云，改动面大        | 抽象接口，底层可替换     |
+| 场景          | 典型问题                                    | 模块提供的能力                                                           |
+|-------------|-----------------------------------------|-------------------------------------------------------------------|
+| 阿里云 OSS/STS | 重复初始化 OSSClient / STS AssumeRole 与域名拼接 | `OssHelper`、`OssProperties`、`OssBeanAutoConfiguration`           |
+| 短信验证码/通知    | 短信签名、模板与阿里云 SDK 调用散落在各业务中               | `SmsApi`、`AliYunSmsApiImpl`、`AliYunSmsHelper`、`AliYunSmsProperties` |
+| 密文密钥管理      | 配置文件中保存密文 AK/SK                         | 基于 `GlobalCrypto` 的原子幂等 AES 解密                                   |
+
+> 若需多云兼容的 S3 协议对象存储（MinIO / AWS S3 / OSS），请参考 `ddf-common-s3`。
 
 ---
 
@@ -33,108 +36,97 @@
 ## 3. 最小化配置
 
 ```yaml
-ddf:
-  third-party:
-    oss:
-      endpoint: oss-cn-hangzhou.aliyuncs.com
-      access-key-id: ${OSS_ACCESS_KEY_ID}
-      access-key-secret: ${OSS_ACCESS_KEY_SECRET}
-      bucket-name: my-bucket
-    sms:
-      access-key-id: ${SMS_ACCESS_KEY_ID}
-      access-key-secret: ${SMS_ACCESS_KEY_SECRET}
-      sign-name: 你的短信签名
+customizer:
+  infra:
+    ext:
+      oss:
+        enable: true
+        secret: false
+        endpoint: https://oss-cn-hangzhou.aliyuncs.com
+        access-key-id: ${OSS_ACCESS_KEY_ID}
+        access-key-secret: ${OSS_ACCESS_KEY_SECRET}
+        sts-endpoint: sts.cn-hangzhou.aliyuncs.com
+        role-arn: acs:ram::123456:role/oss-sts
+        role-session-name: app-session
+        buckets:
+          - bucket-name: my-bucket
+            bucket-endpoint: https://my-bucket.oss-cn-hangzhou.aliyuncs.com
+            primary: true
+      sms:
+        enable: true
+        secret-access-key: false
+        access-key-id: ${SMS_ACCESS_KEY_ID}
+        access-key-secret: ${SMS_ACCESS_KEY_SECRET}
+        sina-name: 你的短信签名
+        template-code: SMS_123456
 ```
 
-> 生产环境密钥建议通过环境变量或配置中心注入，不要硬编码在配置文件中。
+> 生产环境密钥建议通过环境变量或配置中心注入，不要在仓库中明文硬编码。
 
 ---
 
 ## 4. 核心 API
 
-### 4.1 OSS 文件上传
+### 4.1 通过 `OssHelper` 获取 STS 凭证与对象地址
 
 ```java
-@Autowired
-private OssApi ossApi;
+@RequiredArgsConstructor
+@Service
+public class MediaService {
 
-// 上传文件流
-public String upload(String key, InputStream inputStream) {
-    return ossApi.upload(key, inputStream);
-}
+    private final OssHelper ossHelper;
 
-// 获取文件访问 URL
-public String getUrl(String key) {
-    return ossApi.getUrl(key);
-}
+    // 签发限定目录前缀的 STS 临时凭证
+    public StsTokenResponse issueStsToken(StsTokenRequest request) {
+        return ossHelper.getOssToken(request);
+    }
 
-// 删除文件
-public void delete(String key) {
-    ossApi.delete(key);
+    // 拼接对象真实访问地址（优先使用 cdnAddr，否则回落到主 Bucket 域名）
+    public String getRealUrl(String objectKey) {
+        return ossHelper.getOssObjectRealUrl(objectKey);
+    }
 }
 ```
 
-### 4.2 短信发送
+### 4.2 通过 `SmsApi` / `AliYunSmsHelper` 发送短信
 
 ```java
-@Autowired
-private SmsApi smsApi;
+@RequiredArgsConstructor
+@Service
+public class SmsService {
 
-// 发送验证码
-public void sendVerifyCode(String phone, String code) {
-    smsApi.sendSms(phone, "SMS_TEMPLATE_CODE", Map.of("code", code));
+    private final SmsApi smsApi;
+
+    public SmsSendResponse sendVerifyCode(String phone) {
+        SmsSendRequest request = SmsSendRequest.builder()
+                .phoneNumbers(phone)
+                .build();
+        // 未指定 templateParam 时，AliYunSmsHelper 自动生成 6 位随机验证码
+        return smsApi.send(request);
+    }
 }
 ```
 
 ---
 
-## 5. 进阶用法 / 扩展点
+## 5. 扩展点
 
-### 5.1 自定义存储策略
-
-实现 `OssApi` 接口可对接其他云厂商（如腾讯云 COS、AWS S3）：
-
-```java
-@Component
-@ConditionalOnProperty(prefix = "ddf.third-party.oss", name = "provider", havingValue = "cos")
-public class CosOssApi implements OssApi {
-    // 腾讯云 COS 实现
-}
-```
-
-### 5.2 批量上传
-
-```java
-List<String> keys = files.stream()
-    .map(file -> ossApi.upload(UUID.randomUUID().toString(), file.getInputStream()))
-    .collect(Collectors.toList());
-```
+所有自动装配 Bean（`OSS`、`IAcsClient`、`OssHelper`、`AliYunSmsHelper`、`SmsApi`）均标注了
+`@ConditionalOnMissingBean`，业务侧可直接定义同名/同类型自定义 Bean 覆盖默认实现。
 
 ---
 
 ## 6. 与其他模块协作
 
-| 模块                   | 协作方式                |
-|----------------------|---------------------|
-| `ddf-common-core`    | JSON、Map、字符串等工具支撑   |
-| `ddf-common-captcha` | 短信验证码发送可调用 `SmsApi` |
+| 模块                | 协作方式                                                    |
+|-------------------|---------------------------------------------------------|
+| `ddf-common-core` | `GlobalCrypto`（AES 密钥解密）、`ResourceUrlUtil`、`PreconditionUtil` |
+| `ddf-common-api`  | 统一异常体系（`BusinessException`、`ServerErrorException`）与 `JsonUtil` |
 
 ---
 
-## 7. FAQ
+## 7. 参考
 
-**Q1：是否支持其他云厂商？**
-当前默认实现针对阿里云。可通过实现 `OssApi` / `SmsApi` 接口扩展其他厂商。
-
-**Q2：密钥泄露如何处理？**
-立即在云平台控制台禁用对应 AccessKey，并轮换新密钥。切勿将密钥提交到代码仓库。
-
-**Q3：OSS 上传有大小限制吗？**
-受限于 OSS 服务端和客户端配置。大文件建议使用分片上传。
-
----
-
-## 8. 参考
-
-- 源码：`OssApi`、`OssHelper`、`OssProperties`、`AliYunSmsProperties`
+- 源码：`ExtAutoConfiguration`、`OssBeanAutoConfiguration`、`OssProperties`、`OssHelper`
+- 源码：`SmsApi`、`AliYunSmsApiImpl`、`AliYunSmsProperties`、`AliYunSmsHelper`
 - 阿里云 OSS 文档：https://help.aliyun.com/product/31815.html

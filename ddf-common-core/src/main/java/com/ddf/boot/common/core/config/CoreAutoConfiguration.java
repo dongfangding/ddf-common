@@ -3,9 +3,12 @@ package com.ddf.boot.common.core.config;
 import com.ddf.boot.common.core.authentication.DefaultTokenGenerator;
 import com.ddf.boot.common.core.authentication.TokenCache;
 import com.ddf.boot.common.core.authentication.TokenGenerator;
+import com.ddf.boot.common.core.crypto.GlobalCrypto;
+import com.ddf.boot.common.core.crypto.RequestSignatureVerifier;
 import com.ddf.boot.common.core.gracefulshutdown.ExecutorServiceGracefulShutdownDefinition;
 import com.ddf.boot.common.core.helper.EnvironmentHelper;
 import com.ddf.boot.common.core.helper.SpringContextHolder;
+import com.ddf.boot.common.core.id.LocalIdGenerator;
 import com.ddf.boot.common.core.promise.CompletableFutureHelper;
 import com.ddf.boot.common.core.promise.DeferredHelper;
 import java.util.concurrent.TimeUnit;
@@ -57,9 +60,29 @@ public class CoreAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean
+    public GlobalCrypto globalCrypto(GlobalProperties globalProperties) {
+        return new GlobalCrypto(globalProperties);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public RequestSignatureVerifier requestSignatureVerifier() {
+        return new RequestSignatureVerifier();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public LocalIdGenerator localIdGenerator(GlobalProperties globalProperties) {
+        return new LocalIdGenerator(globalProperties);
+    }
+
+    @Bean
     @ConditionalOnMissingBean(TokenGenerator.class)
-    public TokenGenerator tokenGenerator(ObjectProvider<TokenCache> tokenCacheProvider,
+    public TokenGenerator tokenGenerator(GlobalCrypto globalCrypto,
+            ObjectProvider<TokenCache> tokenCacheProvider,
             ObjectProvider<ApplicationEventPublisher> eventPublisherProvider) {
-        return new DefaultTokenGenerator(tokenCacheProvider, eventPublisherProvider);
+        return new DefaultTokenGenerator(globalCrypto, tokenCacheProvider.getIfAvailable(),
+                eventPublisherProvider.getIfAvailable());
     }
 }

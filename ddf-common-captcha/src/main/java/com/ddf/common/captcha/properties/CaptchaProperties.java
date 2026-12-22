@@ -1,15 +1,7 @@
 package com.ddf.common.captcha.properties;
 
-import com.ddf.boot.common.core.util.BeanCopierUtils;
-import com.ddf.common.captcha.config.AjCaptchaAutoConfiguration;
-import com.ddf.common.captcha.config.AjCaptchaServiceAutoConfiguration;
-import jakarta.annotation.PostConstruct;
 import lombok.Data;
-import org.springframework.beans.BeansException;
-import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.context.ApplicationContext;
-import org.springframework.context.ApplicationContextAware;
 
 /**
  * <p>验证码自动注入类</p >
@@ -20,10 +12,9 @@ import org.springframework.context.ApplicationContextAware;
  */
 @Data
 @ConfigurationProperties(prefix = "customizer.infra.captcha")
-@AutoConfigureBefore(value = {AjCaptchaServiceAutoConfiguration.class, AjCaptchaAutoConfiguration.class})
-public class CaptchaProperties implements ApplicationContextAware {
+public class CaptchaProperties {
 
-    private ApplicationContext applicationContext;
+    public static final int DEFAULT_KEY_EXPIRED_SECONDS = 300;
 
     /**
      * 缓存类型redis/local/....
@@ -33,7 +24,7 @@ public class CaptchaProperties implements ApplicationContextAware {
     /**
      * 验证码缓存存在时间，单位秒
      */
-    private Integer keyExpiredSeconds = 300;
+    private Integer keyExpiredSeconds = DEFAULT_KEY_EXPIRED_SECONDS;
 
     /**
      * 基于谷歌Kaptcha的验证码属性类
@@ -47,20 +38,24 @@ public class CaptchaProperties implements ApplicationContextAware {
      */
     private DefaultAjCaptchaProperties aj = new DefaultAjCaptchaProperties();
 
-
-    @PostConstruct
-    public void initialize() {
-        final AjCaptchaProperties ajCaptchaProperties = applicationContext.getBean(AjCaptchaProperties.class);
-        // 强制统一走当前模块定义的规则
-        BeanCopierUtils.copy(aj, ajCaptchaProperties);
-        ajCaptchaProperties.setCacheType(cacheType);
+    public Integer getKeyExpiredSeconds() {
+        if (keyExpiredSeconds == null) {
+            return DEFAULT_KEY_EXPIRED_SECONDS;
+        }
+        if (keyExpiredSeconds <= 0) {
+            throw new IllegalArgumentException("验证码过期时间 keyExpiredSeconds 必须大于 0: " + keyExpiredSeconds);
+        }
+        return keyExpiredSeconds;
     }
 
-    /**
-     * @param applicationContext 参数
-     */
-    @Override
-    public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
-        this.applicationContext = applicationContext;
+    public void setKeyExpiredSeconds(Integer keyExpiredSeconds) {
+        if (keyExpiredSeconds == null) {
+            this.keyExpiredSeconds = DEFAULT_KEY_EXPIRED_SECONDS;
+            return;
+        }
+        if (keyExpiredSeconds <= 0) {
+            throw new IllegalArgumentException("验证码过期时间 keyExpiredSeconds 必须大于 0: " + keyExpiredSeconds);
+        }
+        this.keyExpiredSeconds = keyExpiredSeconds;
     }
 }

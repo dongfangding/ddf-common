@@ -1,9 +1,10 @@
 package com.ddf.boot.common.limit.ratelimit.algorithm;
 
 import com.ddf.boot.common.redis.helper.RedisTemplateHelper;
+import java.util.Objects;
 
 /**
- * 默认令牌桶限流算法实现。
+ * 基于 Redis Lua 令牌桶脚本的默认限流算法适配器。
  */
 public class TokenBucketRateLimitAlgorithm implements RateLimitAlgorithm {
 
@@ -12,7 +13,7 @@ public class TokenBucketRateLimitAlgorithm implements RateLimitAlgorithm {
     private final RedisTemplateHelper redisTemplateHelper;
 
     public TokenBucketRateLimitAlgorithm(RedisTemplateHelper redisTemplateHelper) {
-        this.redisTemplateHelper = redisTemplateHelper;
+        this.redisTemplateHelper = Objects.requireNonNull(redisTemplateHelper, "redisTemplateHelper");
     }
 
     @Override
@@ -21,7 +22,8 @@ public class TokenBucketRateLimitAlgorithm implements RateLimitAlgorithm {
     }
 
     @Override
-    public boolean tryAcquire(String key, int max, int rate) {
-        return redisTemplateHelper.tokenBucketRateLimitAcquire(key, max, rate);
+    public boolean tryAcquire(RateLimitContext context) {
+        return redisTemplateHelper.tokenBucketRateLimitAcquire(
+                context.getKey(), context.getMax(), context.getRate());
     }
 }

@@ -32,16 +32,20 @@
             <artifactId>ddf-common-mvc</artifactId>
             <version>${revision}</version>
         </dependency>
-
         <dependency>
-            <groupId>io.github.dongfangding</groupId>
-            <artifactId>ddf-common-redis</artifactId>
-            <version>${revision}</version>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-context</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

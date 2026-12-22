@@ -2,6 +2,7 @@ package com.ddf.boot.common.redis.request;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import org.apache.commons.lang3.StringUtils;
 
 /**
  * <p>针对限流请求的参数类</p >
@@ -96,7 +97,7 @@ public class RateLimitRequest {
         }
 
         public RateLimitRequest build() {
-            String key = ignorePrefix ? this.key : KEY_PREFIX + this.key;
+            String key = (ignorePrefix || StringUtils.isBlank(this.key)) ? this.key : KEY_PREFIX + this.key;
             return new RateLimitRequest(key, max, rate);
         }
     }

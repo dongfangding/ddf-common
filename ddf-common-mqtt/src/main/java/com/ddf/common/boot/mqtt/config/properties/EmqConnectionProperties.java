@@ -1,6 +1,6 @@
 package com.ddf.common.boot.mqtt.config.properties;
 
-import cn.hutool.core.net.NetUtil;
+import com.ddf.boot.common.api.util.NetUtils;
 import com.ddf.common.boot.mqtt.support.GlobalStorage;
 import java.io.Serializable;
 import java.util.List;
@@ -121,7 +121,7 @@ public class EmqConnectionProperties {
      * 获取服务端使用的clientId
      */
     public String getClientId() {
-        return String.join("-", getClient().getClientIdPrefix(), NetUtil.getLocalhostStr() + "",
+        return String.join("-", getClient().getClientIdPrefix(), NetUtils.getLocalHostAddress(),
                 GlobalStorage.APPLICATION_PORT + "");
     }
 }

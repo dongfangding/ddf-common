@@ -34,9 +34,9 @@ mvn clean verify
 mvn -Prelease clean deploy
 ```
 
-当前首个公开发布候选版本：
+当前开发版本：
 
-- `boot3.5-2026.1-SNAPSHOT`
+- `boot3.5.16-2026.2-SNAPSHOT`
 
 ## GitHub Actions Secrets
 
@@ -51,6 +51,5 @@ mvn -Prelease clean deploy
 
 - 根 POM 已声明 Maven Central 所需的项目元数据。
 - 子模块应保持清晰的 `name` 和 `description`，因为这些信息会展示在仓库索引中。
-- `ddf-common-script` 更适合作为内部工具模块，而不是公开运行时依赖。
-- `ddf-common-netty-broker` 当前按示例或专项场景模块处理，不纳入默认 Central 发布集合。
+- `ddf-common-script`、`ddf-common-netty-broker`、`ddf-common-zookeeper`、`ddf-common-third-party`、`ddf-common-vps`、`ddf-common-es`、`ddf-common-mongo`、`ddf-common-websocket` 当前在 `ddf-common-parent/pom.xml` 的 `excludeArtifacts` 中排除，不纳入默认 Central 发布集合。
 - 如果发布凭据或 GPG 配置有变化，应更新本地 `settings.xml`，而不是将敏感信息提交到仓库。

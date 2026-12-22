@@ -1,19 +1,16 @@
 package com.ddf.boot.common.websocket.model;
 
 import com.ddf.boot.common.api.util.JsonUtil;
-import com.ddf.boot.common.core.util.SecureUtil;
 import com.ddf.boot.common.core.util.StringExtUtil;
 import com.ddf.boot.common.websocket.enumu.InternalCmdEnum;
+import com.ddf.boot.common.websocket.util.WsSecureUtil;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotNull;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
 
@@ -28,7 +25,6 @@ import org.springframework.web.socket.WebSocketMessage;
 @Data
 @NoArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
-@Slf4j
 public class Message<T> {
 
     /**
@@ -220,7 +216,7 @@ public class Message<T> {
             return null;
         }
         String body = JsonUtil.asString(message.getBody());
-        String sign = SecureUtil.signWithHMac(body, message.getCmd());
+        String sign = WsSecureUtil.signWithHMac(body, message.getCmd());
         message.addExtra("sign", sign);
         return message;
     }
@@ -325,31 +321,6 @@ public class Message<T> {
         return this;
     }
 
-
-    /**
-     * 对报文数据进行解密与验签
-     *
-     * @param textMessagePayload 文本消息载荷参数
-     */
-    public static Message<?> unSign(String textMessagePayload) {
-        log.debug("待解密数据: {}", textMessagePayload);
-        if (StringUtils.isBlank(textMessagePayload)) {
-            return null;
-        }
-        String decrypt = SecureUtil.rsaPrivateDecryptStr(textMessagePayload);
-        log.debug("解密后数据: {}", decrypt);
-        Message<?> message = JsonUtil.toBean(decrypt, Message.class);
-        String signStr = message.getExtraMap().get("sign");
-        log.debug("报文中加签值: {}", signStr);
-        String dataSign = SecureUtil.signWithHMac(JsonUtil.asString(message.getBody()), message.getCmd());
-        log.debug("对数据解密后重新加签: {}", dataSign);
-        if (!Objects.equals(signStr, dataSign)) {
-            log.error("验签不通过！！报文中加签值: {}, 实际加签值: {}", signStr, dataSign);
-            return null;
-        }
-        log.debug("验签通过");
-        return message;
-    }
 
     /**
      * 将收到的消息转换为Message对象

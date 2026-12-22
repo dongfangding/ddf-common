@@ -7,6 +7,7 @@ import com.ddf.boot.common.authentication.interfaces.TokenCustomizeCheckService;
 import com.ddf.boot.common.authentication.interfaces.UserClaimService;
 import com.ddf.boot.common.authentication.interfaces.impl.DefaultTokenCheckServiceImpl;
 import com.ddf.boot.common.core.authentication.TokenCache;
+import com.ddf.boot.common.core.authentication.TokenGenerator;
 import com.ddf.boot.common.core.config.CoreAutoConfiguration;
 import com.ddf.boot.common.core.helper.EnvironmentHelper;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,19 @@ class AuthenticationAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(DefaultTokenCheckServiceImpl.class);
                     assertThat(context).doesNotHaveBean(TokenCache.class);
+                });
+    }
+
+    @Test
+    void shouldRegisterAuthenticateFilterWithoutCoreAutoConfiguration() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(AuthenticationAutoConfiguration.class))
+                .withUserConfiguration(AuthenticationTestConfiguration.class)
+                .withBean(TokenGenerator.class, () -> Mockito.mock(TokenGenerator.class))
+                .run(context -> {
+                    assertThat(context).hasSingleBean(AuthenticateTokenFilter.class);
+                    assertThat(context).hasSingleBean(DefaultTokenCheckServiceImpl.class);
+                    assertThat(context).hasSingleBean(TokenCache.class);
                 });
     }
 

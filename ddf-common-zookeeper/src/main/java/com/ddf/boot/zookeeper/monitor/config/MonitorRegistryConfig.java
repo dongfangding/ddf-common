@@ -1,8 +1,8 @@
 package com.ddf.boot.zookeeper.monitor.config;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.net.NetUtil;
 import cn.hutool.core.thread.ThreadFactoryBuilder;
+import com.ddf.boot.common.api.util.NetUtils;
 import com.ddf.boot.common.core.helper.EnvironmentHelper;
 import com.ddf.boot.common.lock.DistributedLock;
 import com.ddf.boot.zookeeper.listener.NodeEventListener;
@@ -126,7 +126,7 @@ public class MonitorRegistryConfig implements InitializingBean {
     private String getMonitorPath(MonitorNode monitor) {
         if (MonitorNode.HOST_MODE_AUTO.equals(monitor.getMonitorHost())) {
             return monitor.getMonitorPath().concat("/").concat(
-                    NetUtil.getLocalhostStr() + ":" + environmentHelper.getPort());
+                    NetUtils.getLocalAddress(environmentHelper.getPort()));
         }
         return monitor.getMonitorPath().concat("/").concat(monitor.getMonitorHost());
     }
@@ -186,7 +186,7 @@ public class MonitorRegistryConfig implements InitializingBean {
      * @param monitor 监控参数
      */
     private void createNode(String path, MonitorNode monitor) throws Exception {
-        String hostPath = NetUtil.getLocalhostStr() + ":" + environmentHelper.getPort();
+        String hostPath = NetUtils.getLocalAddress(environmentHelper.getPort());
 
         // 先把父节点创建出来，因为想要在父节点存储所有曾经创建过的子节点，这样能够方便的进行比较哪些节点被删除过
         Stat stat = client.checkExists().forPath(monitor.getMonitorPath());

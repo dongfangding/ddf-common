@@ -26,7 +26,7 @@
 </dependency>
 ```
 
-> 传递依赖 `ddf-common-mvc`、`ddf-common-redis`、`ddf-common-api`。
+> 传递依赖 `ddf-common-mvc`、`spring-boot-starter-data-redis`（不再传递依赖 `ddf-common-redis`）；`spring-cloud-context` 为 `optional`。
 
 ### 启用认证
 

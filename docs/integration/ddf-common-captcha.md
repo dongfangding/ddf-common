@@ -1,17 +1,17 @@
 # ddf-common-captcha 接入指南
 
-> 验证码生成与校验：统一 `CaptchaHelper` 入口，按 `CaptchaType` 分发到 `CaptchaProducer` 策略，内置图形 / 数学 / 滑动 / 点选，校验时发布事件。
+> 验证码生成与校验：统一 `CaptchaHelper` 入口，按 `CaptchaType` 分发到对称 `CaptchaHandler` 策略并通过 `CaptchaStorage` 持久化，内置图形 / 数学 / 滑动 / 点选，校验时发布事件。
 
 ## 核心能力
 
-| 能力           | 说明                                                      | 关键类 / 入口                                               |
-|--------------|---------------------------------------------------------|--------------------------------------------------------|
-| 统一入口         | 生成 / 校验 / 二次校验                                          | `helper.CaptchaHelper`                                 |
-| 生成策略 SPI     | 按 `CaptchaType` 分发到 `Map<CaptchaType, CaptchaProducer>` | `producer.CaptchaProducer`                             |
-| 图形字符验证码      | `TEXT` 类型默认实现                                           | `producer.TextCaptchaProducer`                         |
-| 数学 / 滑动 / 点选 | 数学表达式、滑块、点选文字                                           | `CaptchaHelper.generateMath()` / `generateAjCaptcha()` |
-| 校验事件         | 校验成功 / 失败时发布                                            | `event.CaptchaVerifyEvent`                             |
-| 配置属性         | 缓存类型、有效期、Kaptcha 样式                                     | `properties.CaptchaProperties`                         |
+| 能力           | 说明                                                   | 关键类 / 入口                                                      |
+|--------------|------------------------------------------------------|---------------------------------------------------------------|
+| 统一入口         | 生成 / 校验 / 二次校验                                       | `helper.CaptchaHelper`                                        |
+| 验证码处理器 SPI   | 按 `CaptchaType` 对称承担生成与校验                             | `handler.CaptchaHandler`                                      |
+| 内置处理器        | 字符 / 数学 / 滑块 / 点选验证码默认实现                             | `TextCaptchaHandler` / `MathCaptchaHandler` / `AjCaptchaHandler` |
+| 验证码存储 SPI    | 写入、原子消费、二次校验凭证存储（Redis / Local 双实现）                  | `storage.CaptchaStorage` / `RedisCaptchaStorage` / `LocalCaptchaStorage` |
+| 校验事件         | 校验成功 / 失败时发布                                         | `event.CaptchaVerifyEvent`                                    |
+| 配置属性         | 缓存类型、有效期、Kaptcha 与 AJ 样式                             | `properties.CaptchaProperties`                                |
 
 ## 接入方式
 
@@ -95,31 +95,37 @@ captchaHelper.serverSecondCheck(
 
 ## 扩展点
 
-### 1. CaptchaProducer 类型分发 SPI
+### 1. CaptchaHandler 验证码处理器 SPI
 
-实现 `CaptchaProducer` 并注册 Bean，`CaptchaProducerConfiguration` 会自动聚合为 `Map<CaptchaType, CaptchaProducer>`，`CaptchaHelper.generate` 优先按类型命中该 Map（如短信验证码）：
+实现 `CaptchaHandler` 并注册 Bean（内置实现均为 `Ordered.LOWEST_PRECEDENCE`，自定义 Bean 自动优先生效），对称承担对应 `CaptchaType` 的生成与校验：
 
 ```java
 @Component
-public class SmsCaptchaProducer implements CaptchaProducer {
+public class CustomTextCaptchaHandler implements CaptchaHandler {
 
     @Override
     public CaptchaType getCaptchaType() {
-        // 返回本生产者支持的验证码类型
         return CaptchaType.TEXT;
     }
 
     @Override
     public CaptchaResult generate() {
-        // 自包含：生成验证码、写入缓存、返回 CaptchaResult
+        // 生成验证码、通过 CaptchaStorage 写入并返回 CaptchaResult
         return new CaptchaResult();
+    }
+
+    @Override
+    public void verify(CaptchaCheckRequest request) {
+        // 校验失败抛出 BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING)
     }
 }
 ```
 
-> 未命中 `Map` 的类型会回退到 `CaptchaHelper` 内置的 `switch` 逻辑（MATH / CLICK_WORDS / PIC_SLIDE）。
+### 2. CaptchaStorage 验证码存储 SPI
 
-### 2. CaptchaVerifyEvent 校验事件
+按 `customizer.infra.captcha.cache-type` 自动装配 `RedisCaptchaStorage`（默认 `redis`）或有界容量 `LocalCaptchaStorage`（`local`），注册自定义 `CaptchaStorage` Bean（`@ConditionalOnMissingBean`）可整体替换。
+
+### 3. CaptchaVerifyEvent 校验事件
 
 校验成功 / 失败（`BusinessException`）时发布 `CaptchaVerifyEvent`，可用于记录日志、风控：
 
@@ -132,8 +138,8 @@ public void onCaptchaVerify(CaptchaVerifyEvent event) {
 
 ## 注意事项
 
-1. **缓存类型**：生产建议 `redis`，单机可用 `local`。
-2. **答案不返回前端**：`CaptchaResult.verifyCode` 标注 `@JsonIgnore`，仅写入缓存用于服务端比对，不会序列化给客户端。
-3. **二次校验**：`check()` 返回 `CaptchaCheckResult`（非 boolean），其中 `captchaVerification` 是二次校验凭证；滑动 / 点选校验失败会抛 `BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING)`。
-4. **有效性与防重放**：验证码默认 5 分钟过期；校验成功后需按业务自行处理缓存的清理，避免重放。
-5. **滑动 / 点选依赖**：依赖 `anji-plus-captcha` 三方库，`generateAjCaptcha` 固定宽高 310×155。
+1. **缓存类型**：生产建议 `redis`，单机/无 Redis 环境可设 `cache-type: local`（内置 `LocalCaptchaStorage` 支持 TTL 与容量上限）。
+2. **答案不返回前端**：`CaptchaResult.verifyCode` 标注 `@JsonIgnore`，仅写入存储用于服务端比对，不会序列化给客户端。
+3. **二次校验**：`check()` 返回 `CaptchaCheckResult`（非 boolean），其中 `captchaVerification` 是二次校验凭证；校验失败抛 `BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING)`。
+4. **单次消费防暴力破解**：图形与数学验证码采用首次校验即原子消费销毁（防暴力枚举与重放），二次校验凭证同样为一次性原子消费。
+5. **滑动 / 点选依赖**：依赖 `com.anji-plus:captcha`（默认 310×155），可通过 `CaptchaHelper#generate(CaptchaRequest)` 统一触发。

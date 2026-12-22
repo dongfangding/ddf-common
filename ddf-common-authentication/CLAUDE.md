@@ -8,11 +8,11 @@
 
 | 类路径                                                                  | 功能              |
 |----------------------------------------------------------------------|-----------------|
-| `com.ddf.boot.common.authentication.filter.AuthenticateTokenFilter`  | Token 认证过滤器     |
-| `com.ddf.boot.common.authentication.util.UserContextUtil`            | 用户上下文工具         |
-| `com.ddf.boot.common.core.authentication.TokenGenerator`             | Token 生成/校验策略接口 |
-| `com.ddf.boot.common.core.authentication.TokenUtil`                  | Token 工具类（已弃用）  |
-| `com.ddf.boot.common.authentication.config.AuthenticationProperties` | 配置属性            |
+| `com.ddf.boot.common.authentication.filter.AuthenticateTokenFilter`  | Token 认证与签名校验拦截器    |
+| `com.ddf.boot.common.api.util.UserContextUtil`                       | 用户上下文工具          |
+| `com.ddf.boot.common.core.authentication.TokenGenerator`             | 令牌签发器策略接口        |
+| `com.ddf.boot.common.core.crypto.RequestSignatureVerifier`           | 请求验签器（复用 core）    |
+| `com.ddf.boot.common.authentication.config.AuthenticationProperties` | 配置属性             |
 
 ## 使用说明
 
@@ -34,11 +34,12 @@ public class Application {
 customizer:
   infra:
     authentication:
+        auto-register-filter: true              # 是否自动注册认证拦截器（默认 true；false 时跳过注册）
         expired-minute: 60                      # Token 过期时间（分钟）
         token-header-name: "ACCESS-TOKEN"       # Token 请求头名称
         token-prefix: ""                        # Token 前缀
         sign-secret: "your-sign-secret"         # 签名密钥（必须配置）
-        sign-enabled: true                      # 是否开启签名验证（默认开启）
+        sign-enabled: true                      # 是否开启签名验证（默认开启；false 时不预读请求体）
         ignores:                                # 忽略认证的路径
           - /api/public/**
 ```
@@ -46,8 +47,9 @@ customizer:
 ### 3. 获取当前用户
 
 ```java
-// 获取用户 ID
-Long userId = UserContextUtil.getUserId();
+// 获取用户 ID（String 与 Long 形态）
+String userId = UserContextUtil.getUserId();
+Long longUserId = UserContextUtil.getLongUserId();
 
 // 获取用户 Claim
 UserClaim userClaim = UserContextUtil.getUserClaim();
@@ -61,15 +63,15 @@ String token = UserContextUtil.getRequestContext().getToken();
 
 ```java
 @Autowired
-private TokenUtil tokenUtil;
+private TokenGenerator tokenGenerator;
 
-public String createToken(Long userId, String credit) {
+public String createToken(String userId, String credit) {
     UserClaim claim = new UserClaim();
     claim.setUserId(userId);
     claim.setCredit(credit);
     claim.setVersion(System.currentTimeMillis());
 
-    return tokenUtil.createToken(claim).getToken();
+    return tokenGenerator.createToken(claim).getToken();
 }
 ```
 
@@ -158,7 +160,7 @@ public void onLoginSuccess(LoginSuccessEvent event) {
 
 ## 注意事项
 
-1. **签名密钥**：生产环境必须配置复杂的 `sign-secret`，禁止使用默认值
+1. **签名密钥与验签**：生产环境必须配置复杂的 `sign-secret`；`AuthenticateTokenFilter` 复用 `RequestSignatureVerifier` 校验时间戳窗口与签名，`userClaimService.beforeTokenVerify` 返回非成功 `ResponseData` 时直接写回 JSON 并短路拦截
 2. **Token 加密**：使用 AES 加密 Token 内容，密钥来自 `GlobalProperties.aesSecret`（core 模块），需在 `customizer.infra.global-properties` 下配置
-3. **并发安全**：`UserContextUtil` 使用 `ThreadLocal`，确保请求处理完成后清理
+3. **并发安全与依赖**：`UserContextUtil` 使用 `ThreadLocal`，确保请求处理完成后清理；本模块直接依赖 `spring-boot-starter-data-redis`（不再传递依赖 `ddf-common-redis`）
 4. **跨线程**：子线程无法继承父线程的 `ThreadLocal`，如需传递请手动处理

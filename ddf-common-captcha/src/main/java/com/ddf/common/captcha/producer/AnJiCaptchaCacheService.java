@@ -1,81 +1,61 @@
 package com.ddf.common.captcha.producer;
 
 import com.anji.captcha.service.CaptchaCacheService;
-import com.ddf.boot.common.redis.helper.RedisCommandHelper;
+import java.time.Duration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 /**
- * 滑块或点选文字验证码缓存实现
- * <p>https://github.com/anji-plus/captcha</p>
+ * AnJi 滑块/点选验证码缓存 SPI 适配器（统一使用 {@link StringRedisTemplate}，不再额外依赖第三套 Redis 客户端）。
  *
  * @author Snowball
  * @version 1.0
- * @since 2021/07/12 10:46
  */
 public class AnJiCaptchaCacheService implements CaptchaCacheService {
 
-    private final RedisCommandHelper redisCommandHelper;
+    private final StringRedisTemplate stringRedisTemplate;
 
     public AnJiCaptchaCacheService() {
-        redisCommandHelper = null;
+        this.stringRedisTemplate = null;
     }
 
-    public AnJiCaptchaCacheService(RedisCommandHelper redisCommandHelper) {
-        this.redisCommandHelper = redisCommandHelper;
+    public AnJiCaptchaCacheService(StringRedisTemplate stringRedisTemplate) {
+        this.stringRedisTemplate = stringRedisTemplate;
     }
 
-    /**
-     * 设置验证码过期时间
-     *
-     * @param key 目标键
-     * @param value 参数值
-     * @param expiresInSeconds 过期秒数
-     */
     @Override
     public void set(String key, String value, long expiresInSeconds) {
-        redisCommandHelper.set(key, value, expiresInSeconds);
+        requireRedisTemplate().opsForValue().set(key, value, Duration.ofSeconds(expiresInSeconds));
     }
 
-    /**
-     * @param key 目标键
-     */
     @Override
     public boolean exists(String key) {
-        return redisCommandHelper.hasKey(key);
+        return Boolean.TRUE.equals(requireRedisTemplate().hasKey(key));
     }
 
-    /**
-     * @param key 目标键
-     */
     @Override
     public void delete(String key) {
-        redisCommandHelper.delete(key);
+        requireRedisTemplate().delete(key);
     }
 
-    /**
-     * @param key 目标键
-     */
     @Override
     public String get(String key) {
-        return redisCommandHelper.get(key);
+        return requireRedisTemplate().opsForValue().get(key);
     }
 
-    /**
-     * @param key 目标键
-     * @param val 参数
-     */
     @Override
     public Long increment(String key, long val) {
-        return redisCommandHelper.incrBy(key, val);
+        return requireRedisTemplate().opsForValue().increment(key, val);
     }
 
-    /**
-     * 缓存类型-local/redis/memcache/..
-     * 通过 java SPI 机制，接入方可自定义实现类
-     *
-     * @return 类型
-     */
     @Override
     public String type() {
         return "redis";
+    }
+
+    private StringRedisTemplate requireRedisTemplate() {
+        if (stringRedisTemplate == null) {
+            throw new IllegalStateException("AnJiCaptchaCacheService 未配置 StringRedisTemplate，请检查 Redis 配置");
+        }
+        return stringRedisTemplate;
     }
 }

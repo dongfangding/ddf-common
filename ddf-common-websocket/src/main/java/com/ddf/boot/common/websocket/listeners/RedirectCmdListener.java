@@ -2,12 +2,13 @@ package com.ddf.boot.common.websocket.listeners;
 
 import com.ddf.boot.common.api.util.JsonUtil;
 import com.ddf.boot.common.websocket.constant.WebsocketConst;
-import com.ddf.boot.common.websocket.helper.WebsocketSessionStorage;
+import com.ddf.boot.common.websocket.helper.PendingRequestTracker;
 import com.ddf.boot.common.websocket.model.MessageRequest;
 import com.ddf.boot.common.websocket.model.MessageResponse;
 import com.ddf.boot.common.websocket.service.WsMessageService;
 import java.nio.charset.StandardCharsets;
-import lombok.RequiredArgsConstructor;
+import java.util.Objects;
+import java.util.concurrent.Executor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.redis.connection.Message;
@@ -20,44 +21,67 @@ import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
  * @since 2019/8/27 15:18
  */
 @Slf4j
-@RequiredArgsConstructor
 public class RedirectCmdListener extends MessageListenerAdapter {
 
     private final WsMessageService wsMessageService;
+    private final PendingRequestTracker pendingRequestTracker;
+    private final Executor redirectExecutor;
 
-    /**
-     * 由于websocket的session不支持外部存储，所以都存储在连接的那台机器上；
-     * <p>
-     * 当发现目标在本地不存在，但是在表中存在且在线时，就说明连接到了另外一台机器上，收到请求的机器就会进行请求转发，然后获取消息
-     * 返还给原始请求
-     * <p>
-     * 当然也可以采用nginx代理， 用nginx将一致性hash将固定请求直接打到固定的机器上
-     *
-     * @param message 消息内容
-     * @param pattern 匹配表达式
-     * @see #handleListenerException
-     */
+    public RedirectCmdListener(WsMessageService wsMessageService, PendingRequestTracker pendingRequestTracker,
+            Executor redirectExecutor) {
+        this.wsMessageService = Objects.requireNonNull(wsMessageService, "wsMessageService must not be null");
+        this.pendingRequestTracker = Objects.requireNonNull(pendingRequestTracker,
+                "pendingRequestTracker must not be null");
+        this.redirectExecutor = Objects.requireNonNull(redirectExecutor, "redirectExecutor must not be null");
+    }
+
     @Override
     public void onMessage(Message message, byte[] pattern) {
-        log.info("====================指令转发收到消息: {}==================",
-                new String(message.getBody(), StandardCharsets.UTF_8));
+        if (message == null || message.getChannel() == null || message.getBody() == null) {
+            log.warn("收到无效的 Redis 订阅消息，忽略处理");
+            return;
+        }
+        String payload = new String(message.getBody(), StandardCharsets.UTF_8);
         String channel = new String(message.getChannel(), StandardCharsets.UTF_8);
+        log.info("====================指令转发收到消息: {}==================", payload);
         if (WebsocketConst.REDIRECT_CMD_TOPIC.equals(channel)) {
-            wsMessageService.executeCmd(JsonUtil.toBean(message.getBody(), MessageRequest.class));
+            MessageRequest<?> messageRequest;
+            try {
+                messageRequest = JsonUtil.toBean(message.getBody(), MessageRequest.class);
+            } catch (Exception e) {
+                log.error("反序列化转发指令消息失败，payload={}", payload, e);
+                return;
+            }
+            if (messageRequest == null) {
+                log.error("转发指令消息为空，不能处理....");
+                return;
+            }
+            redirectExecutor.execute(() -> {
+                try {
+                    wsMessageService.executeCmd(messageRequest);
+                } catch (Exception e) {
+                    log.error("异步执行转发指令失败, request={}", messageRequest, e);
+                }
+            });
         } else if (WebsocketConst.RETURN_MESSAGE_TOPIC.equals(channel)) {
-            log.info("收到转发后的指令回传数据, {}", new String(message.getBody(), StandardCharsets.UTF_8));
-            MessageResponse<?> messageResponse = JsonUtil.toBean(message.getBody(), MessageResponse.class);
+            log.info("收到转发后的指令回传数据, {}", payload);
+            MessageResponse<?> messageResponse;
+            try {
+                messageResponse = JsonUtil.toBean(message.getBody(), MessageResponse.class);
+            } catch (Exception e) {
+                log.error("反序列化指令回传数据失败，payload={}", payload, e);
+                return;
+            }
             if (messageResponse == null) {
                 log.error("返回数据为空，不能处理....");
                 return;
             }
             String requestId = messageResponse.getRequestId();
-            if (StringUtils.isNotBlank(requestId) && WebsocketSessionStorage.getRequestConnectResponseMap().containsKey(
-                    requestId)) {
+            if (StringUtils.isNotBlank(requestId) && pendingRequestTracker.hasPending(requestId)) {
                 log.info("指令回传数据本机能够处理，填充响应....");
-                WebsocketSessionStorage.putResponse(requestId, messageResponse);
+                pendingRequestTracker.complete(requestId, messageResponse);
             } else {
-                log.info("指定回传数据本机不能处理！");
+                log.info("指令回传数据本机不能处理！");
             }
         }
     }
