@@ -55,13 +55,7 @@ replay_pid*
 
 ### claude code /cursor ,避免层级过深，忽略一些团队的规范定义
 **/.claude/settings.local.json
-# Added by code-review-graph
-.code-review-graph/
 .codex/settings-snowball-local.xml
 .m2-local/
-.claude/skills/debug-issue
-.claude/skills/explore-codebase
-.claude/skills/refactor-safely
-.claude/skills/review-changes
 .playwright-mcp/
 .gitlab-token

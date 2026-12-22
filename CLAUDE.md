@@ -123,30 +123,3 @@ responseData.requireSuccess();                               // 调用方强制�
 ## 模块级文档
 
 每个子模块根目录都有自己的 `CLAUDE.md`，记录其核心类、配置示例、注意事项。**修改某模块前先读对应文件**，避免重复探索。
-
-## MCP Tools: code-review-graph
-
-**本项目已构建知识图谱**（约 4067 节点 / 25562 边 / 718 文件）。**探索代码前优先使用 code-review-graph 工具**，而非 Grep / Glob / Read —— 图谱更快、token 更省，并能给出 Grep 无法覆盖的结构信息（调用者、依赖、测试覆盖）。
-
-### 何时优先使用图谱
-
-- **探索代码**：`semantic_search_nodes` / `query_graph` 而非 Grep
-- **影响分析**：`get_impact_radius` 而非手工追 import
-- **代码评审**：`detect_changes` + `get_review_context` 而非整文件读
-- **关系查询**：`query_graph` pattern=`callers_of` / `callees_of` / `imports_of` / `tests_for`
-- **架构概览**：`get_architecture_overview` + `list_communities`
-
-只有当图谱无法覆盖时才回退到 Grep / Glob / Read。图谱由 `.claude/settings.json` 的 PostToolUse hook 增量更新。
-
-### 关键工具速查
-
-| 工具                          | 何时使用                                       |
-|-----------------------------|--------------------------------------------|
-| `detect_changes`            | 评审改动 —— 给出风险评分                             |
-| `get_review_context`        | 评审需要源码片段 —— token 友好                       |
-| `get_impact_radius`         | 衡量改动的爆炸半径                                  |
-| `get_affected_flows`        | 找受影响的执行路径                                  |
-| `query_graph`               | 追 callers / callees / imports / tests / 依赖 |
-| `semantic_search_nodes`     | 按名字 / 关键词找函数或类                             |
-| `get_architecture_overview` | 看高层架构                                      |
-| `refactor_tool`             | 规划重命名、找死代码                                 |
