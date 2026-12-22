@@ -9,6 +9,7 @@ target/
 *.iws
 *.iml
 *.ipr
+out/
 
 ### Eclipse ###
 .apt_generated
@@ -53,7 +54,7 @@ replay_pid*
 
 
 ### claude code /cursor ,避免层级过深，忽略一些团队的规范定义
-.claude/settings.local.json
+**/.claude/settings.local.json
 # Added by code-review-graph
 .code-review-graph/
 .codex/settings-snowball-local.xml
