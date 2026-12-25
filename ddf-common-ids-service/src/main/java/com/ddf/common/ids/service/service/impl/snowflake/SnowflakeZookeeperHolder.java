@@ -63,8 +63,8 @@ public class SnowflakeZookeeperHolder {
         this.connectionString = idsProperties.getZkAddress();
         this.PREFIX_ZK_PATH = "/snowflake/" + idsProperties.getName();
         String safeName = sanitizeFileName(idsProperties.getName());
-        this.PROP_PATH = System.getProperty("java.io.tmpdir") + File.separator + safeName
-                + File.separator + "leafconf" + File.separator + "{port}" + File.separator + "workerID.properties";
+        this.PROP_PATH = System.getProperty("java.io.tmpdir") + File.separator + safeName + File.separator + "leafconf"
+                + File.separator + "{port}" + File.separator + "workerID.properties";
         this.PATH_FOREVER = PREFIX_ZK_PATH + "/forever";
     }
 

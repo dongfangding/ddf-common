@@ -12,13 +12,13 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-ids-service` solves **"globally unique, high-throughput, extensible ID generation in distributed systems"**.
 
-| Scenario             | Typical Problem                                        | What This Module Provides                                                 |
-|----------------------|--------------------------------------------------------|---------------------------------------------------------------------------|
-| Distributed PKs      | Sharded databases cannot rely on auto-increment IDs    | Lock-free 64-bit trend-increasing Snowflake IDs                           |
-| Order / serial IDs   | Need strictly increasing, readable IDs per business    | DB segment mode (double-buffer async preload isolated by `biz_tag`)       |
-| Bulk imports/writes  | Per-record ID generation creates overhead              | `getSnowflakeIds` / `getSegmentIds` (up to `10,000` per batch)            |
-| Hybrid IDs           | Need both a Snowflake ID and a business sequence ID    | `getMultiId` / `getMultiIds` composite API                                |
-| Ops diagnostics      | Need to inspect timestamp/node or segment buffer state | `decodeSnowflakeId` + `getSegmentCache` / `getDb`                         |
+| Scenario            | Typical Problem                                        | What This Module Provides                                           |
+|---------------------|--------------------------------------------------------|---------------------------------------------------------------------|
+| Distributed PKs     | Sharded databases cannot rely on auto-increment IDs    | Lock-free 64-bit trend-increasing Snowflake IDs                     |
+| Order / serial IDs  | Need strictly increasing, readable IDs per business    | DB segment mode (double-buffer async preload isolated by `biz_tag`) |
+| Bulk imports/writes | Per-record ID generation creates overhead              | `getSnowflakeIds` / `getSegmentIds` (up to `10,000` per batch)      |
+| Hybrid IDs          | Need both a Snowflake ID and a business sequence ID    | `getMultiId` / `getMultiIds` composite API                          |
+| Ops diagnostics     | Need to inspect timestamp/node or segment buffer state | `decodeSnowflakeId` + `getSegmentCache` / `getDb`                   |
 
 ---
 
@@ -173,11 +173,11 @@ public class CustomPrefixIDGen implements IDGen {
 
 ## 6. Interplay with Other Modules
 
-| Module                          | How They Cooperate                                                               |
-|---------------------------------|----------------------------------------------------------------------------------|
-| `ddf-common-core`               | Provides core utilities and exception support                                    |
-| `ddf-common-data-mysql-starter` | Provides the Spring `DataSource` consumed by `IDAllocDaoImpl` in segment mode    |
-| `ddf-common-api`                | Supplies `BusinessException`                                                     |
+| Module                          | How They Cooperate                                                            |
+|---------------------------------|-------------------------------------------------------------------------------|
+| `ddf-common-core`               | Provides core utilities and exception support                                 |
+| `ddf-common-data-mysql-starter` | Provides the Spring `DataSource` consumed by `IDAllocDaoImpl` in segment mode |
+| `ddf-common-api`                | Supplies `BusinessException`                                                  |
 
 ---
 

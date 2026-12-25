@@ -55,14 +55,16 @@ public class IdsServiceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(WorkerIdAssigner.class)
-    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, name = "snowflake-enable", havingValue = "true")
+    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, name = "snowflake-enable",
+            havingValue = "true")
     public WorkerIdAssigner workerIdAssigner() {
         return new ZkWorkerIdAssigner(idsProperties);
     }
 
     @Bean(initMethod = "init")
     @ConditionalOnMissingBean(SnowflakeIDGenImpl.class)
-    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, name = "snowflake-enable", havingValue = "true")
+    @ConditionalOnProperty(prefix = IdsProperties.IDS_PROPERTIES_PREFIX, name = "snowflake-enable",
+            havingValue = "true")
     public SnowflakeIDGenImpl snowflakeIDGen(WorkerIdAssigner workerIdAssigner) {
         return new SnowflakeIDGenImpl(idsProperties, workerIdAssigner);
     }

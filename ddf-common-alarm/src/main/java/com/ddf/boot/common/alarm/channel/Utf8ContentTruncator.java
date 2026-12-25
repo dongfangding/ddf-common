@@ -44,7 +44,7 @@ final class Utf8ContentTruncator {
     /**
      * 按最大 UTF-8 字节数安全截断文本，绝不拆分 UTF-16 代理对。
      *
-     * @param text     原始文本
+     * @param text 原始文本
      * @param maxBytes 允许的最大 UTF-8 字节数
      * @return 截断后的文本（UTF-8 字节数保证 {@code <= maxBytes}）
      */

@@ -72,10 +72,8 @@ public class AuthenticateTokenFilter implements HandlerInterceptor {
      * 兼容旧版 5 参构造器，使用默认的 {@link RequestSignatureVerifier} 与 {@link LocalIdGenerator}。
      */
     public AuthenticateTokenFilter(UserClaimService userClaimService,
-            TokenCustomizeCheckService tokenCustomizeCheckService,
-            AuthenticationProperties authenticateProperties,
-            TokenGenerator tokenGenerator,
-            @Nullable ApplicationEventPublisher applicationEventPublisher) {
+            TokenCustomizeCheckService tokenCustomizeCheckService, AuthenticationProperties authenticateProperties,
+            TokenGenerator tokenGenerator, @Nullable ApplicationEventPublisher applicationEventPublisher) {
         this(userClaimService, tokenCustomizeCheckService, authenticateProperties, tokenGenerator,
                 applicationEventPublisher, new RequestSignatureVerifier(), LocalIdGenerator.defaultInstance());
     }
@@ -94,12 +92,9 @@ public class AuthenticateTokenFilter implements HandlerInterceptor {
      */
     @Autowired
     public AuthenticateTokenFilter(UserClaimService userClaimService,
-            TokenCustomizeCheckService tokenCustomizeCheckService,
-            AuthenticationProperties authenticateProperties,
-            TokenGenerator tokenGenerator,
-            @Nullable ApplicationEventPublisher applicationEventPublisher,
-            @Nullable RequestSignatureVerifier signatureVerifier,
-            @Nullable LocalIdGenerator localIdGenerator) {
+            TokenCustomizeCheckService tokenCustomizeCheckService, AuthenticationProperties authenticateProperties,
+            TokenGenerator tokenGenerator, @Nullable ApplicationEventPublisher applicationEventPublisher,
+            @Nullable RequestSignatureVerifier signatureVerifier, @Nullable LocalIdGenerator localIdGenerator) {
         this.userClaimService = userClaimService;
         this.tokenCustomizeCheckService = tokenCustomizeCheckService;
         this.authenticateProperties = authenticateProperties;
@@ -134,8 +129,8 @@ public class AuthenticateTokenFilter implements HandlerInterceptor {
         }
 
         // token 校验前置钩子：若返回失败则直接写回响应并短路
-        ResponseData<Object> beforeResult = userClaimService.beforeTokenVerify(
-                request, response, clientHeaderMap, customizeHeaderMap);
+        ResponseData<Object> beforeResult = userClaimService.beforeTokenVerify(request, response, clientHeaderMap,
+                customizeHeaderMap);
         if (Objects.nonNull(beforeResult) && !beforeResult.isSuccess()) {
             WebUtil.writerJson(response, JsonUtil.toJson(beforeResult));
             return false;
@@ -165,8 +160,8 @@ public class AuthenticateTokenFilter implements HandlerInterceptor {
 
         // 重放校验（统一委派 RequestSignatureVerifier）
         final long nonce = parseNonce(request.getHeader(RequestHeaderEnum.NONCE.getName()));
-        final int diffMinute = Objects.requireNonNullElse(
-                authenticateProperties.getTimeForceCheckDiffMinute(), DEFAULT_TIME_FORCE_CHECK_DIFF_MINUTE);
+        final int diffMinute = Objects.requireNonNullElse(authenticateProperties.getTimeForceCheckDiffMinute(),
+                DEFAULT_TIME_FORCE_CHECK_DIFF_MINUTE);
         final Duration skew = Duration.ofMinutes(diffMinute);
         signatureVerifier.verifyTimestamp(nonce, skew);
 
@@ -206,9 +201,9 @@ public class AuthenticateTokenFilter implements HandlerInterceptor {
             } catch (InvalidMediaTypeException e) {
                 throw new BusinessException(BaseErrorCallbackCode.ILLEGAL_REQUEST);
             }
-            isJsonContentType = !mediaType.isWildcardType() && !mediaType.isWildcardSubtype()
-                    && (MediaType.APPLICATION_JSON.equalsTypeAndSubtype(mediaType)
-                            || mediaType.getSubtype().endsWith("+json"));
+            isJsonContentType = !mediaType.isWildcardType() && !mediaType.isWildcardSubtype() && (
+                    MediaType.APPLICATION_JSON.equalsTypeAndSubtype(mediaType) || mediaType.getSubtype().endsWith(
+                            "+json"));
         }
         if (isJsonContentType) {
             final String body = WebUtil.readBody(request);
@@ -260,8 +255,8 @@ public class AuthenticateTokenFilter implements HandlerInterceptor {
     private UserClaim checkAndParseAuthInfo(HttpServletRequest request, String tokenHeader) {
         String tokenPrefix = authenticateProperties.getTokenPrefix();
         String token = tokenHeader;
-        if (StringUtils.isNotBlank(tokenPrefix) && StringUtils.isNotBlank(tokenHeader)
-                && tokenHeader.startsWith(tokenPrefix)) {
+        if (StringUtils.isNotBlank(tokenPrefix) && StringUtils.isNotBlank(tokenHeader) && tokenHeader.startsWith(
+                tokenPrefix)) {
             token = tokenHeader.substring(tokenPrefix.length());
         }
 
@@ -295,8 +290,8 @@ public class AuthenticateTokenFilter implements HandlerInterceptor {
 
     private Map<String, String> resolveServerHeaders(HttpServletRequest request, UserClaim userClaim, String clientIp) {
         Map<String, String> serverHeaderMap = new HashMap<>();
-        String userOrImei = Objects.nonNull(userClaim) ? userClaim.getUserId()
-                : request.getHeader(RequestHeaderEnum.IMEI.getName());
+        String userOrImei = Objects.nonNull(userClaim) ? userClaim.getUserId() : request.getHeader(
+                RequestHeaderEnum.IMEI.getName());
         serverHeaderMap.put(RequestHeaderEnum.CLIENT_IP_FROM_GATEWAY.getName(), clientIp);
         serverHeaderMap.put(RequestHeaderEnum.USER_ID_FROM_GATEWAY.getName(), userOrImei);
         serverHeaderMap.put(RequestHeaderEnum.IS_GATEWAY_DISPATCH.getName(),

@@ -19,7 +19,7 @@ public interface AlarmChannel {
     /**
      * 指定告警场景与路由键下该渠道是否启用。
      *
-     * @param scene    告警场景
+     * @param scene 告警场景
      * @param routeKey 可选路由键（CODE_EXCEPTION 场景为空时默认回退为应用名；BIZ_RESOURCE 场景为空时不回退应用名，直接使用默认 bizResource 配置）
      * @return 是否启用
      */

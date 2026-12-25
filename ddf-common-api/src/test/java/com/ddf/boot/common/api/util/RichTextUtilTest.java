@@ -1,11 +1,11 @@
 package com.ddf.boot.common.api.util;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import java.util.List;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * RichTextUtil 测试类
@@ -17,8 +17,7 @@ class RichTextUtilTest {
     void shouldReconstructOriginalContent() {
         final List<RichText> result = RichTextUtil.build("abab ab", "ab", "b");
 
-        assertThat(result.stream().map(RichText::getContent).collect(Collectors.joining()))
-                .isEqualTo("abab ab");
+        assertThat(result.stream().map(RichText::getContent).collect(Collectors.joining())).isEqualTo("abab ab");
     }
 
     @Test
@@ -26,8 +25,8 @@ class RichTextUtilTest {
     void shouldHighlightEveryOccurrence() {
         final List<RichText> result = RichTextUtil.build("aXaXa", "X");
 
-        assertThat(result).filteredOn(r -> RichTextUtil.TYPE_HIGHLIGHT.equals(r.getType()))
-                .extracting(RichText::getContent).containsExactly("X", "X");
+        assertThat(result).filteredOn(r -> RichTextUtil.TYPE_HIGHLIGHT.equals(r.getType())).extracting(
+                RichText::getContent).containsExactly("X", "X");
     }
 
     @Test
@@ -35,8 +34,8 @@ class RichTextUtilTest {
     void longerKeywordShouldWinAtSameStart() {
         final List<RichText> result = RichTextUtil.build("abcd", "abc", "abcd");
 
-        assertThat(result).filteredOn(r -> RichTextUtil.TYPE_HIGHLIGHT.equals(r.getType()))
-                .extracting(RichText::getContent).containsExactly("abcd");
+        assertThat(result).filteredOn(r -> RichTextUtil.TYPE_HIGHLIGHT.equals(r.getType())).extracting(
+                RichText::getContent).containsExactly("abcd");
         assertThat(result.stream().map(RichText::getContent).collect(Collectors.joining())).isEqualTo("abcd");
     }
 
@@ -46,8 +45,8 @@ class RichTextUtilTest {
         final List<RichText> result = RichTextUtil.build("aaaa", "aa", "aaa");
 
         assertThat(result.stream().map(RichText::getContent).collect(Collectors.joining())).isEqualTo("aaaa");
-        assertThat(result).filteredOn(r -> RichTextUtil.TYPE_HIGHLIGHT.equals(r.getType()))
-                .extracting(RichText::getContent).containsExactly("aaa");
+        assertThat(result).filteredOn(r -> RichTextUtil.TYPE_HIGHLIGHT.equals(r.getType())).extracting(
+                RichText::getContent).containsExactly("aaa");
     }
 
     @Test
@@ -66,8 +65,9 @@ class RichTextUtilTest {
         final List<RichText> result = RichTextUtil.buildWithColor("a-b", "#111111", "#222222", "b");
 
         assertThat(result).filteredOn(r -> RichTextUtil.TYPE_TEXT.equals(r.getType()))
-                .extracting(RichText::getColor).containsOnly("#111111");
-        assertThat(result).filteredOn(r -> RichTextUtil.TYPE_HIGHLIGHT.equals(r.getType()))
-                .extracting(RichText::getColor).containsOnly("#222222");
+                .extracting(RichText::getColor)
+                .containsOnly("#111111");
+        assertThat(result).filteredOn(r -> RichTextUtil.TYPE_HIGHLIGHT.equals(r.getType())).extracting(
+                RichText::getColor).containsOnly("#222222");
     }
 }

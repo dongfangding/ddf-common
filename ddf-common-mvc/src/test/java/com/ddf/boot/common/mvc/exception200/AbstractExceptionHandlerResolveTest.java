@@ -127,17 +127,17 @@ class AbstractExceptionHandlerResolveTest {
                 return ResponseData.failure("CUSTOM_CODE", "from-constructor-processor");
             }
         };
-        GlobalExceptionProcessor customProcessor = new GlobalExceptionProcessor(
-                new GlobalProperties(), new I18nMessageResolver(new StaticMessageSource()), customMapping, null, null);
-        GlobalExceptionProcessor springDefaultProcessor = new GlobalExceptionProcessor(
-                new GlobalProperties(), new I18nMessageResolver(new StaticMessageSource()), null, null, null);
+        GlobalExceptionProcessor customProcessor = new GlobalExceptionProcessor(new GlobalProperties(),
+                new I18nMessageResolver(new StaticMessageSource()), customMapping, null, null);
+        GlobalExceptionProcessor springDefaultProcessor = new GlobalExceptionProcessor(new GlobalProperties(),
+                new I18nMessageResolver(new StaticMessageSource()), null, null, null);
 
         AbstractExceptionHandler handler = new AbstractExceptionHandler(customProcessor) {
         };
         handler.setGlobalExceptionProcessor(springDefaultProcessor);
 
-        ResponseData<?> response = handler.handlerException(
-                new RuntimeException("boom"), new MockHttpServletRequest("GET", "/test"), new MockHttpServletResponse());
+        ResponseData<?> response = handler.handlerException(new RuntimeException("boom"),
+                new MockHttpServletRequest("GET", "/test"), new MockHttpServletResponse());
         assertEquals("CUSTOM_CODE", response.getCode());
         assertEquals("from-constructor-processor", response.getMessage());
     }
@@ -145,25 +145,22 @@ class AbstractExceptionHandlerResolveTest {
     @Test
     @DisplayName("无参构造子类应支持通过 setter 注入默认 GlobalExceptionProcessor")
     void shouldAcceptSetterInjectionWhenUsingNoArgConstructor() {
-        GlobalExceptionProcessor defaultProcessor = new GlobalExceptionProcessor(
-                new GlobalProperties(), new I18nMessageResolver(new StaticMessageSource()), null, null, null);
+        GlobalExceptionProcessor defaultProcessor = new GlobalExceptionProcessor(new GlobalProperties(),
+                new I18nMessageResolver(new StaticMessageSource()), null, null, null);
         AbstractExceptionHandler handler = new AbstractExceptionHandler() {
         };
         handler.setGlobalExceptionProcessor(defaultProcessor);
 
-        ResponseData<?> response = handler.handlerException(
-                new IllegalArgumentException("bad"), new MockHttpServletRequest("GET", "/test"),
-                new MockHttpServletResponse());
+        ResponseData<?> response = handler.handlerException(new IllegalArgumentException("bad"),
+                new MockHttpServletRequest("GET", "/test"), new MockHttpServletResponse());
         assertEquals(BaseErrorCallbackCode.BAD_REQUEST.getCode(), response.getCode());
     }
 
     @Test
     @DisplayName("isMaskErrorDetails 为 true 时必须屏蔽 formatParams 与 extra 避免内部信息泄露")
     void shouldStripFormatParamsAndExtraWhenMaskErrorDetailsIsTrue() {
-        BaseException exception = new BaseException(
-                Map.of("sql", "select * from secret"),
-                BaseErrorCallbackCode.FILL_PARAM_DEMO,
-                "internal-host", "secret-token") {
+        BaseException exception = new BaseException(Map.of("sql", "select * from secret"),
+                BaseErrorCallbackCode.FILL_PARAM_DEMO, "internal-host", "secret-token") {
             @Override
             public BaseCallbackCode defaultCallback() {
                 return BaseErrorCallbackCode.SERVER_ERROR;
@@ -175,8 +172,8 @@ class AbstractExceptionHandlerResolveTest {
             }
         };
 
-        AbstractExceptionHandler.ExceptionResolveResult result =
-                AbstractExceptionHandler.resolveExceptionMessage(exception, null);
+        AbstractExceptionHandler.ExceptionResolveResult result = AbstractExceptionHandler.resolveExceptionMessage(
+                exception, null);
 
         assertEquals(BaseErrorCallbackCode.SERVER_ERROR.getCode(), result.exceptionCode());
         assertEquals(BaseErrorCallbackCode.SERVER_ERROR.getBizMessage(), result.formatDefaultMessage());
@@ -185,15 +182,17 @@ class AbstractExceptionHandlerResolveTest {
     }
 
     @Test
-    @DisplayName("BaseException 无 callbackCode 时标记 defaultMessageAlreadyFormatted 为 true，有 callbackCode 时为 false")
+    @DisplayName(
+            "BaseException 无 callbackCode 时标记 defaultMessageAlreadyFormatted 为 true，有 callbackCode 时为 false")
     void shouldMarkDefaultMessageAlreadyFormattedOnlyWhenUsingDescriptionFallback() {
         AbstractExceptionHandler.ExceptionResolveResult rawResult = AbstractExceptionHandler.resolveExceptionMessage(
                 new BusinessException("E_CUSTOM", "Order {0} failed", "100"), null);
         assertTrue(rawResult.defaultMessageAlreadyFormatted());
         assertEquals("Order 100 failed", rawResult.formatDefaultMessage());
 
-        AbstractExceptionHandler.ExceptionResolveResult callbackResult = AbstractExceptionHandler.resolveExceptionMessage(
-                new BusinessException(BaseErrorCallbackCode.FILL_PARAM_DEMO, "粉刷匠", "强"), null);
+        AbstractExceptionHandler.ExceptionResolveResult callbackResult =
+                AbstractExceptionHandler.resolveExceptionMessage(
+                        new BusinessException(BaseErrorCallbackCode.FILL_PARAM_DEMO, "粉刷匠", "强"), null);
         assertFalse(callbackResult.defaultMessageAlreadyFormatted());
         assertEquals(BaseErrorCallbackCode.FILL_PARAM_DEMO.getBizMessage(), callbackResult.formatDefaultMessage());
     }
@@ -201,8 +200,8 @@ class AbstractExceptionHandlerResolveTest {
     @Test
     @DisplayName("setGlobalExceptionProcessor 应为 protected 且使用强依赖 @Autowired")
     void shouldDeclareProtectedRequiredAutowiredSetter() throws NoSuchMethodException {
-        Method setter = AbstractExceptionHandler.class.getDeclaredMethod(
-                "setGlobalExceptionProcessor", GlobalExceptionProcessor.class);
+        Method setter = AbstractExceptionHandler.class.getDeclaredMethod("setGlobalExceptionProcessor",
+                GlobalExceptionProcessor.class);
         assertTrue(Modifier.isProtected(setter.getModifiers()));
         Autowired autowired = setter.getAnnotation(Autowired.class);
         assertNotNull(autowired);

@@ -13,12 +13,12 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-captcha` solves **"anti-bot protection and human verification for sensitive actions"**.
 
-| Scenario                          | Typical Problem                                        | What This Module Provides                                                  |
-|-----------------------------------|--------------------------------------------------------|----------------------------------------------------------------------------|
-| Login / Registration              | Credential stuffing, bulk bot sign-ups                 | `TEXT` character / `MATH` expression captchas                              |
-| Before SMS / email sending        | Bots draining SMS quotas                               | `PIC_SLIDE` jigsaw slider / `CLICK_WORDS` behavioral captchas              |
-| Replay defense on business submit | Frontend pass replayed against downstream submit APIs  | `check()` issues a one-time token + `serverSecondCheck()` consumes it atomically |
-| Single-node / Redis-less setups   | Local tests or lightweight apps don't want Redis       | Built-in `cache-type: local` bounded in-memory `LocalCaptchaStorage`       |
+| Scenario                          | Typical Problem                                       | What This Module Provides                                                        |
+|-----------------------------------|-------------------------------------------------------|----------------------------------------------------------------------------------|
+| Login / Registration              | Credential stuffing, bulk bot sign-ups                | `TEXT` character / `MATH` expression captchas                                    |
+| Before SMS / email sending        | Bots draining SMS quotas                              | `PIC_SLIDE` jigsaw slider / `CLICK_WORDS` behavioral captchas                    |
+| Replay defense on business submit | Frontend pass replayed against downstream submit APIs | `check()` issues a one-time token + `serverSecondCheck()` consumes it atomically |
+| Single-node / Redis-less setups   | Local tests or lightweight apps don't want Redis      | Built-in `cache-type: local` bounded in-memory `LocalCaptchaStorage`             |
 
 ---
 
@@ -182,11 +182,11 @@ public class CaptchaAuditListener {
 
 ## 6. Interplay with Other Modules
 
-| Module             | How They Cooperate                                                                                           |
-|--------------------|--------------------------------------------------------------------------------------------------------------|
+| Module             | How They Cooperate                                                                                                                 |
+|--------------------|------------------------------------------------------------------------------------------------------------------------------------|
 | `ddf-common-api`   | Defines `CaptchaType`, `CaptchaRequest`, `CaptchaCheckRequest`, `CaptchaSecondCheckRequest`, `CaptchaResult`, `CaptchaCheckResult` |
-| `ddf-common-core`  | Supplies `LocalIdGenerator` for generating captcha IDs and second-check verification tokens                  |
-| `ddf-common-redis` | Supplies `RedisTemplateHelper` for atomic Lua answer/token consumption when `cache-type: redis`              |
+| `ddf-common-core`  | Supplies `LocalIdGenerator` for generating captcha IDs and second-check verification tokens                                        |
+| `ddf-common-redis` | Supplies `RedisTemplateHelper` for atomic Lua answer/token consumption when `cache-type: redis`                                    |
 
 ---
 

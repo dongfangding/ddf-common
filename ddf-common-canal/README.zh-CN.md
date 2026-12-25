@@ -10,12 +10,12 @@
 
 `ddf-common-canal` 解决的是 **「收到 Canal 推送的 `FlatMessage` 后，如何按表名解耦分发到不同业务处理器并避免单表慢消费阻塞全局」** 问题。
 
-| 场景       | 典型问题                          | 模块提供的能力                                           |
-|----------|-------------------------------|---------------------------------------------------|
-| 多表监听解耦   | 消费者入口堆砌大量 `if/else` 判断表名      | `CanalMessageDispatcher` 自动扫描全部 `CanalMessageHandler` Bean 并缓存表名路由 |
-| 强类型反序列化  | `FlatMessage` 的 `old`/`data` 均为 `Map<String, String>` | 自动按 `getEntityClass()` 将变更前后数据转为强类型 `List<T>`     |
-| 业务线程池隔离  | 慢表处理阻塞同一 MQ/Canal 消费线程        | 每个 `CanalMessageHandler` 可通过 `getExecutor()` 返回独立线程池 |
-| 心跳/事务消息容错 | `table == null` 的控制消息引发 NPE   | `findHandler` 显式判空并安全跳过                           |
+| 场景        | 典型问题                                                  | 模块提供的能力                                                            |
+|-----------|-------------------------------------------------------|--------------------------------------------------------------------|
+| 多表监听解耦    | 消费者入口堆砌大量 `if/else` 判断表名                              | `CanalMessageDispatcher` 自动扫描全部 `CanalMessageHandler` Bean 并缓存表名路由 |
+| 强类型反序列化   | `FlatMessage` 的 `old`/`data` 均为 `Map<String, String>` | 自动按 `getEntityClass()` 将变更前后数据转为强类型 `List<T>`                      |
+| 业务线程池隔离   | 慢表处理阻塞同一 MQ/Canal 消费线程                                | 每个 `CanalMessageHandler` 可通过 `getExecutor()` 返回独立线程池               |
+| 心跳/事务消息容错 | `table == null` 的控制消息引发 NPE                           | `findHandler` 显式判空并安全跳过                                            |
 
 > **模块边界**：本模块不包含 Canal Server TCP 客户端连接器，也**无自定义 Spring Boot 配置属性**；业务工程通常通过 RocketMQ / Kafka / Canal Client 接收到 `com.alibaba.otter.canal.protocol.FlatMessage` 后，调用 `canalMessageDispatcher.dispatch(flatMessage)` 进行分发。
 
@@ -96,11 +96,11 @@ public class CanalMqConsumer {
 
 ## 5. 与其他模块协作
 
-| 模块                    | 协作方式                                         |
-|-----------------------|----------------------------------------------|
-| `ddf-common-rocketmq` | 配合 Canal Server 投递至 RocketMQ 的场景作为消费端分发入口   |
-| `ddf-common-redis`    | 数据变更后清理或刷新 Redis 缓存                          |
-| `ddf-common-es`       | 数据变更后同步更新 Elasticsearch 文档                    |
+| 模块                    | 协作方式                                      |
+|-----------------------|-------------------------------------------|
+| `ddf-common-rocketmq` | 配合 Canal Server 投递至 RocketMQ 的场景作为消费端分发入口 |
+| `ddf-common-redis`    | 数据变更后清理或刷新 Redis 缓存                       |
+| `ddf-common-es`       | 数据变更后同步更新 Elasticsearch 文档                |
 
 ---
 

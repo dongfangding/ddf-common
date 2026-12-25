@@ -39,21 +39,20 @@ class GovernanceAutoConfigurationTest {
     @Test
     void shouldCreateMultiMailSenderManagerWhenEnabled() {
         contextRunner.withPropertyValues("customizer.governance.multi-mail.enabled=true",
-                        // 含点号的 app_source 需要中括号写法才能正确绑定
-                        "customizer.governance.multi-mail.sources.[app.web].host=smtp.example.com",
-                        "customizer.governance.multi-mail.sources.[app.web].username=app@example.com",
-                        "customizer.governance.multi-mail.sources.[app.web].password=secret",
-                        "customizer.governance.multi-mail.sources.[app.web].properties.from=app@example.com").run(
-                context -> {
-                    assertThat(context).hasSingleBean(MultiMailSenderManager.class);
-                    MultiMailSenderManager manager = context.getBean(MultiMailSenderManager.class);
-                    // 配置正确绑定：含点号的 app_source 通过中括号写法进入 sources
-                    assertThat(manager.getSender("app.web")).isNotNull();
-                    assertThat(manager.getFrom("app.web")).isEqualTo("app@example.com");
-                    // 未配置的 app_source 返回 null，不抛异常
-                    assertThat(manager.getSender("not.configured")).isNull();
-                    assertThat(manager.getSender(null)).isNull();
-                });
+                // 含点号的 app_source 需要中括号写法才能正确绑定
+                "customizer.governance.multi-mail.sources.[app.web].host=smtp.example.com",
+                "customizer.governance.multi-mail.sources.[app.web].username=app@example.com",
+                "customizer.governance.multi-mail.sources.[app.web].password=secret",
+                "customizer.governance.multi-mail.sources.[app.web].properties.from=app@example.com").run(context -> {
+            assertThat(context).hasSingleBean(MultiMailSenderManager.class);
+            MultiMailSenderManager manager = context.getBean(MultiMailSenderManager.class);
+            // 配置正确绑定：含点号的 app_source 通过中括号写法进入 sources
+            assertThat(manager.getSender("app.web")).isNotNull();
+            assertThat(manager.getFrom("app.web")).isEqualTo("app@example.com");
+            // 未配置的 app_source 返回 null，不抛异常
+            assertThat(manager.getSender("not.configured")).isNull();
+            assertThat(manager.getSender(null)).isNull();
+        });
     }
 
     @Test
@@ -79,6 +78,7 @@ class GovernanceAutoConfigurationTest {
             return new MailProperties();
         }
     }
+
 
     @Configuration(proxyBeanMethods = false)
     static class MultiMailCustomConfiguration {

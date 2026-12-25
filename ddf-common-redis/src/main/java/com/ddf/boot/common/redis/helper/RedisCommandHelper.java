@@ -1687,7 +1687,7 @@ public class RedisCommandHelper {
         return resultMap;
     }
 
-/**
+    /**
      * 批量zscore 去除不存在的值
      *
      * @param key
@@ -1717,7 +1717,7 @@ public class RedisCommandHelper {
         return scoreMap;
     }
 
-/**
+    /**
      * 批量zCard
      */
     public Map<String, Long> batchZSize(List<String> keys) {
@@ -1725,7 +1725,7 @@ public class RedisCommandHelper {
         return batchZCard(keys);
     }
 
-private Long parseLong(String value) {
+    private Long parseLong(String value) {
         try {
             // 脚本已保证输出整数格式，BigDecimal 解析顺带兼容科学计数法等边缘形式，解析失败应暴露而非静默返回 0
             return new BigDecimal(value).longValue();
@@ -1734,7 +1734,7 @@ private Long parseLong(String value) {
         }
     }
 
-/**
+    /**
      * 添加元素,有序集合是按照元素的score值由小到大排列, 当不存在时才添加成功
      *
      * @param key
@@ -1745,7 +1745,7 @@ private Long parseLong(String value) {
         return redisTemplate.opsForZSet().addIfAbsent(key, value, score);
     }
 
-/**
+    /**
      * 原子获取两个 ZSET 的总分和差值。
      * <p>
      * <b>集群部署注意</b>：脚本同时访问 firstKey 与 secondKey，Redis Cluster 要求多 key 处于同一 slot，

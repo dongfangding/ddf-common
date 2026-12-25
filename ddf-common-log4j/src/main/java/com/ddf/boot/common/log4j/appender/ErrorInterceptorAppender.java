@@ -83,9 +83,8 @@ public class ErrorInterceptorAppender extends AbstractAppender {
         this.publishReadySupplier = ErrorInterceptorAppender::isSpringContextActive;
     }
 
-    ErrorInterceptorAppender(String name, Layout<? extends Serializable> layout,
-            Consumer<LogErrorEvent> eventConsumer, Supplier<String> applicationNameSupplier,
-            Supplier<String> hostSupplier) {
+    ErrorInterceptorAppender(String name, Layout<? extends Serializable> layout, Consumer<LogErrorEvent> eventConsumer,
+            Supplier<String> applicationNameSupplier, Supplier<String> hostSupplier) {
         this(name, null, layout, eventConsumer, applicationNameSupplier, hostSupplier, () -> true);
     }
 
@@ -107,8 +106,8 @@ public class ErrorInterceptorAppender extends AbstractAppender {
 
     @Override
     public void append(LogEvent event) {
-        if (event == null || event.getLevel() == null || Level.OFF.equals(event.getLevel())
-                || !event.getLevel().isMoreSpecificThan(Level.ERROR)) {
+        if (event == null || event.getLevel() == null || Level.OFF.equals(event.getLevel()) || !event.getLevel()
+                .isMoreSpecificThan(Level.ERROR)) {
             return;
         }
         if (Boolean.TRUE.equals(PUBLISHING.get())) {
@@ -136,8 +135,8 @@ public class ErrorInterceptorAppender extends AbstractAppender {
             if (isSuppressedMessage(formattedMessage)) {
                 return;
             }
-            final long epochSeconds = event.getInstant() != null ? event.getInstant().getEpochSecond()
-                    : System.currentTimeMillis() / 1000;
+            final long epochSeconds = event.getInstant() != null ? event.getInstant().getEpochSecond() :
+                    System.currentTimeMillis() / 1000;
             final LogErrorEventPayload payload = LogErrorEventPayload.builder()
                     .applicationName(safeGet(applicationNameSupplier))
                     .host(safeGet(hostSupplier))
@@ -170,10 +169,8 @@ public class ErrorInterceptorAppender extends AbstractAppender {
      * @return 构造完成的 Appender；名称为空时返回 {@code null}
      */
     @PluginFactory
-    public static ErrorInterceptorAppender createAppender(
-            @PluginAttribute("name") String name,
-            @PluginElement("Filter") Filter filter,
-            @PluginElement("Layout") Layout<? extends Serializable> layout) {
+    public static ErrorInterceptorAppender createAppender(@PluginAttribute("name") String name,
+            @PluginElement("Filter") Filter filter, @PluginElement("Layout") Layout<? extends Serializable> layout) {
         if (name == null || name.isBlank()) {
             LOGGER.error("ErrorInterceptorAppender 缺少必填的 name 属性");
             return null;
@@ -182,16 +179,15 @@ public class ErrorInterceptorAppender extends AbstractAppender {
     }
 
     private static boolean isAlarmDispatchingContext(LogEvent event) {
-        return event.getContextData() != null
-                && Boolean.TRUE.toString().equals(event.getContextData().getValue(ALARM_DISPATCHING_MDC_KEY));
+        return event.getContextData() != null && Boolean.TRUE.toString().equals(
+                event.getContextData().getValue(ALARM_DISPATCHING_MDC_KEY));
     }
 
     private static boolean isSuppressedLogger(String loggerName) {
         if (loggerName == null) {
             return false;
         }
-        return ALARM_FILE_LOGGER_NAME.equals(loggerName)
-                || loggerName.startsWith(ALARM_LOGGER_PREFIX)
+        return ALARM_FILE_LOGGER_NAME.equals(loggerName) || loggerName.startsWith(ALARM_LOGGER_PREFIX)
                 || loggerName.startsWith(LOG4J_LOGGER_PREFIX);
     }
 
@@ -199,8 +195,8 @@ public class ErrorInterceptorAppender extends AbstractAppender {
         if (formattedMessage == null) {
             return false;
         }
-        return formattedMessage.contains(GLOBAL_EXCEPTION_LOG_MARKER)
-                || formattedMessage.contains(GLOBAL_ALARM_EXCEPTION_LOG_MARKER);
+        return formattedMessage.contains(GLOBAL_EXCEPTION_LOG_MARKER) || formattedMessage.contains(
+                GLOBAL_ALARM_EXCEPTION_LOG_MARKER);
     }
 
     static boolean isSpringContextActive() {
@@ -223,8 +219,7 @@ public class ErrorInterceptorAppender extends AbstractAppender {
 
     String resolveApplicationName() {
         final ApplicationContext context = SpringContextHolder.getApplicationContext();
-        return resolveApplicationName(isSpringContextActive(context), () -> lookupApplicationName(
-                context,
+        return resolveApplicationName(isSpringContextActive(context), () -> lookupApplicationName(context,
                 () -> SpringContextHolder.getBeanWithStatic(EnvironmentHelper.class)));
     }
 

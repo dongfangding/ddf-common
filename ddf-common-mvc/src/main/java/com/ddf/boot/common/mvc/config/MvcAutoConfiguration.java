@@ -62,8 +62,7 @@ public class MvcAutoConfiguration {
             ApplicationEventPublisher applicationEventPublisher) {
         return new GlobalExceptionProcessor(globalProperties, i18nMessageResolver,
                 resolveUniqueBean(exceptionHandlerMappingProvider, "ExceptionHandlerMapping", () -> null),
-                environmentHelperProvider.getIfAvailable(),
-                applicationEventPublisher);
+                environmentHelperProvider.getIfAvailable(), applicationEventPublisher);
     }
 
     @Bean

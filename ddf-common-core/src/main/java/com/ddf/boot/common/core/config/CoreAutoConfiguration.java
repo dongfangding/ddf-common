@@ -79,8 +79,7 @@ public class CoreAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(TokenGenerator.class)
-    public TokenGenerator tokenGenerator(GlobalCrypto globalCrypto,
-            ObjectProvider<TokenCache> tokenCacheProvider,
+    public TokenGenerator tokenGenerator(GlobalCrypto globalCrypto, ObjectProvider<TokenCache> tokenCacheProvider,
             ObjectProvider<ApplicationEventPublisher> eventPublisherProvider) {
         return new DefaultTokenGenerator(globalCrypto, tokenCacheProvider.getIfAvailable(),
                 eventPublisherProvider.getIfAvailable());

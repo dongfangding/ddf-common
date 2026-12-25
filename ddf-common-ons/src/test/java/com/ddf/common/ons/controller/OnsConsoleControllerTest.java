@@ -22,22 +22,18 @@ class OnsConsoleControllerTest {
     @Test
     @DisplayName("非 Web MQ 应用上下文应安全跳过 OnsConsoleController")
     void shouldSkipControllerInNonWebApplicationContext() {
-        new ApplicationContextRunner()
-                .withUserConfiguration(OnsConsoleController.class)
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).doesNotHaveBean(OnsConsoleController.class);
-                });
+        new ApplicationContextRunner().withUserConfiguration(OnsConsoleController.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(OnsConsoleController.class);
+        });
     }
 
     @Test
     @DisplayName("Web 应用上下文应正常注册 OnsConsoleController")
     void shouldRegisterControllerInWebApplicationContext() {
-        new WebApplicationContextRunner()
-                .withUserConfiguration(OnsConsoleController.class)
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).hasSingleBean(OnsConsoleController.class);
-                });
+        new WebApplicationContextRunner().withUserConfiguration(OnsConsoleController.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(OnsConsoleController.class);
+        });
     }
 }

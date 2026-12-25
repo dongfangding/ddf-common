@@ -15,14 +15,14 @@ English · [简体中文](./README.zh-CN.md)
 `ddf-common-mvc` is the **glue and governance layer** for the web tier. All cross-cutting concerns
 shared by controllers live here, so business code can focus purely on endpoint logic.
 
-| Category                        | Typical Problem                                                                        | What the Module Provides                                              |
-|---------------------------------|----------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| Global exception handling       | Hand-written try-catch in every controller, inconsistent formats                       | `GlobalExceptionProcessor` + `AbstractExceptionHandler` map to `ResponseData` |
-| Multiple request-body reads     | Signature verification needs to read the body first, then the framework reads it again | `CachingRequestBodyFilter` wraps with `ContentCachingRequestWrapper`  |
-| Access logging + slow endpoints | Need to log every endpoint's params, result, and elapsed time; alert on timeout        | `@EnableLogAspect` enables AOP logging and slow-event callbacks       |
-| Permission-menu scanning        | Need to auto-collect all `@PermissionMenu` annotations to build an RBAC menu tree      | `PermissionMenuScanner` scans `@PermissionMenu` on controllers        |
-| Request tamper protection       | Open-gateway integration needs signature verification                                  | `RequestSignAspect` auto-verifies `@RequestSign` endpoints            |
-| Custom argument resolution      | Same parameter needs to support multiple content-type parsers                          | `MultiArgumentResolver` / `QueryParamArgumentResolver`                |
+| Category                        | Typical Problem                                                                        | What the Module Provides                                                                 |
+|---------------------------------|----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| Global exception handling       | Hand-written try-catch in every controller, inconsistent formats                       | `GlobalExceptionProcessor` + `AbstractExceptionHandler` map to `ResponseData`            |
+| Multiple request-body reads     | Signature verification needs to read the body first, then the framework reads it again | `CachingRequestBodyFilter` wraps with `ContentCachingRequestWrapper`                     |
+| Access logging + slow endpoints | Need to log every endpoint's params, result, and elapsed time; alert on timeout        | `@EnableLogAspect` enables AOP logging and slow-event callbacks                          |
+| Permission-menu scanning        | Need to auto-collect all `@PermissionMenu` annotations to build an RBAC menu tree      | `PermissionMenuScanner` scans `@PermissionMenu` on controllers                           |
+| Request tamper protection       | Open-gateway integration needs signature verification                                  | `RequestSignAspect` auto-verifies `@RequestSign` endpoints                               |
+| Custom argument resolution      | Same parameter needs to support multiple content-type parsers                          | `MultiArgumentResolver` / `QueryParamArgumentResolver`                                   |
 | i18n error messages             | Error messages should be returned in the client's language                             | `I18nMessageResolver` + `GlobalExceptionProcessor` resolve Locale from `language` header |
 
 > ⚠️ Database connection pools, Druid, and similar infrastructure have been moved to
@@ -249,13 +249,13 @@ public void onGlobalException(GlobalExceptionEvent event) {
 
 ## 6. Interplay with Other Modules
 
-| Module                      | How They Cooperate                                                                                                               |
-|-----------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| `ddf-common-api`            | Exception taxonomy (`BaseException` / `ResponseData`), signing interface (`BaseSign`), request-header enum (`RequestHeaderEnum`) |
+| Module                      | How They Cooperate                                                                                                                               |
+|-----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`            | Exception taxonomy (`BaseException` / `ResponseData`), signing interface (`BaseSign`), request-header enum (`RequestHeaderEnum`)                 |
 | `ddf-common-core`           | Reuses `GlobalProperties` (ignored log exception classes, `sign-secret`), `RequestSignatureVerifier`, `EnvironmentHelper`, `SpringContextHolder` |
-| `ddf-common-authentication` | Auth exceptions (`UnauthorizedException` / `AccessDeniedException`) are uniformly wrapped by the global handler                  |
-| `ddf-common-limit`          | Rate-limit interceptor exceptions are caught and wrapped by the global handler                                                   |
-| `ddf-common-starter-web`    | This module is the web-layer core of that starter                                                                                |
+| `ddf-common-authentication` | Auth exceptions (`UnauthorizedException` / `AccessDeniedException`) are uniformly wrapped by the global handler                                  |
+| `ddf-common-limit`          | Rate-limit interceptor exceptions are caught and wrapped by the global handler                                                                   |
+| `ddf-common-starter-web`    | This module is the web-layer core of that starter                                                                                                |
 
 ---
 

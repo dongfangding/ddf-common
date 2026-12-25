@@ -94,8 +94,7 @@ public class SnowflakeIDGenImpl implements IDGen, DisposableBean {
         }
         Preconditions.checkArgument(timeGen() > twepoch, "Snowflake not support twepoch gt currentTime");
         long assigned = workerIdAssigner.assignWorkerId();
-        Preconditions.checkArgument(assigned >= 0 && assigned <= MAX_WORKER_ID,
-                "workerID must gte 0 and lte 1023");
+        Preconditions.checkArgument(assigned >= 0 && assigned <= MAX_WORKER_ID, "workerID must gte 0 and lte 1023");
         this.workerId = assigned;
         this.initOK = true;
         return true;

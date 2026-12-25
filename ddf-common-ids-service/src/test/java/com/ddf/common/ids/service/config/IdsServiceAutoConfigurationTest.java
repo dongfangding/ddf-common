@@ -35,36 +35,31 @@ class IdsServiceAutoConfigurationTest {
         IdGenRegistry customRegistry = new IdGenRegistry(List.of());
         IdsApi customApi = mock(IdsApi.class);
 
-        new ApplicationContextRunner()
-                .withBean("customDao", IDAllocDao.class, () -> customDao)
-                .withBean("customSegment", SegmentIDGenImpl.class, () -> customSegment)
-                .withBean("customSnowflake", SnowflakeIDGenImpl.class, () -> customSnowflake)
-                .withBean("customRegistry", IdGenRegistry.class, () -> customRegistry)
-                .withBean("customApi", IdsApi.class, () -> customApi)
-                .withConfiguration(AutoConfigurations.of(IdsServiceAutoConfiguration.class))
-                .withPropertyValues(
-                        "customizer.infra.ids.segment-enable=true",
-                        "customizer.infra.ids.snowflake-enable=true")
-                .run(ctx -> {
-                    assertThat(ctx).hasNotFailed();
-                    assertThat(ctx.getBean(IDAllocDao.class)).isSameAs(customDao);
-                    assertThat(ctx.getBean(SegmentIDGenImpl.class)).isSameAs(customSegment);
-                    assertThat(ctx.getBean(SnowflakeIDGenImpl.class)).isSameAs(customSnowflake);
-                    assertThat(ctx.getBean(IdGenRegistry.class)).isSameAs(customRegistry);
-                    assertThat(ctx.getBean(IdsApi.class)).isSameAs(customApi);
-                });
+        new ApplicationContextRunner().withBean("customDao", IDAllocDao.class, () -> customDao).withBean(
+                "customSegment", SegmentIDGenImpl.class, () -> customSegment).withBean("customSnowflake",
+                SnowflakeIDGenImpl.class, () -> customSnowflake).withBean("customRegistry", IdGenRegistry.class,
+                () -> customRegistry).withBean("customApi", IdsApi.class, () -> customApi).withConfiguration(
+                AutoConfigurations.of(IdsServiceAutoConfiguration.class)).withPropertyValues(
+                "customizer.infra.ids.segment-enable=true", "customizer.infra.ids.snowflake-enable=true").run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBean(IDAllocDao.class)).isSameAs(customDao);
+            assertThat(ctx.getBean(SegmentIDGenImpl.class)).isSameAs(customSegment);
+            assertThat(ctx.getBean(SnowflakeIDGenImpl.class)).isSameAs(customSnowflake);
+            assertThat(ctx.getBean(IdGenRegistry.class)).isSameAs(customRegistry);
+            assertThat(ctx.getBean(IdsApi.class)).isSameAs(customApi);
+        });
     }
 
     @Test
     void shouldDeclareAutoConfigurationAfterDataSourceAndActivateOnKebabCaseProperties() {
         AutoConfiguration autoConfig = IdsServiceAutoConfiguration.class.getAnnotation(AutoConfiguration.class);
         assertThat(autoConfig).isNotNull();
-        assertThat(autoConfig.afterName()).contains("org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration");
+        assertThat(autoConfig.afterName()).contains(
+                "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration");
 
         // 默认不开启两个开关时，不创建 SegmentIDGenImpl 与 SnowflakeIDGenImpl
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(IdsServiceAutoConfiguration.class))
-                .run(ctx -> {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(IdsServiceAutoConfiguration.class)).run(
+                ctx -> {
                     assertThat(ctx).hasNotFailed();
                     assertThat(ctx).doesNotHaveBean(SegmentIDGenImpl.class);
                     assertThat(ctx).doesNotHaveBean(SnowflakeIDGenImpl.class);
@@ -75,12 +70,10 @@ class IdsServiceAutoConfigurationTest {
         IDAllocDao dao = mock(IDAllocDao.class);
         when(dao.getAllTags()).thenReturn(List.of("order"));
         WorkerIdAssigner assigner = () -> 9L;
-        new ApplicationContextRunner()
-                .withBean(IDAllocDao.class, () -> dao)
+        new ApplicationContextRunner().withBean(IDAllocDao.class, () -> dao)
                 .withBean(WorkerIdAssigner.class, () -> assigner)
                 .withConfiguration(AutoConfigurations.of(IdsServiceAutoConfiguration.class))
-                .withPropertyValues(
-                        "customizer.infra.ids.segment-enable=true",
+                .withPropertyValues("customizer.infra.ids.segment-enable=true",
                         "customizer.infra.ids.snowflake-enable=true",
                         "customizer.infra.ids.begin-timestamp=1600000000000")
                 .run(ctx -> {
@@ -95,16 +88,14 @@ class IdsServiceAutoConfigurationTest {
 
     @Test
     void idsApiShouldNotFailWhenMultipleSnowflakeBeansExistWithoutPrimary() {
-        new ApplicationContextRunner()
-                .withUserConfiguration(MultipleSnowflakeConfig.class)
-                .withConfiguration(AutoConfigurations.of(IdsServiceAutoConfiguration.class))
-                .run(ctx -> {
-                    assertThat(ctx).hasNotFailed();
-                    assertThat(ctx.getBeansOfType(SnowflakeIDGenImpl.class)).hasSize(2);
-                    assertThat(ctx).hasSingleBean(IdsApi.class);
-                    IdsApi api = ctx.getBean(IdsApi.class);
-                    assertThat(api.getSnowflakeId()).isNotBlank();
-                });
+        new ApplicationContextRunner().withUserConfiguration(MultipleSnowflakeConfig.class).withConfiguration(
+                AutoConfigurations.of(IdsServiceAutoConfiguration.class)).run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBeansOfType(SnowflakeIDGenImpl.class)).hasSize(2);
+            assertThat(ctx).hasSingleBean(IdsApi.class);
+            IdsApi api = ctx.getBean(IdsApi.class);
+            assertThat(api.getSnowflakeId()).isNotBlank();
+        });
     }
 
     @Configuration(proxyBeanMethods = false)

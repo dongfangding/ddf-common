@@ -97,9 +97,8 @@ class CmdDispatcherTest {
 
     @Test
     void shouldNotAnnotateDispatchWithTransactionalAndShouldRollbackOnlyStrategyTransaction() throws Exception {
-        assertThat(CmdDispatcher.class
-                .getMethod("dispatch", WebSocketSessionWrapper.class, AuthPrincipal.class, Message.class)
-                .isAnnotationPresent(Transactional.class)).isFalse();
+        assertThat(CmdDispatcher.class.getMethod("dispatch", WebSocketSessionWrapper.class, AuthPrincipal.class,
+                Message.class).isAnnotationPresent(Transactional.class)).isFalse();
 
         List<String> events = new ArrayList<>();
         RecordingTransactionManager txManager = new RecordingTransactionManager(events);
@@ -127,7 +126,8 @@ class CmdDispatcherTest {
 
         CmdDispatcher dispatcher = new CmdDispatcher(Map.of("TX_FAIL", failingStrategy), transferService,
                 sessionRegistry, tracker, txManager);
-        AuthPrincipal principal = AuthPrincipal.buildChannelPrincipal("ak-tx", "000000", AuthPrincipal.LoginType.DEVICE);
+        AuthPrincipal principal = AuthPrincipal.buildChannelPrincipal("ak-tx", "000000",
+                AuthPrincipal.LoginType.DEVICE);
         Message<String> req = new Message<>(Message.Type.REQUEST, "req-tx-fail", "CLIENT", "TX_FAIL", "v", "app");
 
         dispatcher.dispatch(new WebSocketSessionWrapper(), principal, req);
@@ -208,10 +208,10 @@ class CmdDispatcherTest {
         WsSessionRegistry sessionRegistry = mock(WsSessionRegistry.class);
         PendingRequestTracker tracker = new PendingRequestTracker(new WebSocketProperties());
 
-        doThrow(new RuntimeException("db down")).when(transferService)
-                .updateToComplete(any(), anyBoolean(), any(), any(), any());
-        doThrow(new SocketSendException("ws closed")).when(sessionRegistry)
-                .sendMessage(any(AuthPrincipal.class), any(Message.class));
+        doThrow(new RuntimeException("db down")).when(transferService).updateToComplete(any(), anyBoolean(), any(),
+                any(), any());
+        doThrow(new SocketSendException("ws closed")).when(sessionRegistry).sendMessage(any(AuthPrincipal.class),
+                any(Message.class));
 
         CmdStrategy failing = new CmdStrategy() {
             @Override
@@ -275,8 +275,8 @@ class CmdDispatcherTest {
     @Test
     void shouldStillSendReplyWhenUpdateToCompleteThrowsInSuccessBranch() {
         ChannelTransferService transferService = mock(ChannelTransferService.class);
-        doThrow(new RuntimeException("db timeout")).when(transferService)
-                .updateToComplete(any(), eq(true), isNull(), any(), any());
+        doThrow(new RuntimeException("db timeout")).when(transferService).updateToComplete(any(), eq(true), isNull(),
+                any(), any());
         WsSessionRegistry sessionRegistry = mock(WsSessionRegistry.class);
         PendingRequestTracker tracker = new PendingRequestTracker(new WebSocketProperties());
 
@@ -305,8 +305,8 @@ class CmdDispatcherTest {
     @Test
     void shouldIsolateUpdateToCompleteExceptionInClientMessageCodeExceptionBranch() {
         ChannelTransferService transferService = mock(ChannelTransferService.class);
-        doThrow(new RuntimeException("db timeout")).when(transferService)
-                .updateToComplete(any(), eq(false), any(), any(), isNull());
+        doThrow(new RuntimeException("db timeout")).when(transferService).updateToComplete(any(), eq(false), any(),
+                any(), isNull());
         WsSessionRegistry sessionRegistry = mock(WsSessionRegistry.class);
         PendingRequestTracker tracker = new PendingRequestTracker(new WebSocketProperties());
 

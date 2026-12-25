@@ -81,40 +81,38 @@ class CaptchaAutoConfigurationTest {
         when(defaultService.captchaType()).thenReturn(CaptchaTypeEnum.DEFAULT.getCodeValue());
 
         // 存在 default 实现时回退到 default
-        assertThat(CaptchaAutoConfiguration.resolveCaptchaService(
-                List.of(clickWordService, defaultService), CaptchaTypeEnum.BLOCKPUZZLE))
-                .isSameAs(defaultService);
+        assertThat(CaptchaAutoConfiguration.resolveCaptchaService(List.of(clickWordService, defaultService),
+                CaptchaTypeEnum.BLOCKPUZZLE)).isSameAs(defaultService);
 
         // 仅有 clickWord 且无 default 时不得误绑到 clickWord
-        assertThatThrownBy(() -> CaptchaAutoConfiguration.resolveCaptchaService(
-                List.of(clickWordService), CaptchaTypeEnum.BLOCKPUZZLE))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> CaptchaAutoConfiguration.resolveCaptchaService(List.of(clickWordService),
+                CaptchaTypeEnum.BLOCKPUZZLE)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void ajCaptchaAutoConfigurationShouldRunAfterRedisAutoConfigurationAndInitializeCacheBeforeService() {
         AutoConfiguration autoConfig = AjCaptchaAutoConfiguration.class.getAnnotation(AutoConfiguration.class);
         assertThat(autoConfig).isNotNull();
-        assertThat(autoConfig.afterName()).contains("org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration");
+        assertThat(autoConfig.afterName()).contains(
+                "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration");
         assertThat(AjCaptchaStorageAutoConfiguration.class.getAnnotation(AutoConfigureBefore.class)).isNull();
 
         CaptchaCacheService originalRedis = CaptchaServiceFactory.cacheService.get("redis");
         try {
             // 刻意清空 redis SPI 缓存，验证真实自动配置排序下先注册 AjCaptchaCacheService 再初始化 CaptchaService
             CaptchaServiceFactory.cacheService.remove("redis");
-            new ApplicationContextRunner()
-                    .withConfiguration(AutoConfigurations.of(AjCaptchaAutoConfiguration.class, RedisAutoConfiguration.class))
-                    .withBean(RedisConnectionFactory.class, () -> mock(RedisConnectionFactory.class))
-                    .withPropertyValues("aj.captcha.cache-type=redis")
-                    .run(ctx -> {
-                        assertThat(ctx).hasNotFailed();
-                        assertThat(ctx).hasSingleBean(StringRedisTemplate.class);
-                        assertThat(ctx).hasBean("AjCaptchaCacheService");
-                        assertThat(ctx).hasSingleBean(CaptchaCacheService.class);
-                        CaptchaCacheService registered = ctx.getBean("AjCaptchaCacheService", CaptchaCacheService.class);
-                        assertThat(CaptchaServiceFactory.cacheService.get("redis")).isSameAs(registered);
-                        assertThat(ctx.getBeansOfType(CaptchaService.class)).hasSize(2);
-                    });
+            new ApplicationContextRunner().withConfiguration(
+                    AutoConfigurations.of(AjCaptchaAutoConfiguration.class, RedisAutoConfiguration.class)).withBean(
+                    RedisConnectionFactory.class, () -> mock(RedisConnectionFactory.class)).withPropertyValues(
+                    "aj.captcha.cache-type=redis").run(ctx -> {
+                assertThat(ctx).hasNotFailed();
+                assertThat(ctx).hasSingleBean(StringRedisTemplate.class);
+                assertThat(ctx).hasBean("AjCaptchaCacheService");
+                assertThat(ctx).hasSingleBean(CaptchaCacheService.class);
+                CaptchaCacheService registered = ctx.getBean("AjCaptchaCacheService", CaptchaCacheService.class);
+                assertThat(CaptchaServiceFactory.cacheService.get("redis")).isSameAs(registered);
+                assertThat(ctx.getBeansOfType(CaptchaService.class)).hasSize(2);
+            });
         } finally {
             if (originalRedis == null) {
                 CaptchaServiceFactory.cacheService.remove("redis");
@@ -129,9 +127,9 @@ class CaptchaAutoConfigurationTest {
         CaptchaCacheService originalLocal = CaptchaServiceFactory.cacheService.get("local");
         CaptchaCacheService originalRedis = CaptchaServiceFactory.cacheService.get("redis");
         try {
-            ApplicationContextRunner runner = new ApplicationContextRunner()
-                    .withUserConfiguration(AjCaptchaStorageAutoConfiguration.class)
-                    .withBean(StringRedisTemplate.class, () -> mock(StringRedisTemplate.class));
+            ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(
+                    AjCaptchaStorageAutoConfiguration.class).withBean(StringRedisTemplate.class,
+                    () -> mock(StringRedisTemplate.class));
 
             runner.run(ctx -> {
                 assertThat(ctx).hasSingleBean(CaptchaCacheService.class);
@@ -140,11 +138,11 @@ class CaptchaAutoConfigurationTest {
                 assertThat(CaptchaServiceFactory.cacheService.get("local")).isSameAs(originalLocal);
             });
 
-            runner.withPropertyValues("aj.captcha.cache-type=local")
-                    .run(ctx -> assertThat(ctx).doesNotHaveBean(CaptchaCacheService.class));
+            runner.withPropertyValues("aj.captcha.cache-type=local").run(
+                    ctx -> assertThat(ctx).doesNotHaveBean(CaptchaCacheService.class));
 
-            runner.withPropertyValues("customizer.infra.captcha.cache-type=local")
-                    .run(ctx -> assertThat(ctx).doesNotHaveBean(CaptchaCacheService.class));
+            runner.withPropertyValues("customizer.infra.captcha.cache-type=local").run(
+                    ctx -> assertThat(ctx).doesNotHaveBean(CaptchaCacheService.class));
         } finally {
             if (originalRedis == null) {
                 CaptchaServiceFactory.cacheService.remove("redis");
@@ -161,8 +159,8 @@ class CaptchaAutoConfigurationTest {
 
     @Test
     void builtinHandlersShouldDeclareLowestPrecedenceAndPreferUnorderedCustomHandler() throws Exception {
-        for (String methodName : List.of("textCaptchaHandler", "mathCaptchaHandler",
-                "clickWordsCaptchaHandler", "picSlideCaptchaHandler")) {
+        for (String methodName : List.of("textCaptchaHandler", "mathCaptchaHandler", "clickWordsCaptchaHandler",
+                "picSlideCaptchaHandler")) {
             Method matched = null;
             for (Method method : CaptchaAutoConfiguration.class.getDeclaredMethods()) {
                 if (method.getName().equals(methodName)) {
@@ -177,9 +175,9 @@ class CaptchaAutoConfigurationTest {
         }
 
         // local 模式下无需任何 Redis Bean 即可启动，且未标注 @Order 的自定义 CaptchaHandler 优先于内置实现
-        new ApplicationContextRunner()
-                .withUserConfiguration(CustomTextHandlerConfig.class)
-                .withConfiguration(AutoConfigurations.of(AjCaptchaAutoConfiguration.class, CaptchaAutoConfiguration.class))
+        new ApplicationContextRunner().withUserConfiguration(CustomTextHandlerConfig.class)
+                .withConfiguration(
+                        AutoConfigurations.of(AjCaptchaAutoConfiguration.class, CaptchaAutoConfiguration.class))
                 .withPropertyValues("customizer.infra.captcha.cache-type=local")
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
@@ -187,7 +185,8 @@ class CaptchaAutoConfigurationTest {
                     assertThat(ctx.getBean(CaptchaStorage.class)).isInstanceOf(LocalCaptchaStorage.class);
                     assertThat(ctx).doesNotHaveBean(StringRedisTemplate.class);
                     CaptchaHelper helper = ctx.getBean(CaptchaHelper.class);
-                    CaptchaResult result = helper.generate(CaptchaRequest.builder().captchaType(CaptchaType.TEXT).build());
+                    CaptchaResult result = helper.generate(
+                            CaptchaRequest.builder().captchaType(CaptchaType.TEXT).build());
                     assertThat(result.getUuid()).isEqualTo("custom-text-uuid");
                 });
     }
@@ -198,27 +197,23 @@ class CaptchaAutoConfigurationTest {
         assertThat(autoConfig).isNotNull();
         assertThat(autoConfig.afterName()).contains(
                 "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
-                "com.ddf.boot.common.redis.config.RedisCustomizeAutoConfiguration"
-        );
+                "com.ddf.boot.common.redis.config.RedisCustomizeAutoConfiguration");
 
         CaptchaCacheService originalRedis = CaptchaServiceFactory.cacheService.get("redis");
         try {
             CaptchaServiceFactory.cacheService.remove("redis");
             // 刻意把 CaptchaAutoConfiguration 放在 RedisAutoConfiguration 之前，验证 @AutoConfiguration(afterName=...) 真实生效
-            new ApplicationContextRunner()
-                    .withConfiguration(AutoConfigurations.of(
-                            CaptchaAutoConfiguration.class,
-                            RedisAutoConfiguration.class,
-                            AjCaptchaAutoConfiguration.class))
-                    .withBean(RedisConnectionFactory.class, () -> mock(RedisConnectionFactory.class))
-                    .withBean(RedisTemplateHelper.class, () -> mock(RedisTemplateHelper.class))
-                    .run(ctx -> {
-                        assertThat(ctx).hasNotFailed();
-                        assertThat(ctx).hasSingleBean(StringRedisTemplate.class);
-                        assertThat(ctx).hasSingleBean(CaptchaStorage.class);
-                        assertThat(ctx.getBean(CaptchaStorage.class)).isInstanceOf(RedisCaptchaStorage.class);
-                        assertThat(ctx).hasSingleBean(CaptchaHelper.class);
-                    });
+            new ApplicationContextRunner().withConfiguration(
+                    AutoConfigurations.of(CaptchaAutoConfiguration.class, RedisAutoConfiguration.class,
+                            AjCaptchaAutoConfiguration.class)).withBean(RedisConnectionFactory.class,
+                    () -> mock(RedisConnectionFactory.class)).withBean(RedisTemplateHelper.class,
+                    () -> mock(RedisTemplateHelper.class)).run(ctx -> {
+                assertThat(ctx).hasNotFailed();
+                assertThat(ctx).hasSingleBean(StringRedisTemplate.class);
+                assertThat(ctx).hasSingleBean(CaptchaStorage.class);
+                assertThat(ctx.getBean(CaptchaStorage.class)).isInstanceOf(RedisCaptchaStorage.class);
+                assertThat(ctx).hasSingleBean(CaptchaHelper.class);
+            });
         } finally {
             if (originalRedis == null) {
                 CaptchaServiceFactory.cacheService.remove("redis");
@@ -251,12 +246,10 @@ class CaptchaAutoConfigurationTest {
         assertThat(built.getProperty("captcha.aes.status")).isEqualTo("true");
 
         // 完整上下文验证：即使 AjCaptchaAutoConfiguration 在前，customizer.infra.captcha.aj.type 仍正确生效
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(AjCaptchaAutoConfiguration.class, CaptchaAutoConfiguration.class))
-                .withPropertyValues(
-                        "customizer.infra.captcha.cache-type=local",
-                        "customizer.infra.captcha.aj.type=BLOCKPUZZLE"
-                )
+        new ApplicationContextRunner().withConfiguration(
+                        AutoConfigurations.of(AjCaptchaAutoConfiguration.class, CaptchaAutoConfiguration.class))
+                .withPropertyValues("customizer.infra.captcha.cache-type=local",
+                        "customizer.infra.captcha.aj.type=BLOCKPUZZLE")
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
                     CaptchaService primary = ctx.getBean("captchaService", CaptchaService.class);
@@ -268,9 +261,9 @@ class CaptchaAutoConfigurationTest {
         // 验证 @ConditionalOnMissingBean(name = "otherCaptchaService") 允许自定义覆盖而不触发 Bean 定义冲突
         CaptchaService customOther = mock(CaptchaService.class);
         when(customOther.captchaType()).thenReturn(CaptchaTypeEnum.DEFAULT.getCodeValue());
-        new ApplicationContextRunner()
-                .withBean("otherCaptchaService", CaptchaService.class, () -> customOther)
-                .withConfiguration(AutoConfigurations.of(AjCaptchaAutoConfiguration.class, CaptchaAutoConfiguration.class))
+        new ApplicationContextRunner().withBean("otherCaptchaService", CaptchaService.class, () -> customOther)
+                .withConfiguration(
+                        AutoConfigurations.of(AjCaptchaAutoConfiguration.class, CaptchaAutoConfiguration.class))
                 .withPropertyValues("customizer.infra.captcha.cache-type=local")
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();

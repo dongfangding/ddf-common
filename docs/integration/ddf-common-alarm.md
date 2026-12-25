@@ -4,17 +4,17 @@
 
 ## 核心能力
 
-| 能力      | 说明                                                | 关键类 / 入口                                                                    |
-|---------|---------------------------------------------------|-----------------------------------------------------------------------------|
-| 告警分发器   | 统一调度静默窗口判定、全渠道扇出、故障隔离与同步/异步投递                     | `dispatcher.AlarmDispatcher`                                                |
-| 告警渠道 SPI | 渠道适配器抽象，按 `AlarmScene` 与 `routeKey` 路由目标机器人       | `channel.AlarmChannel`                                                      |
-| 钉钉渠道    | 钉钉机器人（Markdown 渲染 + 机器人维度每日配额），支持加签               | `channel.DingTalkAlarmChannel`                                              |
-| Lark 渠道 | Lark 机器人（Post 富文本 / Interactive 卡片渲染），支持加签        | `channel.LarkAlarmChannel`                                                  |
-| 静默窗口    | 跨渠道前置去重防风暴（默认 Redis 5 分钟）                          | `channel.AlarmFrequencyControl` / `RedisAlarmFrequencyControl`              |
-| 渠道配额    | 单渠道周期总量限制（如钉钉每日限额，与静默窗口正交）                        | `channel.ChannelQuotaControl` / `RedisChannelQuotaControl`                  |
-| 结构化告警消息 | 不可变 `@Value @Builder` 载体（场景、级别、标题、概览、区块、去重键）     | `model.AlarmMessage` / `enums.AlarmScene` / `enums.AlarmLevel`              |
-| 自动告警监听器 | 监听 `GlobalExceptionEvent` / `LogErrorEvent` / 分表巡检 | `notify.CodeExceptionNotify` / `LogErrorNotify` / `TableNotifyImpl`         |
-| 配置属性    | 告警总开关/静默窗口/钉钉/Lark/异常告警过滤                         | `config.AlarmProperties` / `DingTalkProperties` / `LarkProperties` / `ExceptionAlarmProperties` |
+| 能力       | 说明                                                 | 关键类 / 入口                                                                                        |
+|----------|----------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| 告警分发器    | 统一调度静默窗口判定、全渠道扇出、故障隔离与同步/异步投递                      | `dispatcher.AlarmDispatcher`                                                                    |
+| 告警渠道 SPI | 渠道适配器抽象，按 `AlarmScene` 与 `routeKey` 路由目标机器人        | `channel.AlarmChannel`                                                                          |
+| 钉钉渠道     | 钉钉机器人（Markdown 渲染 + 机器人维度每日配额），支持加签                | `channel.DingTalkAlarmChannel`                                                                  |
+| Lark 渠道  | Lark 机器人（Post 富文本 / Interactive 卡片渲染），支持加签         | `channel.LarkAlarmChannel`                                                                      |
+| 静默窗口     | 跨渠道前置去重防风暴（默认 Redis 5 分钟）                          | `channel.AlarmFrequencyControl` / `RedisAlarmFrequencyControl`                                  |
+| 渠道配额     | 单渠道周期总量限制（如钉钉每日限额，与静默窗口正交）                         | `channel.ChannelQuotaControl` / `RedisChannelQuotaControl`                                      |
+| 结构化告警消息  | 不可变 `@Value @Builder` 载体（场景、级别、标题、概览、区块、去重键）       | `model.AlarmMessage` / `enums.AlarmScene` / `enums.AlarmLevel`                                  |
+| 自动告警监听器  | 监听 `GlobalExceptionEvent` / `LogErrorEvent` / 分表巡检 | `notify.CodeExceptionNotify` / `LogErrorNotify` / `TableNotifyImpl`                             |
+| 配置属性     | 告警总开关/静默窗口/钉钉/Lark/异常告警过滤                          | `config.AlarmProperties` / `DingTalkProperties` / `LarkProperties` / `ExceptionAlarmProperties` |
 
 ## 接入方式
 

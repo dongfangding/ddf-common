@@ -62,8 +62,9 @@ public class CaptchaHelper {
      * 按验证码类型路由至对应 {@link CaptchaHandler} 生成验证码。
      */
     public CaptchaResult generate(CaptchaRequest captchaRequest) {
-        CaptchaType type = (captchaRequest != null && captchaRequest.getCaptchaType() != null)
-                ? captchaRequest.getCaptchaType() : CaptchaType.MATH;
+        CaptchaType type =
+                (captchaRequest != null && captchaRequest.getCaptchaType() != null) ? captchaRequest.getCaptchaType() :
+                        CaptchaType.MATH;
         return requireHandler(type).generate();
     }
 
@@ -95,7 +96,8 @@ public class CaptchaHelper {
      * 服务端二次校验（原子校验并删除凭证防重放）。
      */
     public void serverSecondCheck(CaptchaSecondCheckRequest request) {
-        if (request == null || !captchaStorage.consumeVerification(request.getUuid(), request.getCaptchaVerification())) {
+        if (request == null || !captchaStorage.consumeVerification(request.getUuid(),
+                request.getCaptchaVerification())) {
             throw new BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING);
         }
     }
@@ -107,8 +109,8 @@ public class CaptchaHelper {
         if (token == null) {
             return null;
         }
-        String tokenKey = token.startsWith(CaptchaStorage.ANSWER_KEY_PREFIX)
-                ? token : captchaStorage.buildTokenKey(token);
+        String tokenKey = token.startsWith(CaptchaStorage.ANSWER_KEY_PREFIX) ? token : captchaStorage.buildTokenKey(
+                token);
         return captchaStorage.getAnswer(tokenKey);
     }
 

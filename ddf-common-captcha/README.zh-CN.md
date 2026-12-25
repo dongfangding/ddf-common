@@ -10,11 +10,11 @@
 
 `ddf-common-captcha` 解决的是 **「防机器人刷接口与高敏操作人机核验」** 问题。
 
-| 场景       | 典型问题                 | 模块提供的能力                                           |
-|----------|----------------------|---------------------------------------------------|
-| 登录 / 注册  | 暴力破解密码、批量恶意注册        | `TEXT` 字符 / `MATH` 数学表达式验证码                        |
-| 短信验证码前置  | 恶意刷短信通道产生费用          | `PIC_SLIDE` 滑块拼图 / `CLICK_WORDS` 点选文字行为验证码        |
-| 前后端分离防重放 | 一次前端通过后，业务提交被重放攻击    | `check()` 签发一次性凭证 + `serverSecondCheck()` 原子核销     |
+| 场景           | 典型问题                | 模块提供的能力                                              |
+|--------------|---------------------|------------------------------------------------------|
+| 登录 / 注册      | 暴力破解密码、批量恶意注册       | `TEXT` 字符 / `MATH` 数学表达式验证码                          |
+| 短信验证码前置      | 恶意刷短信通道产生费用         | `PIC_SLIDE` 滑块拼图 / `CLICK_WORDS` 点选文字行为验证码           |
+| 前后端分离防重放     | 一次前端通过后，业务提交被重放攻击   | `check()` 签发一次性凭证 + `serverSecondCheck()` 原子核销       |
 | 单机 / 无 Redis | 本地测试或轻服务不希望强绑 Redis | 内置 `cache-type: local` 有界内存存储（`LocalCaptchaStorage`） |
 
 ---
@@ -114,12 +114,12 @@ public ResponseData<LoginVO> login(@RequestBody @Validated LoginRequest request)
 
 ### 4.4 支持的验证码类型
 
-| 类型（`CaptchaType`） | 说明      | 底层引擎           | 校验输入（`CaptchaCheckRequest.verifyCode`） |
-|-------------------|---------|----------------|----------------------------------------|
-| `TEXT`            | 图形字符验证码 | Google Kaptcha | 用户输入的字符（不区分大小写）                        |
+| 类型（`CaptchaType`） | 说明       | 底层引擎           | 校验输入（`CaptchaCheckRequest.verifyCode`） |
+|-------------------|----------|----------------|----------------------------------------|
+| `TEXT`            | 图形字符验证码  | Google Kaptcha | 用户输入的字符（不区分大小写）                        |
 | `MATH`            | 数学表达式验证码 | Google Kaptcha | 算式计算结果                                 |
-| `PIC_SLIDE`       | 滑块拼图验证码 | AnJi-Plus      | 滑块坐标 `pointJson`                       |
-| `CLICK_WORDS`     | 文字点选验证码 | AnJi-Plus      | 点选坐标 `pointJson`                       |
+| `PIC_SLIDE`       | 滑块拼图验证码  | AnJi-Plus      | 滑块坐标 `pointJson`                       |
+| `CLICK_WORDS`     | 文字点选验证码  | AnJi-Plus      | 点选坐标 `pointJson`                       |
 
 ---
 
@@ -179,11 +179,11 @@ public class CaptchaAuditListener {
 
 ## 6. 与其他模块协作
 
-| 模块                | 协作方式                                                          |
-|-------------------|---------------------------------------------------------------|
-| `ddf-common-api`  | 定义 `CaptchaType`、`CaptchaRequest`、`CaptchaCheckRequest`、`CaptchaSecondCheckRequest`、`CaptchaResult`、`CaptchaCheckResult` |
-| `ddf-common-core` | 提供 `LocalIdGenerator` 生成唯一标识与二次校验凭证                           |
-| `ddf-common-redis` | `cache-type: redis` 时提供 `RedisTemplateHelper` 执行原子 Lua 核销脚本    |
+| 模块                 | 协作方式                                                                                                                     |
+|--------------------|--------------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`   | 定义 `CaptchaType`、`CaptchaRequest`、`CaptchaCheckRequest`、`CaptchaSecondCheckRequest`、`CaptchaResult`、`CaptchaCheckResult` |
+| `ddf-common-core`  | 提供 `LocalIdGenerator` 生成唯一标识与二次校验凭证                                                                                      |
+| `ddf-common-redis` | `cache-type: redis` 时提供 `RedisTemplateHelper` 执行原子 Lua 核销脚本                                                              |
 
 ---
 

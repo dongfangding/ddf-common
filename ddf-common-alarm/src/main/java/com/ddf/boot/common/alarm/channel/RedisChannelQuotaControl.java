@@ -49,8 +49,8 @@ public class RedisChannelQuotaControl implements ChannelQuotaControl {
         }
         String day = LocalDate.now(clock).format(YYYY_MM_DD);
         String redisKey = AlarmRedisKeyEnum.CHANNEL_DAILY_QUOTA.getKey(quotaKey, day);
-        AccessLimitResponse response = redisTemplateHelper.stringIncrWithLimit(
-                redisKey, 1L, (long) dailyLimit, AlarmRedisKeyEnum.CHANNEL_DAILY_QUOTA.getTtl().toSeconds());
+        AccessLimitResponse response = redisTemplateHelper.stringIncrWithLimit(redisKey, 1L, (long) dailyLimit,
+                AlarmRedisKeyEnum.CHANNEL_DAILY_QUOTA.getTtl().toSeconds());
         return response == null || !response.isLimited();
     }
 }

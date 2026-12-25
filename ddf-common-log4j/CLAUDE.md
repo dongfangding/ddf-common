@@ -6,9 +6,9 @@ Log4j2 日志配置与错误事件拦截模块，提供异步日志、日志级�
 
 ## 核心组件
 
-| 项 | 说明 |
-|---|---|
-| `log4j2_demo.xml` | Log4j2 异步与分级日志参考配置（含 `<ErrorInterceptor>` 与 `<Async name="AsyncError">` 示例） |
+| 项                                                             | 说明                                                                                         |
+|---------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| `log4j2_demo.xml`                                             | Log4j2 异步与分级日志参考配置（含 `<ErrorInterceptor>` 与 `<Async name="AsyncError">` 示例）                |
 | `com.ddf.boot.common.log4j.appender.ErrorInterceptorAppender` | Log4j2 `@Plugin(name = "ErrorInterceptor")`，拦截 `ERROR` 及以上（含 `FATAL`）日志并发布 `LogErrorEvent` |
 
 ## 使用说明

@@ -35,13 +35,11 @@ class RequestSignatureVerifierTest {
         assertThatCode(() -> verifier.verifyTimestamp(NOW - 60_000L, skew)).doesNotThrowAnyException();
         assertThatCode(() -> verifier.verifyTimestamp(NOW + 60_000L, skew)).doesNotThrowAnyException();
 
-        assertThatThrownBy(() -> verifier.verifyTimestamp(NOW - 60_001L, skew))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> verifier.verifyTimestamp(NOW - 60_001L, skew)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
 
-        assertThatThrownBy(() -> verifier.verifyTimestamp(NOW + 60_001L, skew))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> verifier.verifyTimestamp(NOW + 60_001L, skew)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
     }
@@ -50,14 +48,12 @@ class RequestSignatureVerifierTest {
     void parseAndVerifyTimestampShouldRejectBlankOrInvalidNumber() {
         assertThat(verifier.parseAndVerifyTimestamp(String.valueOf(NOW), Duration.ofSeconds(10))).isEqualTo(NOW);
 
-        assertThatThrownBy(() -> verifier.parseAndVerifyTimestamp("not-a-number", Duration.ofSeconds(10)))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
-        assertThatThrownBy(() -> verifier.parseAndVerifyTimestamp(" ", Duration.ofSeconds(10)))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
+        assertThatThrownBy(() -> verifier.parseAndVerifyTimestamp("not-a-number", Duration.ofSeconds(10))).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
+        assertThatThrownBy(() -> verifier.parseAndVerifyTimestamp(" ", Duration.ofSeconds(10))).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
     }
 
     @Test
@@ -67,17 +63,14 @@ class RequestSignatureVerifierTest {
         payload.put("orderId", "O-1");
         String sign = SignatureUtil.genSelfSignature(SECRET, payload);
 
-        assertThatCode(() -> verifier.verify(payload, sign, SECRET, NOW, Duration.ofSeconds(30)))
-                .doesNotThrowAnyException();
+        assertThatCode(
+                () -> verifier.verify(payload, sign, SECRET, NOW, Duration.ofSeconds(30))).doesNotThrowAnyException();
 
         payload.put("amount", 999);
-        assertThatThrownBy(() -> verifier.verify(payload, sign, SECRET, NOW, Duration.ofSeconds(30)))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        assertThatThrownBy(() -> verifier.verify(payload, sign, SECRET, NOW, Duration.ofSeconds(30))).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
 
-        assertThatThrownBy(() -> verifier.verifySignature(payload, sign, ""))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> verifier.verifySignature(payload, sign, "")).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
     }
@@ -118,8 +111,7 @@ class RequestSignatureVerifierTest {
 
         // 篡改嵌套 Map 字段应验签失败
         buyer.put("vip", false);
-        assertThatThrownBy(() -> verifier.verifySignature(payload, sign, SECRET))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> verifier.verifySignature(payload, sign, SECRET)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
 
@@ -127,8 +119,7 @@ class RequestSignatureVerifierTest {
         buyer.put("vip", true);
         assertThatCode(() -> verifier.verifySignature(payload, sign, SECRET)).doesNotThrowAnyException();
         item1.put("qty", 99);
-        assertThatThrownBy(() -> verifier.verifySignature(payload, sign, SECRET))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> verifier.verifySignature(payload, sign, SECRET)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
     }

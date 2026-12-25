@@ -10,12 +10,12 @@
 
 `ddf-common-script` 是面向开发与个人/团队离线数据整理的独立工具模块，**不注册任何 Spring Boot 自动配置**，也不纳入任何业务 starter。
 
-| 能力域                 | 核心组件                                                | 解决的问题                                                       |
-|---------------------|-----------------------------------------------------|-------------------------------------------------------------|
-| JavaFX 桌面「文件工具箱」   | `DedupApplication` / `Launcher`（6 个功能面板）            | 图形化完成文件去重、照片/监控视频归档、目录压缩、视频检测与 **iOS 媒体按月安全迁移**              |
-| CLI 文件归档与批量重命名     | `FileRestore`、`FileNamePrefixReplacer`              | 无 GUI 命令行批量按月归档、监控目录压缩、递归替换文件/类名前缀                          |
-| Excel 多语言 i18n 生成  | `ExcelLocalTranslatorHelper` / `...ToDeckApi`       | 基于 Apache POI 读取 `.xlsx` 翻译表并增量生成 `messages*.properties`     |
-| 本地中间件与日志参考模板       | `src/main/resources/middleware-compose/`、`log4j/`、`logback/` | 一键拉起本地 MySQL / Redis / Nacos / Mongo / ES / RocketMQ / MinIO 等 |
+| 能力域               | 核心组件                                                         | 解决的问题                                                          |
+|-------------------|--------------------------------------------------------------|----------------------------------------------------------------|
+| JavaFX 桌面「文件工具箱」  | `DedupApplication` / `Launcher`（6 个功能面板）                     | 图形化完成文件去重、照片/监控视频归档、目录压缩、视频检测与 **iOS 媒体按月安全迁移**                |
+| CLI 文件归档与批量重命名    | `FileRestore`、`FileNamePrefixReplacer`                       | 无 GUI 命令行批量按月归档、监控目录压缩、递归替换文件/类名前缀                             |
+| Excel 多语言 i18n 生成 | `ExcelLocalTranslatorHelper` / `...ToDeckApi`                | 基于 Apache POI 读取 `.xlsx` 翻译表并增量生成 `messages*.properties`       |
+| 本地中间件与日志参考模板      | `src/main/resources/middleware-compose/`、`log4j/`、`logback/` | 一键拉起本地 MySQL / Redis / Nacos / Mongo / ES / RocketMQ / MinIO 等 |
 
 > **注意**：本模块默认不在 Maven Central 发布集合中（见根 `pom.xml` 的 `excludeArtifacts`），仅用于本地构建、打包桌面程序或命令行运行，请勿作为线上业务服务依赖引入。
 
@@ -27,13 +27,13 @@
 
 主窗口左侧导航提供 **6 个功能面板**：
 
-| 导航面板      | UI 类                     | 核心服务 / 能力说明                                                                      |
-|-----------|--------------------------|------------------------------------------------------------------------------------|
-| 文件去重      | `ui.DedupPanel`          | `DedupService` / `DedupResult`：基于内容哈希扫描重复文件，按优先级保留主副本并支持安全清理                    |
-| 按拍摄时间归档   | `ui.PhotoArchivePanel`   | `FileRestore`：按照片/媒体拍摄或修改月份（`yyyyMM`）归档整理                                           |
-| 监控视频文件归档  | `ui.VideoArchivePanel`   | `FileRestore`：批量归档整理监控录像文件                                                          |
-| 监控录像目录压缩  | `ui.FolderCompressPanel` | `FileRestore`：归并压缩零散监控录像目录                                                          |
-| 视频目录检测    | `ui.VideoDetectPanel`    | 检测视频目录异常文件与结构完整性                                                                   |
+| 导航面板         | UI 类                     | 核心服务 / 能力说明                                                                    |
+|--------------|--------------------------|--------------------------------------------------------------------------------|
+| 文件去重         | `ui.DedupPanel`          | `DedupService` / `DedupResult`：基于内容哈希扫描重复文件，按优先级保留主副本并支持安全清理                   |
+| 按拍摄时间归档      | `ui.PhotoArchivePanel`   | `FileRestore`：按照片/媒体拍摄或修改月份（`yyyyMM`）归档整理                                      |
+| 监控视频文件归档     | `ui.VideoArchivePanel`   | `FileRestore`：批量归档整理监控录像文件                                                     |
+| 监控录像目录压缩     | `ui.FolderCompressPanel` | `FileRestore`：归并压缩零散监控录像目录                                                     |
+| 视频目录检测       | `ui.VideoDetectPanel`    | 检测视频目录异常文件与结构完整性                                                               |
 | **iOS 迁移专用** | `ui.IosMigrationPanel`   | `IosMigrationService`：按修改时间与媒体类型（图片/视频）扫描预览 → 按月复制迁移 → 校验目标物理文件与字节大小一致后批量删除源文件 |
 
 辅助服务：`SafeMoveService`（移动文件后校验目标落盘存在）。

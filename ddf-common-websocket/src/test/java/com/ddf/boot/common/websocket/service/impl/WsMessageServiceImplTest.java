@@ -117,20 +117,16 @@ class WsMessageServiceImplTest {
         WsSessionRegistry sessionRegistry = mock(WsSessionRegistry.class);
         when(sessionRegistry.get(principal)).thenReturn(null);
         // Redis 存在陈旧记录指向本机
-        when(sessionRegistry.findRemoteSession(principal)).thenReturn(new WebSocketSessionWrapper(principal, null,
-                WebSocketSessionWrapper.STATUS_ON_LINE, false, 1000L, localAddress, "127.0.0.1"));
+        when(sessionRegistry.findRemoteSession(principal)).thenReturn(
+                new WebSocketSessionWrapper(principal, null, WebSocketSessionWrapper.STATUS_ON_LINE, false, 1000L,
+                        localAddress, "127.0.0.1"));
 
         PendingRequestTracker tracker = new PendingRequestTracker(new WebSocketProperties());
         WsMessageServiceImpl service = new WsMessageServiceImpl(Optional.empty(), redisTemplate, env,
                 mock(ThreadPoolTaskExecutor.class), List.of(), sessionRegistry, tracker);
 
-        MessageRequest<String> request = new MessageRequest<String>()
-                .toSingle()
-                .setCmd("SELF_CHECK")
-                .setAccessKeyId("dev-self")
-                .setAuthCode("000000")
-                .setLoginType(AuthPrincipal.LoginType.DEVICE)
-                .setAsync(false);
+        MessageRequest<String> request = new MessageRequest<String>().toSingle().setCmd("SELF_CHECK").setAccessKeyId(
+                "dev-self").setAuthCode("000000").setLoginType(AuthPrincipal.LoginType.DEVICE).setAsync(false);
 
         MessageResponse<Object> response = service.executeCmd(request);
 
@@ -156,8 +152,7 @@ class WsMessageServiceImplTest {
 
         Message<String> innerMessage = new Message<>(Message.Type.REQUEST, "req-redirect-offline", "SERVER", "PING",
                 "hi", "app");
-        MessageRequest<String> request = new MessageRequest<String>()
-                .toSingle()
+        MessageRequest<String> request = new MessageRequest<String>().toSingle()
                 .setCmd("PING")
                 .setLoginType(AuthPrincipal.LoginType.DEVICE)
                 .setAccessKeyId("dev-gone")
@@ -194,8 +189,8 @@ class WsMessageServiceImplTest {
 
         WsSessionRegistry sessionRegistry = mock(WsSessionRegistry.class);
         when(sessionRegistry.get(principal)).thenReturn(wrapper);
-        doThrow(new SocketSendException("连接不可用！！")).when(sessionRegistry)
-                .sendMessage(eq(principal), any(Message.class));
+        doThrow(new SocketSendException("连接不可用！！")).when(sessionRegistry).sendMessage(eq(principal),
+                any(Message.class));
 
         PendingRequestTracker tracker = new PendingRequestTracker(new WebSocketProperties());
         WsMessageServiceImpl service = new WsMessageServiceImpl(Optional.empty(), redisTemplate, env,
@@ -203,8 +198,7 @@ class WsMessageServiceImplTest {
 
         Message<String> innerMessage = new Message<>(Message.Type.REQUEST, "req-redirect-send-err", "SERVER", "PING",
                 "hi", "app");
-        MessageRequest<String> request = new MessageRequest<String>()
-                .toSingle()
+        MessageRequest<String> request = new MessageRequest<String>().toSingle()
                 .setCmd("PING")
                 .setLoginType(AuthPrincipal.LoginType.DEVICE)
                 .setAccessKeyId("dev-send-fail")
@@ -246,8 +240,8 @@ class WsMessageServiceImplTest {
         WsMessageServiceImpl service = new WsMessageServiceImpl(Optional.empty(), redisTemplate, env,
                 mock(ThreadPoolTaskExecutor.class), List.of(), sessionRegistry, tracker);
 
-        Message<String> innerMessage = new Message<>(Message.Type.REQUEST, "req-redirect-1", "SERVER", "PING_DEV",
-                "hi", "app");
+        Message<String> innerMessage = new Message<>(Message.Type.REQUEST, "req-redirect-1", "SERVER", "PING_DEV", "hi",
+                "app");
         MessageRequest<String> request = new MessageRequest<>();
         request.setCmd("PING_DEV");
         request.setSendMode(MessageRequest.SendMode.SINGLE);
@@ -339,17 +333,15 @@ class WsMessageServiceImplTest {
                 AuthPrincipal.LoginType.DEVICE);
         AuthPrincipal offlinePrincipal = AuthPrincipal.buildChannelPrincipal("dev-lp-2", "000000",
                 AuthPrincipal.LoginType.DEVICE);
-        sessions.put(onlinePrincipal, new WebSocketSessionWrapper(onlinePrincipal, null,
-                WebSocketSessionWrapper.STATUS_ON_LINE, false, 1000L, "10.0.0.1:8080", "127.0.0.1"));
-        sessions.put(offlinePrincipal, new WebSocketSessionWrapper(offlinePrincipal, null,
-                WebSocketSessionWrapper.STATUS_OFF_LINE, false, 1000L, "10.0.0.1:8080", "127.0.0.2"));
+        sessions.put(onlinePrincipal,
+                new WebSocketSessionWrapper(onlinePrincipal, null, WebSocketSessionWrapper.STATUS_ON_LINE, false, 1000L,
+                        "10.0.0.1:8080", "127.0.0.1"));
+        sessions.put(offlinePrincipal,
+                new WebSocketSessionWrapper(offlinePrincipal, null, WebSocketSessionWrapper.STATUS_OFF_LINE, false,
+                        1000L, "10.0.0.1:8080", "127.0.0.2"));
 
-        MessageRequest<String> request = new MessageRequest<String>()
-                .toAll()
-                .setCmd("BATCH_CMD")
-                .setClientChannel("app")
-                .setLogicPrimaryKey("BIZ-KEY-999")
-                .setPayload("payload");
+        MessageRequest<String> request = new MessageRequest<String>().toAll().setCmd("BATCH_CMD").setClientChannel(
+                "app").setLogicPrimaryKey("BIZ-KEY-999").setPayload("payload");
 
         Map<AuthPrincipal, String> result = transferService.batchRecordRequest(sessions, request);
         assertThat(result).containsOnlyKeys(onlinePrincipal);

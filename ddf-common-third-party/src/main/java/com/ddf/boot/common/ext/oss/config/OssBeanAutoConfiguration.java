@@ -55,8 +55,7 @@ public class OssBeanAutoConfiguration {
     @Bean(name = DEFAULT_ACS_CLIENT_NAME, destroyMethod = "shutdown")
     @Primary
     @ConditionalOnMissingBean(IAcsClient.class)
-    public IAcsClient defaultAcsClient(OssProperties ossProperties,
-            ObjectProvider<GlobalCrypto> globalCryptoProvider) {
+    public IAcsClient defaultAcsClient(OssProperties ossProperties, ObjectProvider<GlobalCrypto> globalCryptoProvider) {
         ossProperties.decryptSecretsIfNeeded(globalCryptoProvider.getIfAvailable());
         DefaultProfile.addEndpoint("", "Sts", ossProperties.getStsEndpoint());
         IClientProfile profile = DefaultProfile.getProfile("", ossProperties.getAccessKeyId(),

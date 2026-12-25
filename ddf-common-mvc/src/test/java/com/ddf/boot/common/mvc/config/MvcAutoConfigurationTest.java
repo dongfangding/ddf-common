@@ -45,13 +45,9 @@ class MvcAutoConfigurationTest {
 
     private final MvcAutoConfiguration autoConfiguration = new MvcAutoConfiguration();
 
-    private final WebApplicationContextRunner contextRunner = new WebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(
-                    CacheAutoConfiguration.class,
-                    HttpMessageConvertersAutoConfiguration.class,
-                    WebMvcAutoConfiguration.class,
-                    CoreAutoConfiguration.class,
-                    MvcAutoConfiguration.class));
+    private final WebApplicationContextRunner contextRunner = new WebApplicationContextRunner().withConfiguration(
+            AutoConfigurations.of(CacheAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class,
+                    WebMvcAutoConfiguration.class, CoreAutoConfiguration.class, MvcAutoConfiguration.class));
 
     @AfterEach
     void tearDown() {
@@ -75,8 +71,8 @@ class MvcAutoConfigurationTest {
     void shouldCreateRequestSignAspect() {
         GlobalProperties globalProperties = new GlobalProperties();
         globalProperties.setSignSecret("test-secret");
-        @SuppressWarnings("unchecked")
-        ObjectProvider<RequestSignatureVerifier> provider = Mockito.mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked") ObjectProvider<RequestSignatureVerifier> provider = Mockito.mock(
+                ObjectProvider.class);
         when(provider.getIfUnique()).thenReturn(new RequestSignatureVerifier());
 
         RequestSignAspect aspect = autoConfiguration.requestSignAspect(globalProperties, provider);
@@ -88,16 +84,14 @@ class MvcAutoConfigurationTest {
     @Test
     @DisplayName("应能创建 CommonExceptionAdvice 并显式注入 GlobalExceptionProcessor")
     void shouldCreateCommonExceptionAdvice() {
-        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(
-                new GlobalProperties(), new I18nMessageResolver(new StaticMessageSource()), null, null, null);
+        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(new GlobalProperties(),
+                new I18nMessageResolver(new StaticMessageSource()), null, null, null);
         CommonExceptionAdvice advice = autoConfiguration.commonExceptionAdvice(processor);
 
         assertNotNull(advice);
         assertInstanceOf(CommonExceptionAdvice.class, advice);
-        ResponseData<?> response = advice.handlerException(
-                new IllegalArgumentException("invalid"),
-                new MockHttpServletRequest("GET", "/test"),
-                new MockHttpServletResponse());
+        ResponseData<?> response = advice.handlerException(new IllegalArgumentException("invalid"),
+                new MockHttpServletRequest("GET", "/test"), new MockHttpServletResponse());
         assertEquals(BaseErrorCallbackCode.BAD_REQUEST.getCode(), response.getCode());
     }
 
@@ -113,10 +107,8 @@ class MvcAutoConfigurationTest {
             assertThat(context).hasSingleBean(CommonExceptionAdvice.class);
 
             CommonExceptionAdvice advice = context.getBean(CommonExceptionAdvice.class);
-            ResponseData<?> response = advice.handlerException(
-                    new IllegalArgumentException("bad"),
-                    new MockHttpServletRequest("GET", "/api/demo"),
-                    new MockHttpServletResponse());
+            ResponseData<?> response = advice.handlerException(new IllegalArgumentException("bad"),
+                    new MockHttpServletRequest("GET", "/api/demo"), new MockHttpServletResponse());
             assertThat(response.getCode()).isEqualTo(BaseErrorCallbackCode.BAD_REQUEST.getCode());
         });
     }
@@ -127,20 +119,19 @@ class MvcAutoConfigurationTest {
         contextRunner.withUserConfiguration(CustomMvcBeansConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(PermissionMenuScanner.class);
-            assertThat(context.getBean(PermissionMenuScanner.class))
-                    .isSameAs(context.getBean("customPermissionMenuScanner"));
+            assertThat(context.getBean(PermissionMenuScanner.class)).isSameAs(
+                    context.getBean("customPermissionMenuScanner"));
             assertThat(context).hasSingleBean(CommonExceptionAdvice.class);
-            assertThat(context.getBean(CommonExceptionAdvice.class))
-                    .isSameAs(context.getBean("customCommonExceptionAdvice"));
+            assertThat(context.getBean(CommonExceptionAdvice.class)).isSameAs(
+                    context.getBean("customCommonExceptionAdvice"));
             assertThat(context).hasSingleBean(GlobalExceptionProcessor.class);
-            assertThat(context.getBean(GlobalExceptionProcessor.class))
-                    .isSameAs(context.getBean("customGlobalExceptionProcessor"));
+            assertThat(context.getBean(GlobalExceptionProcessor.class)).isSameAs(
+                    context.getBean("customGlobalExceptionProcessor"));
             assertThat(context).hasSingleBean(I18nMessageResolver.class);
-            assertThat(context.getBean(I18nMessageResolver.class))
-                    .isSameAs(context.getBean("customI18nMessageResolver"));
+            assertThat(context.getBean(I18nMessageResolver.class)).isSameAs(
+                    context.getBean("customI18nMessageResolver"));
             assertThat(context).hasSingleBean(RequestSignAspect.class);
-            assertThat(context.getBean(RequestSignAspect.class))
-                    .isSameAs(context.getBean("customRequestSignAspect"));
+            assertThat(context.getBean(RequestSignAspect.class)).isSameAs(context.getBean("customRequestSignAspect"));
         });
     }
 
@@ -156,15 +147,14 @@ class MvcAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("无参构造的 AbstractExceptionHandler 业务子类应通过 @Autowired setter 自动获得 GlobalExceptionProcessor")
+    @DisplayName(
+            "无参构造的 AbstractExceptionHandler 业务子类应通过 @Autowired setter 自动获得 GlobalExceptionProcessor")
     void shouldInjectProcessorIntoNoArgAbstractExceptionHandlerSubclass() {
         contextRunner.withUserConfiguration(SubclassExceptionHandlerConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
             CustomBusinessExceptionHandler handler = context.getBean(CustomBusinessExceptionHandler.class);
-            ResponseData<?> response = handler.handlerException(
-                    new IllegalArgumentException("from subclass"),
-                    new MockHttpServletRequest("GET", "/api/sub"),
-                    new MockHttpServletResponse());
+            ResponseData<?> response = handler.handlerException(new IllegalArgumentException("from subclass"),
+                    new MockHttpServletRequest("GET", "/api/sub"), new MockHttpServletResponse());
             assertThat(response.getCode()).isEqualTo(BaseErrorCallbackCode.BAD_REQUEST.getCode());
         });
     }
@@ -198,6 +188,7 @@ class MvcAutoConfigurationTest {
         }
     }
 
+
     @Configuration(proxyBeanMethods = false)
     static class MultipleCandidatesConfiguration {
         @Bean
@@ -228,6 +219,7 @@ class MvcAutoConfigurationTest {
         }
     }
 
+
     @Configuration(proxyBeanMethods = false)
     static class SubclassExceptionHandlerConfiguration {
         @Bean
@@ -235,6 +227,7 @@ class MvcAutoConfigurationTest {
             return new CustomBusinessExceptionHandler();
         }
     }
+
 
     static class CustomBusinessExceptionHandler extends AbstractExceptionHandler {
         CustomBusinessExceptionHandler() {

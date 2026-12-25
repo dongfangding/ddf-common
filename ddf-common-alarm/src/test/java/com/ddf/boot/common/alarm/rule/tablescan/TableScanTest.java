@@ -1,11 +1,5 @@
 package com.ddf.boot.common.alarm.rule.tablescan;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
@@ -18,6 +12,12 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.env.Environment;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 class TableScanTest {
 
     @Test
@@ -29,8 +29,8 @@ class TableScanTest {
 
         List<TableColumnDefinition> columns = TableScan.readColumns(metaData, "biz", "order_202607");
 
-        assertThat(columns).containsExactly(new TableColumnDefinition(
-                "amount", Types.DECIMAL, "DECIMAL", 12, 2, false, "0.00", false));
+        assertThat(columns).containsExactly(
+                new TableColumnDefinition("amount", Types.DECIMAL, "DECIMAL", 12, 2, false, "0.00", false));
         verify(rs).close();
     }
 
@@ -51,14 +51,15 @@ class TableScanTest {
         when(metaData.getColumns("biz", null, "history_202607", null)).thenReturn(currentColumns);
         when(metaData.getColumns("biz", null, "history_202608", null)).thenReturn(nextColumns);
 
-        scan.scanExistingTableSchemas("jdbc:mysql://db/biz", "biz",
-                Set.of("history_202607", "history_202608"), "_202607", "_202608");
+        scan.scanExistingTableSchemas("jdbc:mysql://db/biz", "biz", Set.of("history_202607", "history_202608"),
+                "_202607", "_202608");
 
         // 全部差异表合并为一条通知下发
-        verify(notify).notifySchemaMismatch(argThat(infos -> infos.size() == 1
-                && infos.get(0).getLeftTableName().equals("history_202607")
-                && infos.get(0).getRightTableName().equals("history_202608")
-                && infos.get(0).getDifference().hasDifference()));
+        verify(notify).notifySchemaMismatch(argThat(infos -> infos.size() == 1 && infos.get(0)
+                .getLeftTableName()
+                .equals("history_202607") && infos.get(0).getRightTableName().equals("history_202608") && infos.get(0)
+                .getDifference()
+                .hasDifference()));
     }
 
     @Test
@@ -82,17 +83,18 @@ class TableScanTest {
         ResultSet nextColumns = columnResultSet("history_202608", "id", Types.BIGINT, "BIGINT", 19, 0,
                 DatabaseMetaData.columnNoNulls, null, "YES");
         when(metaData.getColumns("biz", null, "history", null)).thenReturn(baseColumns);
-        when(metaData.getColumns("biz", null, "history_202607", null))
-                .thenReturn(currentColumnsForBase, currentColumnsForNext);
+        when(metaData.getColumns("biz", null, "history_202607", null)).thenReturn(currentColumnsForBase,
+                currentColumnsForNext);
         when(metaData.getColumns("biz", null, "history_202608", null)).thenReturn(nextColumns);
 
         scan.scanExistingTableSchemas("jdbc:mysql://db/biz", "biz",
                 Set.of("history", "history_202607", "history_202608"), "_202607", "_202608");
 
-        verify(notify).notifySchemaMismatch(argThat(infos -> infos.size() == 1
-                && infos.get(0).getLeftTableName().equals("history")
-                && infos.get(0).getRightTableName().equals("history_202607")
-                && infos.get(0).getDifference().hasDifference()));
+        verify(notify).notifySchemaMismatch(argThat(infos -> infos.size() == 1 && infos.get(0)
+                .getLeftTableName()
+                .equals("history") && infos.get(0).getRightTableName().equals("history_202607") && infos.get(0)
+                .getDifference()
+                .hasDifference()));
     }
 
     @Test
@@ -114,11 +116,11 @@ class TableScanTest {
         when(metaData.getColumns("biz", null, "history_202608", null)).thenReturn(nextColumns);
 
         scan.scanExistingTableSchemas("jdbc:mysql://db/biz", "biz",
-                Set.of("broken_202607", "broken_202608", "history_202607", "history_202608"),
-                "_202607", "_202608");
+                Set.of("broken_202607", "broken_202608", "history_202607", "history_202608"), "_202607", "_202608");
 
-        verify(notify).notifySchemaMismatch(argThat(infos -> infos.size() == 1
-                && infos.get(0).getLeftTableName().equals("history_202607")));
+        verify(notify).notifySchemaMismatch(argThat(infos -> infos.size() == 1 && infos.get(0)
+                .getLeftTableName()
+                .equals("history_202607")));
     }
 
     private ResultSet columnResultSet(String tableName, String name, int jdbcType, String typeName, int size, int scale,

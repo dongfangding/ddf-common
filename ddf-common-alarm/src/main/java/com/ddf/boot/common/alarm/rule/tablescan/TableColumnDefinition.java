@@ -52,8 +52,8 @@ public class TableColumnDefinition {
      */
     boolean autoIncrement;
 
-    public TableColumnDefinition(String name, int jdbcType, String typeName, int size, int scale,
-            boolean nullable, String defaultValue, boolean autoIncrement) {
+    public TableColumnDefinition(String name, int jdbcType, String typeName, int size, int scale, boolean nullable,
+            String defaultValue, boolean autoIncrement) {
         this.name = name;
         this.jdbcType = jdbcType;
         this.typeName = typeName == null ? null : typeName.toUpperCase(Locale.ROOT);

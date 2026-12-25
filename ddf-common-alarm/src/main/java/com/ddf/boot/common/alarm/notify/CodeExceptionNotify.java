@@ -67,8 +67,8 @@ public class CodeExceptionNotify implements ApplicationListener<GlobalExceptionE
                 if (StringUtils.isNotBlank(payload.getErrorCode()) && item.equals(payload.getErrorCode())) {
                     return true;
                 }
-                if (StringUtils.isNotBlank(payload.getErrorMessage())
-                        && StringUtils.contains(payload.getErrorMessage(), item)) {
+                if (StringUtils.isNotBlank(payload.getErrorMessage()) && StringUtils.contains(payload.getErrorMessage(),
+                        item)) {
                     return true;
                 }
             }
@@ -80,8 +80,8 @@ public class CodeExceptionNotify implements ApplicationListener<GlobalExceptionE
         long timestamp = payload.getTimestamps() != null ? payload.getTimestamps() : System.currentTimeMillis();
         List<String> lines = new ArrayList<>();
         lines.add("【服务信息】");
-        lines.add("应用名称与环境: " + StringUtils.defaultString(payload.getApplicationName())
-                + "[" + StringUtils.defaultString(payload.getProfile()) + "]");
+        lines.add("应用名称与环境: " + StringUtils.defaultString(payload.getApplicationName()) + "["
+                + StringUtils.defaultString(payload.getProfile()) + "]");
         lines.add("发生时间: " + DateUtils.standardFormatMillis(timestamp));
         lines.add("主机: " + StringUtils.defaultString(payload.getHost()));
         lines.add("【设备信息】");

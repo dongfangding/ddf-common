@@ -26,12 +26,12 @@ ddf-common-parent（独立 pom，随 release 发布到 Central）
 
 ## 四个 pom 的职责
 
-| pom | 职责 | 对外角色 |
-|---|---|---|
-| `ddf-common-parent` | 统一编译配置（compiler + lombok/配置元数据 processor）、发布插件、flatten、共享元数据（license / scm / developers）、release profile、`spring-boot.version` 基线 | 可选：外部项目作为 `<parent>` 继承构建配置 |
-| `ddf-common` | 聚合模块、日常构建 pluginManagement、enforcer 环境校验、仓库内部可选依赖基线（`spring-cloud-context`） | 随业务模块 `<parent>` 一并发布至 Central（不推荐外部直接继承） |
-| `ddf-common-dependency` | 依赖版本管理（主 BOM），含全部对外公开模块坐标 | 对外版本管理 import 入口 |
-| `ddf-common-log4j-bom` | 可选 Log4j2 切换 BOM：覆盖 `spring-boot-starter` 全局排除 `spring-boot-starter-logging` | 可选：全项目用 Log4j2 时置于主 BOM 前 import（详见 `ddf-common-log4j/README.zh-CN.md`） |
+| pom                     | 职责                                                                                                                                | 对外角色                                                                    |
+|-------------------------|-----------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| `ddf-common-parent`     | 统一编译配置（compiler + lombok/配置元数据 processor）、发布插件、flatten、共享元数据（license / scm / developers）、release profile、`spring-boot.version` 基线 | 可选：外部项目作为 `<parent>` 继承构建配置                                             |
+| `ddf-common`            | 聚合模块、日常构建 pluginManagement、enforcer 环境校验、仓库内部可选依赖基线（`spring-cloud-context`）                                                       | 随业务模块 `<parent>` 一并发布至 Central（不推荐外部直接继承）                               |
+| `ddf-common-dependency` | 依赖版本管理（主 BOM），含全部对外公开模块坐标                                                                                                         | 对外版本管理 import 入口                                                        |
+| `ddf-common-log4j-bom`  | 可选 Log4j2 切换 BOM：覆盖 `spring-boot-starter` 全局排除 `spring-boot-starter-logging`                                                      | 可选：全项目用 Log4j2 时置于主 BOM 前 import（详见 `ddf-common-log4j/README.zh-CN.md`） |
 
 ## 插件复用：为什么这里的重复问题已消除
 

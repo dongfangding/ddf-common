@@ -6,18 +6,18 @@
 
 ## 核心类
 
-| 类路径                                                                           | 功能       |
-|-------------------------------------------------------------------------------|----------|
-| `com.ddf.boot.common.limit.ratelimit.handler.RateLimitAspect`                 | 限流切面     |
-| `com.ddf.boot.common.limit.repeatable.handler.RepeatAspect`                   | 防重复提交切面  |
-| `com.ddf.boot.common.limit.ratelimit.annotation.RateLimit`                    | 限流注解     |
-| `com.ddf.boot.common.limit.repeatable.annotation.Repeatable`                  | 防重复提交注解  |
-| `com.ddf.boot.common.limit.ratelimit.algorithm.RateLimitAlgorithm`              | 限流算法策略接口（消费 `RateLimitContext`）  |
-| `com.ddf.boot.common.limit.ratelimit.algorithm.TokenBucketRateLimitAlgorithm`   | 令牌桶算法（`tokenBucket`，默认）          |
-| `com.ddf.boot.common.limit.ratelimit.algorithm.SlidingWindowRateLimitAlgorithm` | 滑动窗口算法（`slidingWindow`）          |
-| `com.ddf.boot.common.limit.ratelimit.algorithm.LeakyBucketRateLimitAlgorithm`   | 漏桶算法（`leakyBucket`）              |
-| `com.ddf.boot.common.limit.ratelimit.handler.RateLimitExecutor`                 | 限流深执行模块（不可变快照、受限缓存 SpEL、多规则编排） |
-| `com.ddf.boot.common.limit.ratelimit.event.RateLimitTriggeredEvent`           | 限流触发事件   |
+| 类路径                                                                             | 功能                              |
+|---------------------------------------------------------------------------------|---------------------------------|
+| `com.ddf.boot.common.limit.ratelimit.handler.RateLimitAspect`                   | 限流切面                            |
+| `com.ddf.boot.common.limit.repeatable.handler.RepeatAspect`                     | 防重复提交切面                         |
+| `com.ddf.boot.common.limit.ratelimit.annotation.RateLimit`                      | 限流注解                            |
+| `com.ddf.boot.common.limit.repeatable.annotation.Repeatable`                    | 防重复提交注解                         |
+| `com.ddf.boot.common.limit.ratelimit.algorithm.RateLimitAlgorithm`              | 限流算法策略接口（消费 `RateLimitContext`） |
+| `com.ddf.boot.common.limit.ratelimit.algorithm.TokenBucketRateLimitAlgorithm`   | 令牌桶算法（`tokenBucket`，默认）         |
+| `com.ddf.boot.common.limit.ratelimit.algorithm.SlidingWindowRateLimitAlgorithm` | 滑动窗口算法（`slidingWindow`）         |
+| `com.ddf.boot.common.limit.ratelimit.algorithm.LeakyBucketRateLimitAlgorithm`   | 漏桶算法（`leakyBucket`）             |
+| `com.ddf.boot.common.limit.ratelimit.handler.RateLimitExecutor`                 | 限流深执行模块（不可变快照、受限缓存 SpEL、多规则编排）  |
+| `com.ddf.boot.common.limit.ratelimit.event.RateLimitTriggeredEvent`             | 限流触发事件                          |
 
 ## 使用说明
 

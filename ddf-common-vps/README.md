@@ -12,12 +12,12 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-vps` solves **"FastDFS file storage with image thumbnailing and video cover extraction"**.
 
-| Scenario                     | Typical Problem                                            | What This Module Provides                                                          |
-|------------------------------|------------------------------------------------------------|------------------------------------------------------------------------------------|
-| Image upload & thumbnails    | Uploaded images need automatic resized thumbnails          | `VpsClient` detects image extensions via `fastdfs-client` and generates thumbnails |
-| Batch file upload            | Multi-file form submissions                                | `VpsClient#batchUploadFile(MultipartFile[])`                                       |
-| Video upload & cover capture | Extract a cover frame automatically after video upload     | `VpsClient#uploadFile(file, true)` + `VpsUtil#cutVideoCover`                       |
-| Built-in security guards     | Local file uploads and FFmpeg invocations carry risks      | Blocks arbitrary-path traversal and rejects remote URLs (SSRF) via `ProcessBuilder` |
+| Scenario                     | Typical Problem                                        | What This Module Provides                                                           |
+|------------------------------|--------------------------------------------------------|-------------------------------------------------------------------------------------|
+| Image upload & thumbnails    | Uploaded images need automatic resized thumbnails      | `VpsClient` detects image extensions via `fastdfs-client` and generates thumbnails  |
+| Batch file upload            | Multi-file form submissions                            | `VpsClient#batchUploadFile(MultipartFile[])`                                        |
+| Video upload & cover capture | Extract a cover frame automatically after video upload | `VpsClient#uploadFile(file, true)` + `VpsUtil#cutVideoCover`                        |
+| Built-in security guards     | Local file uploads and FFmpeg invocations carry risks  | Blocks arbitrary-path traversal and rejects remote URLs (SSRF) via `ProcessBuilder` |
 
 ---
 
@@ -116,11 +116,11 @@ String coverPath = VpsUtil.cutVideoCover("/data/fastdfs/00/00/demo.mp4", "/opt/f
 
 ## 6. Interplay with Other Modules
 
-| Module                   | How They Cooperate                                                                            |
-|--------------------------|-----------------------------------------------------------------------------------------------|
+| Module                   | How They Cooperate                                                                               |
+|--------------------------|--------------------------------------------------------------------------------------------------|
 | `ddf-common-s3`          | Prefer `ddf-common-s3` for MinIO, AWS S3, Alibaba Cloud OSS, or Tencent Cloud COS object storage |
-| `ddf-common-third-party` | Provides native Alibaba Cloud OSS SDK integration when S3 compatibility is not desired        |
-| `ddf-common-core`        | Supplies `EnvironmentHelper` and `PreconditionUtil`                                           |
+| `ddf-common-third-party` | Provides native Alibaba Cloud OSS SDK integration when S3 compatibility is not desired           |
+| `ddf-common-core`        | Supplies `EnvironmentHelper` and `PreconditionUtil`                                              |
 
 ---
 

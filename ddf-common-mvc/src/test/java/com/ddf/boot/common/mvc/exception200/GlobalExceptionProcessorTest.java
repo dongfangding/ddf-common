@@ -40,8 +40,8 @@ class GlobalExceptionProcessorTest {
         GlobalProperties props = new GlobalProperties();
         List<Object> events = new ArrayList<>();
 
-        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(
-                props, new I18nMessageResolver(source), null, null, events::add, FIXED_CLOCK);
+        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(props, new I18nMessageResolver(source), null,
+                null, events::add, FIXED_CLOCK);
 
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/order");
         request.addHeader(RequestHeaderEnum.LANGUAGE.getName(), "en");
@@ -77,12 +77,11 @@ class GlobalExceptionProcessorTest {
             }
         };
 
-        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(
-                props, new I18nMessageResolver(new StaticMessageSource()), mapping, null, events::add, FIXED_CLOCK);
+        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(props,
+                new I18nMessageResolver(new StaticMessageSource()), mapping, null, events::add, FIXED_CLOCK);
 
-        ResponseData<?> result = processor.handle(
-                new BusinessException("E1", "biz"), new MockHttpServletRequest("GET", "/api/pay"),
-                new MockHttpServletResponse());
+        ResponseData<?> result = processor.handle(new BusinessException("E1", "biz"),
+                new MockHttpServletRequest("GET", "/api/pay"), new MockHttpServletResponse());
 
         assertThat(result.getCode()).isEqualTo("CUSTOM_429");
         assertThat(result.getMessage()).isEqualTo("throttled");
@@ -96,12 +95,12 @@ class GlobalExceptionProcessorTest {
         source.addMessage(BaseErrorCallbackCode.BAD_REQUEST.getCode(), Locale.ENGLISH, "Bad request default EN");
         source.addMessage(BaseErrorCallbackCode.BAD_REQUEST.getCode(), Locale.CHINA, "请求参数错误");
 
-        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(
-                new GlobalProperties(), new I18nMessageResolver(source), null, null, null, FIXED_CLOCK);
+        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(new GlobalProperties(),
+                new I18nMessageResolver(source), null, null, null, FIXED_CLOCK);
 
         MockHttpServletRequest requestWithoutLanguage = new MockHttpServletRequest("GET", "/api/default-locale");
-        ResponseData<?> result = processor.handle(
-                new IllegalArgumentException("bad"), requestWithoutLanguage, new MockHttpServletResponse());
+        ResponseData<?> result = processor.handle(new IllegalArgumentException("bad"), requestWithoutLanguage,
+                new MockHttpServletResponse());
 
         assertThat(result.getCode()).isEqualTo(BaseErrorCallbackCode.BAD_REQUEST.getCode());
         assertThat(result.getMessage()).isEqualTo("Bad request default EN");
@@ -116,14 +115,11 @@ class GlobalExceptionProcessorTest {
                 return ResponseData.failure("CUSTOM_429", "throttled");
             }
         };
-        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(
-                new GlobalProperties(), new I18nMessageResolver(new StaticMessageSource()), mapping, null,
-                events::add, FIXED_CLOCK);
+        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(new GlobalProperties(),
+                new I18nMessageResolver(new StaticMessageSource()), mapping, null, events::add, FIXED_CLOCK);
 
-        ResponseData<?> result = processor.handle(
-                new IllegalStateException("rate limited"),
-                new MockHttpServletRequest("GET", "/api/limit"),
-                new MockHttpServletResponse());
+        ResponseData<?> result = processor.handle(new IllegalStateException("rate limited"),
+                new MockHttpServletRequest("GET", "/api/limit"), new MockHttpServletResponse());
 
         assertThat(result.getCode()).isEqualTo("CUSTOM_429");
         assertThat(events).hasSize(1);
@@ -138,8 +134,8 @@ class GlobalExceptionProcessorTest {
         source.addMessage("E_I18N_HIT", Locale.ENGLISH, "Translated order {0}: {1}");
         source.addMessage("E_MALFORMED_TMPL", Locale.ENGLISH, "Broken {invalid} template");
 
-        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(
-                new GlobalProperties(), new I18nMessageResolver(source), null, null, null, FIXED_CLOCK);
+        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(new GlobalProperties(),
+                new I18nMessageResolver(source), null, null, null, FIXED_CLOCK);
 
         // baseCallbackCode == null 且未命中 MessageSource：禁止二次 MessageFormat，保留 JSON 和单引号与 {0}
         ResponseData<?> missJson = processor.handle(
@@ -175,12 +171,10 @@ class GlobalExceptionProcessorTest {
 
     @Test
     void shouldMaskExtraAndParamsWhenExceptionMasksErrorDetails() {
-        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(
-                new GlobalProperties(), new I18nMessageResolver(new StaticMessageSource()), null, null, null,
-                FIXED_CLOCK);
-        BaseException maskedException = new BaseException(
-                Map.of("secret", "db-password"), BaseErrorCallbackCode.FILL_PARAM_DEMO,
-                "secret-arg1", "secret-arg2") {
+        GlobalExceptionProcessor processor = new GlobalExceptionProcessor(new GlobalProperties(),
+                new I18nMessageResolver(new StaticMessageSource()), null, null, null, FIXED_CLOCK);
+        BaseException maskedException = new BaseException(Map.of("secret", "db-password"),
+                BaseErrorCallbackCode.FILL_PARAM_DEMO, "secret-arg1", "secret-arg2") {
             @Override
             public BaseCallbackCode defaultCallback() {
                 return BaseErrorCallbackCode.SERVER_ERROR;
@@ -192,9 +186,7 @@ class GlobalExceptionProcessorTest {
             }
         };
 
-        ResponseData<?> result = processor.handle(
-                maskedException,
-                new MockHttpServletRequest("GET", "/api/secret"),
+        ResponseData<?> result = processor.handle(maskedException, new MockHttpServletRequest("GET", "/api/secret"),
                 new MockHttpServletResponse());
 
         assertThat(result.getCode()).isEqualTo(BaseErrorCallbackCode.SERVER_ERROR.getCode());

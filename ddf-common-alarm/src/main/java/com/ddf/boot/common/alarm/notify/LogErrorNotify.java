@@ -43,8 +43,8 @@ public class LogErrorNotify implements ApplicationListener<LogErrorEvent> {
         List<String> lines = new ArrayList<>();
         lines.add("【日志错误告警】");
         lines.add("时间: " + DateUtils.standardFormatSeconds(payload.getEpochSeconds()));
-        lines.add("应用与主机: " + StringUtils.defaultString(payload.getApplicationName())
-                + "(" + StringUtils.defaultString(payload.getHost()) + ")");
+        lines.add("应用与主机: " + StringUtils.defaultString(payload.getApplicationName()) + "("
+                + StringUtils.defaultString(payload.getHost()) + ")");
         lines.add("Logger: " + StringUtils.defaultString(payload.getLoggerName()));
         lines.add("消息: " + StringUtils.defaultString(payload.getFormattedMessage()));
         if (StringUtils.isNotBlank(payload.getStackTrace())) {

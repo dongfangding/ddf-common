@@ -13,19 +13,19 @@
 `ddf-common-core` 在四层架构中位于**基础内核层**，向上承担 Spring/JDK 层面的"通用基础设施"，
 向下只依赖 `ddf-common-api`。它不提供数据库、Redis、MQ 等基础设施，但**为这些基础设施提供共用能力**。
 
-| 场景                      | 典型问题                                         | 模块提供的能力                                                          |
-|-------------------------|----------------------------------------------|------------------------------------------------------------------|
-| 非 Bean 环境访问 Spring Bean | `static` 工具类里需要拿到 `RedisTemplate`            | `SpringContextHolder.getBeanWithStatic(...)` 静默降级                |
-| 分布式雪花 ID                | 不同实例 ID 不可重复，需配置 workerId / dataCenterId     | `LocalIdGenerator` / `IdsUtil` + `customizer.infra.global-properties` |
-| RSA / AES / HMAC        | 网关签名、链路加密、敏感字段落库加密                           | `GlobalCrypto`（配置驱动）+ `SecureUtil`（纯无状态原语）                   |
-| 接口签名                    | 三方对接需要 ASCII 排序、嵌套对象扁平化、时间戳窗口                 | `RequestSignatureVerifier` + `SignatureUtil`                       |
-| 线程池治理                   | 优雅停机、连接池泄漏排查、统一监控指标                          | `ThreadBuilderHelper.buildThreadPoolTaskExecutor` 自动登记           |
-| 树形结构组装                  | 部门树、菜单树、地区树                                  | `TreeConvertUtil.convert(...)`                                   |
+| 场景                      | 典型问题                                                   | 模块提供的能力                                                                               |
+|-------------------------|--------------------------------------------------------|---------------------------------------------------------------------------------------|
+| 非 Bean 环境访问 Spring Bean | `static` 工具类里需要拿到 `RedisTemplate`                      | `SpringContextHolder.getBeanWithStatic(...)` 静默降级                                     |
+| 分布式雪花 ID                | 不同实例 ID 不可重复，需配置 workerId / dataCenterId               | `LocalIdGenerator` / `IdsUtil` + `customizer.infra.global-properties`                 |
+| RSA / AES / HMAC        | 网关签名、链路加密、敏感字段落库加密                                     | `GlobalCrypto`（配置驱动）+ `SecureUtil`（纯无状态原语）                                            |
+| 接口签名                    | 三方对接需要 ASCII 排序、嵌套对象扁平化、时间戳窗口                          | `RequestSignatureVerifier` + `SignatureUtil`                                          |
+| 线程池治理                   | 优雅停机、连接池泄漏排查、统一监控指标                                    | `ThreadBuilderHelper.buildThreadPoolTaskExecutor` 自动登记                                |
+| 树形结构组装                  | 部门树、菜单树、地区树                                            | `TreeConvertUtil.convert(...)`                                                        |
 | 分页桥接                    | `PageRequest`/`PageResult` 与 Spring Data `Pageable` 互转 | `PageUtil`（MyBatis PageHelper 桥接在 `ddf-common-data-mysql-starter` 的 `PageHelperUtil`） |
-| Bean 拷贝                 | DTO ↔ Entity 高频转换，反射开销大                      | `BeanCopierUtils`（CGLIB BeanCopier + ReflectASM 构造缓存）            |
-| Promise / 异步等待          | "下单后等回调，超时即失败" 的同步等待场景                       | `DeferredHelper` / `CompletableFutureHelper`                     |
-| 环境识别                    | 区分 prod/dev/test，自动跳过某些初始化                   | `EnvironmentHelper`                                              |
-| 本地缓存                    | 频繁但低基数读、不需要分布式一致性                            | `LocalCacheUtil`（Caffeine + Guava + Hutool TimedCache）           |
+| Bean 拷贝                 | DTO ↔ Entity 高频转换，反射开销大                                | `BeanCopierUtils`（CGLIB BeanCopier + ReflectASM 构造缓存）                                 |
+| Promise / 异步等待          | "下单后等回调，超时即失败" 的同步等待场景                                 | `DeferredHelper` / `CompletableFutureHelper`                                          |
+| 环境识别                    | 区分 prod/dev/test，自动跳过某些初始化                             | `EnvironmentHelper`                                                                   |
+| 本地缓存                    | 频繁但低基数读、不需要分布式一致性                                      | `LocalCacheUtil`（Caffeine + Guava + Hutool TimedCache）                                |
 
 > ⚠️ 当前阶段 core 已经把 JDBC / Druid / Mail / Actuator 等"基础设施实现"迁出到独立 starter。
 > 如果你需要这些能力，请改用 `ddf-common-data-mysql-starter` / `ddf-common-governance-starter`。
@@ -99,10 +99,10 @@ customizer:
 | Bean                                   | 类型                                          | 说明                                  |
 |----------------------------------------|---------------------------------------------|-------------------------------------|
 | `globalProperties`                     | `GlobalProperties`                          | 全局可调项（`@RefreshScope`）              |
-| `globalCrypto`                         | `GlobalCrypto`                              | 配置驱动全局加解密器（AES / RSA，支持单侧密钥与热刷新） |
+| `globalCrypto`                         | `GlobalCrypto`                              | 配置驱动全局加解密器（AES / RSA，支持单侧密钥与热刷新）    |
 | `localIdGenerator`                     | `LocalIdGenerator`                          | 本地发号器（雪花算法，支持热刷新）                   |
 | `requestSignatureVerifier`             | `RequestSignatureVerifier`                  | 请求验签器（时间戳窗口 + 参数平铺摘要验签）             |
-| `tokenGenerator`                       | `TokenGenerator`（`DefaultTokenGenerator`）   | 默认令牌签发器（注入 `GlobalCrypto`）           |
+| `tokenGenerator`                       | `TokenGenerator`（`DefaultTokenGenerator`）   | 默认令牌签发器（注入 `GlobalCrypto`）          |
 | `springContextHolder`                  | `SpringContextHolder`                       | 启用 Hutool `SpringUtil`，提供静态 Bean 查找 |
 | `environmentHelper`                    | `EnvironmentHelper`                         | 当前应用名 / 端口 / profile 工具             |
 | `threadPoolExecutorShutdownDefinition` | `ExecutorServiceGracefulShutdownDefinition` | 默认 120s 优雅停机                        |
@@ -332,9 +332,9 @@ public void onGlobalException(GlobalExceptionEvent event) {
 | `ddf-common-mvc`                        | 复用 `SpringContextHolder` + `GlobalExceptionEvent` 做全局异常处理与日志增强                       |
 | `ddf-common-authentication`             | 使用 `SecureUtil` / `SignatureUtil` 完成 Token / 验签                                      |
 | `ddf-common-redis`                      | `ApplicationNamedKeyGenerator` 通过 `SpringContextHolder` 读取 `spring.application.name` |
-| `ddf-common-data-mysql-starter`         | 复用 `BaseDomain`、`PageUtil`、`IdsUtil`，并提供 `PageHelperUtil` 承载 MyBatis PageHelper 分页 |
-| `ddf-common-ids-service`                | 提供集中式 ID 分发；`LocalIdGenerator` / `IdsUtil` 雪花是它的本地兜底                                  |
-| `ddf-common-limit` / `ddf-common-alarm` | 通过构造注入消费 `GlobalCrypto`、`GlobalExceptionEvent` / `LogErrorEvent` 等基础能力                 |
+| `ddf-common-data-mysql-starter`         | 复用 `BaseDomain`、`PageUtil`、`IdsUtil`，并提供 `PageHelperUtil` 承载 MyBatis PageHelper 分页   |
+| `ddf-common-ids-service`                | 提供集中式 ID 分发；`LocalIdGenerator` / `IdsUtil` 雪花是它的本地兜底                                 |
+| `ddf-common-limit` / `ddf-common-alarm` | 通过构造注入消费 `GlobalCrypto`、`GlobalExceptionEvent` / `LogErrorEvent` 等基础能力               |
 
 ---
 

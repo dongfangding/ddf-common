@@ -6,18 +6,18 @@
 
 ## 核心类
 
-| 类路径                                                                 | 功能              |
-|---------------------------------------------------------------------|-----------------|
-| `com.ddf.common.captcha.helper.CaptchaHelper`                       | 验证码统一门面         |
-| `com.ddf.common.captcha.properties.CaptchaProperties`               | 配置属性            |
-| `com.ddf.common.captcha.handler.CaptchaHandler`                     | 验证码生成与校验对称策略接口  |
-| `com.ddf.common.captcha.handler.TextCaptchaHandler`                 | 图形字符验证码处理器      |
-| `com.ddf.common.captcha.handler.MathCaptchaHandler`                 | 数学表达式验证码处理器     |
-| `com.ddf.common.captcha.handler.AjCaptchaHandler`                   | 滑块/点选行为验证码处理器   |
-| `com.ddf.common.captcha.storage.CaptchaStorage`                     | 统一验证码存储接口       |
-| `com.ddf.common.captcha.event.CaptchaVerifyEvent`                   | 验证码校验事件         |
-| `com.ddf.boot.common.api.model.captcha.request.CaptchaRequest`      | 验证码请求           |
-| `com.ddf.boot.common.api.model.captcha.request.CaptchaCheckRequest` | 校验请求            |
+| 类路径                                                                 | 功能             |
+|---------------------------------------------------------------------|----------------|
+| `com.ddf.common.captcha.helper.CaptchaHelper`                       | 验证码统一门面        |
+| `com.ddf.common.captcha.properties.CaptchaProperties`               | 配置属性           |
+| `com.ddf.common.captcha.handler.CaptchaHandler`                     | 验证码生成与校验对称策略接口 |
+| `com.ddf.common.captcha.handler.TextCaptchaHandler`                 | 图形字符验证码处理器     |
+| `com.ddf.common.captcha.handler.MathCaptchaHandler`                 | 数学表达式验证码处理器    |
+| `com.ddf.common.captcha.handler.AjCaptchaHandler`                   | 滑块/点选行为验证码处理器  |
+| `com.ddf.common.captcha.storage.CaptchaStorage`                     | 统一验证码存储接口      |
+| `com.ddf.common.captcha.event.CaptchaVerifyEvent`                   | 验证码校验事件        |
+| `com.ddf.boot.common.api.model.captcha.request.CaptchaRequest`      | 验证码请求          |
+| `com.ddf.boot.common.api.model.captcha.request.CaptchaCheckRequest` | 校验请求           |
 
 ## 使用说明
 

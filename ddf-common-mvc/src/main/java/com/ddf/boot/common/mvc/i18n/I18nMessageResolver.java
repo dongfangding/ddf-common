@@ -39,8 +39,8 @@ public class I18nMessageResolver {
     /**
      * 解析指定语种文案。
      */
-    public String getMessage(String code, @Nullable Object[] args, @Nullable String defaultMessage,
-            Locale locale, boolean cached) {
+    public String getMessage(String code, @Nullable Object[] args, @Nullable String defaultMessage, Locale locale,
+            boolean cached) {
         return getMessage(code, args, defaultMessage, locale, cached, true);
     }
 
@@ -48,10 +48,10 @@ public class I18nMessageResolver {
      * 解析指定语种文案。
      *
      * @param formatDefaultMessage 未命中 {@link MessageSource} 时是否对 {@code defaultMessage} 执行占位符格式化；
-     *                             当 {@code defaultMessage} 已经过格式化时传 {@code false} 以避免二次格式化
+     * 当 {@code defaultMessage} 已经过格式化时传 {@code false} 以避免二次格式化
      */
-    public String getMessage(String code, @Nullable Object[] args, @Nullable String defaultMessage,
-            Locale locale, boolean cached, boolean formatDefaultMessage) {
+    public String getMessage(String code, @Nullable Object[] args, @Nullable String defaultMessage, Locale locale,
+            boolean cached, boolean formatDefaultMessage) {
         Locale effectiveLocale = locale != null ? locale : DEFAULT_LOCALE;
         boolean emptyArgs = Objects.isNull(args) || args.length == 0;
         if (Objects.isNull(messageSource)) {
@@ -120,9 +120,8 @@ public class I18nMessageResolver {
         Map<String, String> messages = new HashMap<>();
         for (SupportedLanguage language : SupportedLanguage.values()) {
             String arg = args == null ? null : args.get(language.getCode());
-            String message = arg == null
-                    ? getMessage(code, null, defaultMessage, language.toLocale())
-                    : getMessage(code, new Object[] {arg}, defaultMessage, language.toLocale());
+            String message = arg == null ? getMessage(code, null, defaultMessage, language.toLocale()) : getMessage(
+                    code, new Object[] {arg}, defaultMessage, language.toLocale());
             messages.put(language.getCode(), message);
         }
         return JsonUtil.toJson(messages);

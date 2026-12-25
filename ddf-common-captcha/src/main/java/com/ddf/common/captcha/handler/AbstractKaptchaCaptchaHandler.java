@@ -64,8 +64,8 @@ public abstract class AbstractKaptchaCaptchaHandler implements CaptchaHandler {
 
     @Override
     public void verify(CaptchaCheckRequest request) {
-        if (request == null || !CaptchaStorage.isValidAnswerKey(request.getUuid())
-                || StringUtils.isBlank(request.getVerifyCode())) {
+        if (request == null || !CaptchaStorage.isValidAnswerKey(request.getUuid()) || StringUtils.isBlank(
+                request.getVerifyCode())) {
             throw new BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING);
         }
         if (!captchaStorage.consumeAnswer(request.getUuid(), request.getVerifyCode())) {

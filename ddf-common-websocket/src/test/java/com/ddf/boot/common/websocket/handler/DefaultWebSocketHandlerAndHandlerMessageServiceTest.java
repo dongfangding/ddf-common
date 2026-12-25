@@ -77,8 +77,8 @@ class DefaultWebSocketHandlerAndHandlerMessageServiceTest {
         EncryptProcessor encryptProcessor = mock(EncryptProcessor.class);
         when(sessionRegistry.resolveEncryptProcessor()).thenReturn(encryptProcessor);
         when(encryptProcessor.decryptMessage(any())).thenReturn(null);
-        doThrow(new SocketSendException("send failed")).when(sessionRegistry)
-                .sendMessageAndClose(any(WebSocketSessionWrapper.class), any(Message.class));
+        doThrow(new SocketSendException("send failed")).when(sessionRegistry).sendMessageAndClose(
+                any(WebSocketSessionWrapper.class), any(Message.class));
 
         CmdDispatcher cmdDispatcher = mock(CmdDispatcher.class);
         HandlerMessageServiceImpl service = new HandlerMessageServiceImpl(executor, transferService, props,
@@ -115,17 +115,15 @@ class DefaultWebSocketHandlerAndHandlerMessageServiceTest {
         doThrow(new IllegalStateException("zk lock failed")).when(sessionRegistry).inactive(principal, session);
         RuntimeException transportError = new RuntimeException("socket reset");
 
-        assertThatThrownBy(() -> handler.handleTransportError(session, transportError))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("zk lock failed");
+        assertThatThrownBy(() -> handler.handleTransportError(session, transportError)).isInstanceOf(
+                IllegalStateException.class).hasMessageContaining("zk lock failed");
 
         verify(listener).handleTransportError(session, transportError);
         verify(session).close();
 
         // afterConnectionClosed 也应保证 listener 执行
-        assertThatThrownBy(() -> handler.afterConnectionClosed(session, CloseStatus.SERVER_ERROR))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("zk lock failed");
+        assertThatThrownBy(() -> handler.afterConnectionClosed(session, CloseStatus.SERVER_ERROR)).isInstanceOf(
+                IllegalStateException.class).hasMessageContaining("zk lock failed");
         verify(listener).afterConnectionClosed(session, CloseStatus.SERVER_ERROR);
     }
 }

@@ -63,8 +63,7 @@ public class RateLimitExecutor {
 
     public RateLimitExecutor(RateLimitProperties rateLimitProperties,
             @Nullable ObjectProvider<RateLimitPropertiesCollect> rateLimitPropertiesCollect,
-            Map<String, RateLimitKeyGenerator> keyGeneratorMap,
-            Map<String, RateLimitAlgorithm> algorithmMap,
+            Map<String, RateLimitKeyGenerator> keyGeneratorMap, Map<String, RateLimitAlgorithm> algorithmMap,
             @Nullable ApplicationEventPublisher applicationEventPublisher) {
         this.rateLimitProperties = Objects.requireNonNull(rateLimitProperties, "rateLimitProperties");
         this.rateLimitPropertiesCollect = rateLimitPropertiesCollect;
@@ -86,8 +85,8 @@ public class RateLimitExecutor {
         boolean paramNamesResolved = false;
 
         for (RateLimit annotation : rules) {
-            String algorithm = StringUtils.isBlank(annotation.algorithm())
-                    ? TokenBucketRateLimitAlgorithm.ALGORITHM : annotation.algorithm();
+            String algorithm = StringUtils.isBlank(annotation.algorithm()) ? TokenBucketRateLimitAlgorithm.ALGORITHM :
+                    annotation.algorithm();
             RateLimitAlgorithm rateLimitAlgorithm = algorithmMap.get(algorithm);
             if (Objects.isNull(rateLimitAlgorithm)) {
                 throw new NoSuchBeanDefinitionException("限流算法组件[%s]不存在".formatted(algorithm));
@@ -102,7 +101,8 @@ public class RateLimitExecutor {
             int windowSeconds = annotation.windowSeconds();
             if (windowSeconds <= 0) {
                 throw new IllegalArgumentException(
-                        "限流窗口时间必须大于0, algorithm = %s, windowSeconds = %d".formatted(algorithm, windowSeconds));
+                        "限流窗口时间必须大于0, algorithm = %s, windowSeconds = %d".formatted(algorithm,
+                                windowSeconds));
             }
 
             if (rateLimitAlgorithm.isNotControlled(max, rate)) {
@@ -113,7 +113,8 @@ public class RateLimitExecutor {
                     paramNames = discoverer.getParameterNames(targetMethod);
                     paramNamesResolved = true;
                     if (paramNames == null) {
-                        log.warn("方法[{}.{}]未能解析参数名（请确认编译期开启 -parameters），SpEL 限流条件将默认放行限流校验",
+                        log.warn(
+                                "方法[{}.{}]未能解析参数名（请确认编译期开启 -parameters），SpEL 限流条件将默认放行限流校验",
                                 targetClass.getName(), targetMethod.getName());
                     }
                 }
@@ -122,8 +123,8 @@ public class RateLimitExecutor {
                 }
             }
 
-            String keyGenerator = StringUtils.isBlank(annotation.keyGenerator())
-                    ? snapshot.getKeyGenerator() : annotation.keyGenerator();
+            String keyGenerator = StringUtils.isBlank(annotation.keyGenerator()) ? snapshot.getKeyGenerator() :
+                    annotation.keyGenerator();
             if (!keyGeneratorMap.containsKey(keyGenerator)) {
                 throw new NoSuchBeanDefinitionException("限流组件[%s]不存在".formatted(keyGenerator));
             }
@@ -134,12 +135,8 @@ public class RateLimitExecutor {
                         "限流 Key 不能为空, keyGenerator = %s, algorithm = %s".formatted(keyGenerator, algorithm));
             }
             String key = resolveAlgorithmKey(rawKey, algorithm, rate, windowSeconds);
-            RateLimitContext context = RateLimitContext.builder()
-                    .key(key)
-                    .max(max)
-                    .rate(rate)
-                    .windowSeconds(windowSeconds)
-                    .build();
+            RateLimitContext context = RateLimitContext.builder().key(key).max(max).rate(rate).windowSeconds(
+                    windowSeconds).build();
 
             if (!rateLimitAlgorithm.tryAcquire(context)) {
                 log.error(
@@ -158,8 +155,8 @@ public class RateLimitExecutor {
         RateLimitProperties snapshot = new RateLimitProperties();
         snapshot.setCloudRefresh(rateLimitProperties.isCloudRefresh());
         if (rateLimitProperties.isCloudRefresh()) {
-            RateLimitPropertiesCollect collect = rateLimitPropertiesCollect != null
-                    ? rateLimitPropertiesCollect.getIfAvailable() : null;
+            RateLimitPropertiesCollect collect =
+                    rateLimitPropertiesCollect != null ? rateLimitPropertiesCollect.getIfAvailable() : null;
             if (Objects.isNull(collect)) {
                 throw new NoSuchBeanDefinitionException("当使用了cloudRefresh=true时， 请务必同时实现接口[%s]".formatted(
                         RateLimitPropertiesCollect.class.getName()));
@@ -182,9 +179,8 @@ public class RateLimitExecutor {
         if (TokenBucketRateLimitAlgorithm.ALGORITHM.equals(algorithm)) {
             return rawKey;
         }
-        String paramDimension = LeakyBucketRateLimitAlgorithm.ALGORITHM.equals(algorithm)
-                ? rate + "_" + windowSeconds + "s"
-                : windowSeconds + "s";
+        String paramDimension = LeakyBucketRateLimitAlgorithm.ALGORITHM.equals(algorithm) ?
+                rate + "_" + windowSeconds + "s" : windowSeconds + "s";
         String fullSuffix = ":" + algorithm + ":" + paramDimension;
         if (rawKey.endsWith(fullSuffix)) {
             return rawKey;

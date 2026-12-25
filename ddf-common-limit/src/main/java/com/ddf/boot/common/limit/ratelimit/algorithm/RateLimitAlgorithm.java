@@ -19,7 +19,7 @@ public interface RateLimitAlgorithm {
      * 判断当前参数下该算法是否不启用限流（默认 {@code max <= 0 || rate <= 0} 时跳过限流）。
      * 各算法实现可按自身实际消费的参数覆写，例如滑动窗口仅依赖 {@code max}，漏桶仅依赖 {@code rate}。
      *
-     * @param max  最大容量/窗口上限
+     * @param max 最大容量/窗口上限
      * @param rate 恢复/放行速率
      * @return {@code true} 表示不控制限流，跳过校验
      */

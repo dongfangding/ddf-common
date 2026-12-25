@@ -10,30 +10,30 @@
 
 入口类：`DedupApplication`（开发启动）与 `Launcher`（`jpackage` 打包入口）。主窗口左侧导航提供 6 个面板：
 
-| 导航功能名 | UI 面板类 | 核心服务 / 说明 |
-|---|---|---|
-| 文件去重 | `ui.DedupPanel` | `DedupService` / `DedupResult`：基于内容哈希扫描重复文件并保留优先级高的副本 |
-| 按拍摄时间归档 | `ui.PhotoArchivePanel` | `FileRestore`：按文件拍摄/修改月份归档照片与媒体文件 |
-| 监控视频文件归档 | `ui.VideoArchivePanel` | `FileRestore`：归档整理监控录像文件 |
-| 监控录像目录压缩 | `ui.FolderCompressPanel` | `FileRestore`：整理压缩监控录像目录 |
-| 视频目录检测 | `ui.VideoDetectPanel` | 检测视频目录异常与完整性 |
-| iOS 迁移专用 | `ui.IosMigrationPanel` | `IosMigrationService`：按修改时间与类型（图片/视频）扫描预览 → 按月复制迁移 → 校验目标物理文件与大小后删除源文件 |
+| 导航功能名    | UI 面板类                   | 核心服务 / 说明                                                              |
+|----------|--------------------------|------------------------------------------------------------------------|
+| 文件去重     | `ui.DedupPanel`          | `DedupService` / `DedupResult`：基于内容哈希扫描重复文件并保留优先级高的副本                  |
+| 按拍摄时间归档  | `ui.PhotoArchivePanel`   | `FileRestore`：按文件拍摄/修改月份归档照片与媒体文件                                      |
+| 监控视频文件归档 | `ui.VideoArchivePanel`   | `FileRestore`：归档整理监控录像文件                                               |
+| 监控录像目录压缩 | `ui.FolderCompressPanel` | `FileRestore`：整理压缩监控录像目录                                               |
+| 视频目录检测   | `ui.VideoDetectPanel`    | 检测视频目录异常与完整性                                                           |
+| iOS 迁移专用 | `ui.IosMigrationPanel`   | `IosMigrationService`：按修改时间与类型（图片/视频）扫描预览 → 按月复制迁移 → 校验目标物理文件与大小后删除源文件 |
 
 辅助服务：`SafeMoveService`（移动后校验目标存在）。
 
 ### 2. CLI 文件处理工具（`com.ddf.boot.common.script.file`）
 
-| 类路径 | 功能 |
-|---|---|
-| `com.ddf.boot.common.script.file.FileRestore` | 命令行归档工具，支持 `month`（按月归档）、`video`（监控视频归档）、`compress`（目录压缩） |
-| `com.ddf.boot.common.script.file.FileNamePrefixReplacer` | 递归批量替换文件名前缀及源文件内对应类名前缀 |
+| 类路径                                                      | 功能                                                        |
+|----------------------------------------------------------|-----------------------------------------------------------|
+| `com.ddf.boot.common.script.file.FileRestore`            | 命令行归档工具，支持 `month`（按月归档）、`video`（监控视频归档）、`compress`（目录压缩） |
+| `com.ddf.boot.common.script.file.FileNamePrefixReplacer` | 递归批量替换文件名前缀及源文件内对应类名前缀                                    |
 
 ### 3. Apache POI Excel i18n 工具（`com.ddf.boot.common.script.i18n`）
 
-| 类路径 | 功能 |
-|---|---|
-| `com.ddf.boot.common.script.i18n.ExcelLocalTranslatorHelper` | 读取多语言翻译 Excel（`.xlsx`）并增量同步生成各语言 `messages*.properties` |
-| `com.ddf.boot.common.script.i18n.ExcelLocalTranslatorHelperToDeckApi` | 读取多语言翻译 Excel 并生成 `biz_messages*.properties` |
+| 类路径                                                                   | 功能                                                      |
+|-----------------------------------------------------------------------|---------------------------------------------------------|
+| `com.ddf.boot.common.script.i18n.ExcelLocalTranslatorHelper`          | 读取多语言翻译 Excel（`.xlsx`）并增量同步生成各语言 `messages*.properties` |
+| `com.ddf.boot.common.script.i18n.ExcelLocalTranslatorHelperToDeckApi` | 读取多语言翻译 Excel 并生成 `biz_messages*.properties`            |
 
 ### 4. 配置与部署模板（`src/main/resources`）
 

@@ -6,12 +6,12 @@
 
 ## 核心类
 
-| 类路径                                                                  | 功能              |
-|----------------------------------------------------------------------|-----------------|
-| `com.ddf.boot.common.authentication.filter.AuthenticateTokenFilter`  | Token 认证与签名校验拦截器    |
+| 类路径                                                                  | 功能               |
+|----------------------------------------------------------------------|------------------|
+| `com.ddf.boot.common.authentication.filter.AuthenticateTokenFilter`  | Token 认证与签名校验拦截器 |
 | `com.ddf.boot.common.api.util.UserContextUtil`                       | 用户上下文工具          |
 | `com.ddf.boot.common.core.authentication.TokenGenerator`             | 令牌签发器策略接口        |
-| `com.ddf.boot.common.core.crypto.RequestSignatureVerifier`           | 请求验签器（复用 core）    |
+| `com.ddf.boot.common.core.crypto.RequestSignatureVerifier`           | 请求验签器（复用 core）   |
 | `com.ddf.boot.common.authentication.config.AuthenticationProperties` | 配置属性             |
 
 ## 使用说明

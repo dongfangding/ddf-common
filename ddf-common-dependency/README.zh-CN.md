@@ -62,22 +62,22 @@
 
 BOM 中所有版本号集中在 `<properties>` 中管理：
 
-| 属性                    | 当前版本                      | 说明                           |
-|-----------------------|---------------------------|------------------------------|
+| 属性                    | 当前版本                         | 说明                           |
+|-----------------------|------------------------------|------------------------------|
 | `spring-boot.version` | `3.5.16`                     | Spring Boot 基础版本             |
 | `revision`            | `boot3.5.16-2026.2-SNAPSHOT` | ddf-common 全局版本              |
-| `java.version`        | `17`                      | JDK 版本                       |
-| `mysql.version`       | `9.1.0`                   | MySQL 驱动                     |
-| `druid.version`       | `1.2.27`                  | Druid 连接池                    |
-| `redisson.version`    | `3.52.0`                  | Redisson                     |
-| `mybatis.version`     | `3.0.4`                   | MyBatis Spring Boot Starter  |
-| `jwt.version`         | `0.12.6`                  | JJWT                         |
-| `hutool.version`      | `5.8.42`                  | Hutool                       |
-| `curator.version`     | `5.3.0`                   | Curator (Zookeeper)          |
-| `rocketmq.version`    | `2.3.3`                   | RocketMQ Spring Boot Starter |
-| `fastjson2.version`   | `2.0.58`                  | Fastjson2                    |
-| `guava.version`       | `33.4.8-jre`              | Guava                        |
-| `xxl-job-version`     | `3.3.0`                   | XXL-Job                      |
+| `java.version`        | `17`                         | JDK 版本                       |
+| `mysql.version`       | `9.1.0`                      | MySQL 驱动                     |
+| `druid.version`       | `1.2.27`                     | Druid 连接池                    |
+| `redisson.version`    | `3.52.0`                     | Redisson                     |
+| `mybatis.version`     | `3.0.4`                      | MyBatis Spring Boot Starter  |
+| `jwt.version`         | `0.12.6`                     | JJWT                         |
+| `hutool.version`      | `5.8.42`                     | Hutool                       |
+| `curator.version`     | `5.3.0`                      | Curator (Zookeeper)          |
+| `rocketmq.version`    | `2.3.3`                      | RocketMQ Spring Boot Starter |
+| `fastjson2.version`   | `2.0.58`                     | Fastjson2                    |
+| `guava.version`       | `33.4.8-jre`                 | Guava                        |
+| `xxl-job-version`     | `3.3.0`                      | XXL-Job                      |
 
 ### 3.2 依赖管理范围
 

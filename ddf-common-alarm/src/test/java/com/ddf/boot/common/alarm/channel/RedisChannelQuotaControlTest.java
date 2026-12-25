@@ -30,8 +30,8 @@ class RedisChannelQuotaControlTest {
         AccessLimitResponse limited = new AccessLimitResponse();
         limited.setLimited(true);
 
-        when(helper.stringIncrWithLimit("limit:alarm:quota:dingtalk:CODE_EXCEPTION:20261215", 1L, 100L, 172800L))
-                .thenReturn(allowed, limited);
+        when(helper.stringIncrWithLimit("limit:alarm:quota:dingtalk:CODE_EXCEPTION:20261215", 1L, 100L,
+                172800L)).thenReturn(allowed, limited);
 
         RedisChannelQuotaControl control = new RedisChannelQuotaControl(helper, FIXED_CLOCK);
 
@@ -54,8 +54,8 @@ class RedisChannelQuotaControlTest {
         AccessLimitResponse allowed = new AccessLimitResponse();
         allowed.setLimited(false);
         String expectedDay = LocalDate.now(DateUtils.CLOCK).format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        when(helper.stringIncrWithLimit("limit:alarm:quota:dingtalk:CODE_EXCEPTION:" + expectedDay, 1L, 10L, 172800L))
-                .thenReturn(allowed);
+        when(helper.stringIncrWithLimit("limit:alarm:quota:dingtalk:CODE_EXCEPTION:" + expectedDay, 1L, 10L,
+                172800L)).thenReturn(allowed);
 
         RedisChannelQuotaControl control = new RedisChannelQuotaControl(helper);
 

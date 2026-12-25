@@ -4,17 +4,17 @@
 
 ## 核心能力
 
-| 能力           | 说明                             | 关键类 / 入口                                                 |
-|--------------|--------------------------------|----------------------------------------------------------|
-| 全局加解密器       | 配置驱动 AES / RSA（支持单侧密钥与热刷新）     | `com.ddf.boot.common.core.crypto.GlobalCrypto`           |
-| 无状态密码原语      | 显式传密钥 AES / RSA / HMAC / BCrypt | `com.ddf.boot.common.core.util.SecureUtil`               |
-| 请求验签器        | 时间戳防过期窗口 + 参数平铺 HMAC 验签        | `com.ddf.boot.common.core.crypto.RequestSignatureVerifier` |
-| 本地发号器        | 雪花算法（支持热刷新；静态委托 `IdsUtil`）     | `com.ddf.boot.common.core.id.LocalIdGenerator` / `util.IdsUtil` |
-| 线程池构建        | 统一构造、优雅关闭、运行状态监控               | `com.ddf.boot.common.core.helper.ThreadBuilderHelper`    |
-| Spring 上下文持有 | 静态获取 Bean / ApplicationContext | `com.ddf.boot.common.core.helper.SpringContextHolder`    |
-| 全局配置属性       | 雪花参数、RSA/AES/签名密钥等             | `com.ddf.boot.common.core.config.GlobalProperties`       |
-| Token 生成策略   | Token 生成/解析/校验/刷新的策略接口         | `com.ddf.boot.common.core.authentication.TokenGenerator` |
-| 认证事件         | 登录成功 / Token 刷新 / 登录失败事件       | `com.ddf.boot.common.core.event.*`                       |
+| 能力           | 说明                              | 关键类 / 入口                                                        |
+|--------------|---------------------------------|-----------------------------------------------------------------|
+| 全局加解密器       | 配置驱动 AES / RSA（支持单侧密钥与热刷新）      | `com.ddf.boot.common.core.crypto.GlobalCrypto`                  |
+| 无状态密码原语      | 显式传密钥 AES / RSA / HMAC / BCrypt | `com.ddf.boot.common.core.util.SecureUtil`                      |
+| 请求验签器        | 时间戳防过期窗口 + 参数平铺 HMAC 验签         | `com.ddf.boot.common.core.crypto.RequestSignatureVerifier`      |
+| 本地发号器        | 雪花算法（支持热刷新；静态委托 `IdsUtil`）      | `com.ddf.boot.common.core.id.LocalIdGenerator` / `util.IdsUtil` |
+| 线程池构建        | 统一构造、优雅关闭、运行状态监控                | `com.ddf.boot.common.core.helper.ThreadBuilderHelper`           |
+| Spring 上下文持有 | 静态获取 Bean / ApplicationContext  | `com.ddf.boot.common.core.helper.SpringContextHolder`           |
+| 全局配置属性       | 雪花参数、RSA/AES/签名密钥等              | `com.ddf.boot.common.core.config.GlobalProperties`              |
+| Token 生成策略   | Token 生成/解析/校验/刷新的策略接口          | `com.ddf.boot.common.core.authentication.TokenGenerator`        |
+| 认证事件         | 登录成功 / Token 刷新 / 登录失败事件        | `com.ddf.boot.common.core.event.*`                              |
 
 ## 接入方式
 

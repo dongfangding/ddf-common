@@ -17,19 +17,19 @@ Spring/JDK-level common infrastructure that everything above it builds on, but i
 ship a database, Redis, MQ, or any other concrete infrastructure — it gives those infrastructure
 modules a shared foundation.
 
-| Category                              | Typical Problem                                                     | What the Module Provides                                             |
-|---------------------------------------|---------------------------------------------------------------------|----------------------------------------------------------------------|
-| Spring bean access from non-bean code | A `static` helper needs `RedisTemplate`                             | `SpringContextHolder.getBeanWithStatic(...)` with silent degradation |
-| Distributed snowflake IDs             | workerId / dataCenterId must be unique per instance                 | `LocalIdGenerator` / `IdsUtil` + `customizer.infra.global-properties` |
-| RSA / AES / HMAC                      | Gateway signing, link-layer encryption, at-rest encryption          | `GlobalCrypto` (config-driven) + `SecureUtil` (stateless primitives)  |
-| Request signatures                    | ASCII-sorted, nested-DTO-flattened HMAC signing + timestamp window  | `RequestSignatureVerifier` + `SignatureUtil`                          |
-| Thread-pool governance                | Graceful shutdown, leak detection, unified metrics                  | `ThreadBuilderHelper.buildThreadPoolTaskExecutor` (auto-registered)   |
-| Tree assembly                         | Department / menu / region trees                                    | `TreeConvertUtil.convert(...)`                                        |
+| Category                              | Typical Problem                                                       | What the Module Provides                                                                   |
+|---------------------------------------|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| Spring bean access from non-bean code | A `static` helper needs `RedisTemplate`                               | `SpringContextHolder.getBeanWithStatic(...)` with silent degradation                       |
+| Distributed snowflake IDs             | workerId / dataCenterId must be unique per instance                   | `LocalIdGenerator` / `IdsUtil` + `customizer.infra.global-properties`                      |
+| RSA / AES / HMAC                      | Gateway signing, link-layer encryption, at-rest encryption            | `GlobalCrypto` (config-driven) + `SecureUtil` (stateless primitives)                       |
+| Request signatures                    | ASCII-sorted, nested-DTO-flattened HMAC signing + timestamp window    | `RequestSignatureVerifier` + `SignatureUtil`                                               |
+| Thread-pool governance                | Graceful shutdown, leak detection, unified metrics                    | `ThreadBuilderHelper.buildThreadPoolTaskExecutor` (auto-registered)                        |
+| Tree assembly                         | Department / menu / region trees                                      | `TreeConvertUtil.convert(...)`                                                             |
 | Pagination bridging                   | Convert between `PageRequest`/`PageResult` and Spring Data `Pageable` | `PageUtil` (PageHelper bridge lives in `ddf-common-data-mysql-starter`'s `PageHelperUtil`) |
-| Bean copy                             | Hot path DTO ↔ entity conversion                                    | `BeanCopierUtils` (CGLIB BeanCopier + ReflectASM constructor cache)  |
-| Promise / blocking await              | "Place order, then wait for the async callback, time out otherwise" | `DeferredHelper` / `CompletableFutureHelper`                         |
-| Environment awareness                 | prod/dev/test detection, skip-on-profile                            | `EnvironmentHelper`                                                  |
-| Local cache                           | High-frequency, low-cardinality reads without distributed coherence | `LocalCacheUtil` (Caffeine + Guava + Hutool `TimedCache`)            |
+| Bean copy                             | Hot path DTO ↔ entity conversion                                      | `BeanCopierUtils` (CGLIB BeanCopier + ReflectASM constructor cache)                        |
+| Promise / blocking await              | "Place order, then wait for the async callback, time out otherwise"   | `DeferredHelper` / `CompletableFutureHelper`                                               |
+| Environment awareness                 | prod/dev/test detection, skip-on-profile                              | `EnvironmentHelper`                                                                        |
+| Local cache                           | High-frequency, low-cardinality reads without distributed coherence   | `LocalCacheUtil` (Caffeine + Guava + Hutool `TimedCache`)                                  |
 
 > ⚠️ JDBC / Druid / Mail / Actuator implementations have **already been moved out** of core into
 > dedicated starters. If you need those, depend on `ddf-common-data-mysql-starter` /
@@ -105,18 +105,18 @@ customizer:
 
 After startup `CoreAutoConfiguration` injects:
 
-| Bean                                   | Type                                        | Notes                                                    |
-|----------------------------------------|---------------------------------------------|----------------------------------------------------------|
-| `globalProperties`                     | `GlobalProperties`                          | Hot-reloadable global knobs                              |
+| Bean                                   | Type                                        | Notes                                                     |
+|----------------------------------------|---------------------------------------------|-----------------------------------------------------------|
+| `globalProperties`                     | `GlobalProperties`                          | Hot-reloadable global knobs                               |
 | `globalCrypto`                         | `GlobalCrypto`                              | Config-driven AES/RSA crypto (single-key & refresh-aware) |
-| `localIdGenerator`                     | `LocalIdGenerator`                          | Local snowflake ID generator (refresh-aware)             |
-| `requestSignatureVerifier`             | `RequestSignatureVerifier`                  | Timestamp window + flattened HMAC signature verifier     |
-| `tokenGenerator`                       | `TokenGenerator` (`DefaultTokenGenerator`)  | Default token issuer/verifier (injects `GlobalCrypto`)   |
-| `springContextHolder`                  | `SpringContextHolder`                       | Enables Hutool `SpringUtil`; provides static bean lookup |
-| `environmentHelper`                    | `EnvironmentHelper`                         | App name / port / profile helpers                        |
-| `threadPoolExecutorShutdownDefinition` | `ExecutorServiceGracefulShutdownDefinition` | Default: 120 s graceful shutdown                         |
-| `deferredHelper`                       | `DeferredHelper<?, ?, ?>`                   | jdeferred-backed "await callback" helper                 |
-| `completableFutureHelper`              | `CompletableFutureHelper<?>`                | Helpers around `CompletableFuture`                       |
+| `localIdGenerator`                     | `LocalIdGenerator`                          | Local snowflake ID generator (refresh-aware)              |
+| `requestSignatureVerifier`             | `RequestSignatureVerifier`                  | Timestamp window + flattened HMAC signature verifier      |
+| `tokenGenerator`                       | `TokenGenerator` (`DefaultTokenGenerator`)  | Default token issuer/verifier (injects `GlobalCrypto`)    |
+| `springContextHolder`                  | `SpringContextHolder`                       | Enables Hutool `SpringUtil`; provides static bean lookup  |
+| `environmentHelper`                    | `EnvironmentHelper`                         | App name / port / profile helpers                         |
+| `threadPoolExecutorShutdownDefinition` | `ExecutorServiceGracefulShutdownDefinition` | Default: 120 s graceful shutdown                          |
+| `deferredHelper`                       | `DeferredHelper<?, ?, ?>`                   | jdeferred-backed "await callback" helper                  |
+| `completableFutureHelper`              | `CompletableFutureHelper<?>`                | Helpers around `CompletableFuture`                        |
 
 Every bean carries `@ConditionalOnMissingBean` — override freely from your own configuration.
 

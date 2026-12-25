@@ -69,7 +69,8 @@ public class DefaultHandshakeInterceptor implements HandshakeInterceptor {
         HandshakeParam handshakeParam = null;
         try {
             String tokenParam = servletRequest.getParameter(WebsocketConst.TOKEN_PARAMETER);
-            String token = StringUtils.isBlank(tokenParam) ? null : URLDecoder.decode(tokenParam, StandardCharsets.UTF_8);
+            String token = StringUtils.isBlank(tokenParam) ? null : URLDecoder.decode(tokenParam,
+                    StandardCharsets.UTF_8);
             if (StringUtils.isNotBlank(token)) {
                 if (webSocketProperties.isHandshakeTokenSecret()) {
                     EncryptProcessor encryptProcessor = sessionRegistry.resolveEncryptProcessor();
@@ -111,8 +112,8 @@ public class DefaultHandshakeInterceptor implements HandshakeInterceptor {
         WebSocketSessionWrapper oldSession = sessionRegistry.get(authPrincipal);
         if (oldSession != null && WebSocketSessionWrapper.STATUS_ON_LINE.equals(oldSession.getStatus())) {
             try {
-                if (authPrincipal.getTimeStamp() != null && oldSession.getAuthPrincipal() != null
-                        && Objects.equals(authPrincipal.getTimeStamp(), oldSession.getAuthPrincipal().getTimeStamp())) {
+                if (authPrincipal.getTimeStamp() != null && oldSession.getAuthPrincipal() != null && Objects.equals(
+                        authPrincipal.getTimeStamp(), oldSession.getAuthPrincipal().getTimeStamp())) {
                     log.error("同一设备登录时间戳不允许多次使用！");
                     return false;
                 }

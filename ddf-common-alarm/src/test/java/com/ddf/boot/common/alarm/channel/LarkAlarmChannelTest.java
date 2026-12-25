@@ -58,18 +58,16 @@ class LarkAlarmChannelTest {
 
         List<AlarmMessage.Section> manySections = new ArrayList<>();
         for (int i = 0; i < 30; i++) {
-            manySections.add(AlarmMessage.Section.ofFieldRows("表#" + i, List.of(
-                    List.of(AlarmMessage.Field.of("字段", "col_" + i), AlarmMessage.Field.of("定义", "VARCHAR(64)"))
-            )));
+            manySections.add(AlarmMessage.Section.ofFieldRows("表#" + i,
+                    List.of(List.of(AlarmMessage.Field.of("字段", "col_" + i),
+                            AlarmMessage.Field.of("定义", "VARCHAR(64)")))));
         }
 
         channel.send(AlarmMessage.builder()
                 .title("月分表结构不一致")
                 .scene(AlarmScene.BIZ_RESOURCE)
                 .level(AlarmLevel.WARNING)
-                .overview(List.of(
-                        AlarmMessage.Field.of("数据库", "biz"),
-                        AlarmMessage.Field.of("差异表数量", "30")))
+                .overview(List.of(AlarmMessage.Field.of("数据库", "biz"), AlarmMessage.Field.of("差异表数量", "30")))
                 .sections(manySections)
                 .build());
 
@@ -92,14 +90,13 @@ class LarkAlarmChannelTest {
         LarkProperties props = new LarkProperties();
         props.setCodeException(new LarkProperties.Properties(true, "https://open.larksuite.com/hook/code", "sec"));
         props.setBizResource(new LarkProperties.Properties(true, "https://open.larksuite.com/hook/biz", "sec"));
-        props.setMappingException(Map.of(
-                "order-app", new LarkProperties.Properties(true, "https://open.larksuite.com/hook/app-map", "sec"),
-                "biz-map-code", new LarkProperties.Properties(true, "https://open.larksuite.com/hook/biz-map", "sec")
-        ));
+        props.setMappingException(Map.of("order-app",
+                new LarkProperties.Properties(true, "https://open.larksuite.com/hook/app-map", "sec"), "biz-map-code",
+                new LarkProperties.Properties(true, "https://open.larksuite.com/hook/biz-map", "sec")));
 
         List<String> urls = new ArrayList<>();
-        LarkAlarmChannel channel = new LarkAlarmChannel(props, "order-app",
-                (url, payload) -> urls.add(url), FIXED_CLOCK);
+        LarkAlarmChannel channel = new LarkAlarmChannel(props, "order-app", (url, payload) -> urls.add(url),
+                FIXED_CLOCK);
 
         // 未配置 mappingCode 时路由到 bizResource，不被 mappingException[order-app] 劫持
         channel.send(AlarmMessage.builder()
@@ -109,21 +106,14 @@ class LarkAlarmChannelTest {
                 .build());
 
         // 显式指定 mappingCode 时复用 mappingException[biz-map-code]
-        channel.send(AlarmMessage.builder()
-                .title("分表巡检-映射")
-                .scene(AlarmScene.BIZ_RESOURCE)
-                .routeKey("biz-map-code")
-                .overview(List.of(AlarmMessage.Field.of("数据库", "biz")))
-                .build());
+        channel.send(AlarmMessage.builder().title("分表巡检-映射").scene(AlarmScene.BIZ_RESOURCE).routeKey(
+                "biz-map-code").overview(List.of(AlarmMessage.Field.of("数据库", "biz"))).build());
 
         // CODE_EXCEPTION 仍默认回退到 applicationName
         channel.send(AlarmMessage.of("应用异常", List.of("err")));
 
-        assertThat(urls).containsExactly(
-                "https://open.larksuite.com/hook/biz",
-                "https://open.larksuite.com/hook/biz-map",
-                "https://open.larksuite.com/hook/app-map"
-        );
+        assertThat(urls).containsExactly("https://open.larksuite.com/hook/biz",
+                "https://open.larksuite.com/hook/biz-map", "https://open.larksuite.com/hook/app-map");
     }
 
     @Test
@@ -134,15 +124,16 @@ class LarkAlarmChannelTest {
         props.setBizResource(new LarkProperties.Properties(true, "https://open.larksuite.com/hook/biz", "sec"));
 
         List<Map<String, Object>> payloads = new ArrayList<>();
-        LarkAlarmChannel channel = new LarkAlarmChannel(props, "app",
-                (url, payload) -> payloads.add(payload), FIXED_CLOCK);
+        LarkAlarmChannel channel = new LarkAlarmChannel(props, "app", (url, payload) -> payloads.add(payload),
+                FIXED_CLOCK);
 
         // Post：含代理对 emoji（4 字节）超 16000 字节上限
         String hugeEmojiLine = "\uD83D\uDD25".repeat(4500);
         channel.send(AlarmMessage.of("超大Post", List.of(hugeEmojiLine, "should-be-dropped")));
 
         Map<String, Object> postContentMap = (Map<String, Object>) payloads.get(0).get("content");
-        Map<String, Object> postLang = (Map<String, Object>) ((Map<String, Object>) postContentMap.get("post")).get("zh_cn");
+        Map<String, Object> postLang = (Map<String, Object>) ((Map<String, Object>) postContentMap.get("post")).get(
+                "zh_cn");
         List<List<com.ddf.boot.common.alarm.model.LarkTag>> postRows =
                 (List<List<com.ddf.boot.common.alarm.model.LarkTag>>) postLang.get("content");
         int totalPostTextBytes = 0;
@@ -222,8 +213,8 @@ class LarkAlarmChannelTest {
         props.setBizResource(new LarkProperties.Properties(true, "https://open.larksuite.com/hook/biz", "sec"));
 
         List<Map<String, Object>> payloads = new ArrayList<>();
-        LarkAlarmChannel channel = new LarkAlarmChannel(props, "app",
-                (url, payload) -> payloads.add(payload), FIXED_CLOCK);
+        LarkAlarmChannel channel = new LarkAlarmChannel(props, "app", (url, payload) -> payloads.add(payload),
+                FIXED_CLOCK);
 
         channel.send(null);
         assertThat(payloads).isEmpty();
@@ -231,17 +222,14 @@ class LarkAlarmChannelTest {
         // Post 空标题与空内容回退
         channel.send(AlarmMessage.of("  ", List.of()));
         Map<String, Object> postContentMap = (Map<String, Object>) payloads.get(0).get("content");
-        Map<String, Object> postLang = (Map<String, Object>) ((Map<String, Object>) postContentMap.get("post")).get("zh_cn");
+        Map<String, Object> postLang = (Map<String, Object>) ((Map<String, Object>) postContentMap.get("post")).get(
+                "zh_cn");
         assertThat(String.valueOf(postLang.get("title"))).isNotBlank();
         assertThat(String.valueOf(postLang.get("content"))).contains("无告警内容");
 
         // Interactive Card 空标题与空区块内容回退
-        channel.send(AlarmMessage.builder()
-                .title(" ")
-                .scene(AlarmScene.BIZ_RESOURCE)
-                .sections(List.of(AlarmMessage.Section.heading("  ")))
-                .atAll(false)
-                .build());
+        channel.send(AlarmMessage.builder().title(" ").scene(AlarmScene.BIZ_RESOURCE).sections(
+                List.of(AlarmMessage.Section.heading("  "))).atAll(false).build());
         Map<String, Object> card = (Map<String, Object>) payloads.get(1).get("card");
         Map<String, Object> header = (Map<String, Object>) card.get("header");
         Map<String, Object> title = (Map<String, Object>) header.get("title");
@@ -272,18 +260,10 @@ class LarkAlarmChannelTest {
         LarkAlarmChannel channel = new LarkAlarmChannel(props, "app", (url, payload) -> payloads.add(payload),
                 FIXED_CLOCK);
 
-        channel.send(AlarmMessage.builder()
-                .title("需要全员关注")
-                .scene(AlarmScene.BIZ_RESOURCE)
-                .overview(List.of(AlarmMessage.Field.of("环境", "prod")))
-                .atAll(true)
-                .build());
-        channel.send(AlarmMessage.builder()
-                .title("仅记录不提醒全员")
-                .scene(AlarmScene.BIZ_RESOURCE)
-                .overview(List.of(AlarmMessage.Field.of("环境", "prod")))
-                .atAll(false)
-                .build());
+        channel.send(AlarmMessage.builder().title("需要全员关注").scene(AlarmScene.BIZ_RESOURCE).overview(
+                List.of(AlarmMessage.Field.of("环境", "prod"))).atAll(true).build());
+        channel.send(AlarmMessage.builder().title("仅记录不提醒全员").scene(AlarmScene.BIZ_RESOURCE).overview(
+                List.of(AlarmMessage.Field.of("环境", "prod"))).atAll(false).build());
 
         Map<String, Object> cardWithAtAll = (Map<String, Object>) payloads.get(0).get("card");
         Map<String, Object> cardWithoutAtAll = (Map<String, Object>) payloads.get(1).get("card");

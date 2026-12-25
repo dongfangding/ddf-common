@@ -125,8 +125,7 @@ public class MonitorRegistryConfig implements InitializingBean {
      */
     private String getMonitorPath(MonitorNode monitor) {
         if (MonitorNode.HOST_MODE_AUTO.equals(monitor.getMonitorHost())) {
-            return monitor.getMonitorPath().concat("/").concat(
-                    NetUtils.getLocalAddress(environmentHelper.getPort()));
+            return monitor.getMonitorPath().concat("/").concat(NetUtils.getLocalAddress(environmentHelper.getPort()));
         }
         return monitor.getMonitorPath().concat("/").concat(monitor.getMonitorHost());
     }

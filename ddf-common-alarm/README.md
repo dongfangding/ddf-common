@@ -10,13 +10,13 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-alarm` solves the **"how to reliably route and deliver system exceptions, error logs, inspection checks, and business alerts without alert storms"** problem.
 
-| Scenario                     | Typical Problem                                        | What the Module Provides                                                                 |
-|------------------------------|--------------------------------------------------------|------------------------------------------------------------------------------------------|
-| Global exception alerts      | Unhandled API exceptions go unnoticed                  | `CodeExceptionNotify` listens to `GlobalExceptionEvent` with code/message/Ant-URL filters |
-| Log4j2 ERROR/FATAL alerts    | Background thread errors never reach web handlers      | `LogErrorNotify` listens to `LogErrorEvent` published by `ddf-common-log4j`              |
-| Monthly table-scan checks    | Missing or drifted sharding tables cause month-rollout incidents | `TableScan` + `TableNotifyImpl` emit structured `BIZ_RESOURCE` alerts           |
-| Custom business alerts       | Critical business thresholds need multi-channel reach  | Inject `AlarmDispatcher` and dispatch platform-agnostic immutable `AlarmMessage`         |
-| Multi-channel & anti-storm   | Repeated errors flood IM groups or one channel outage breaks others | Unified `AlarmDispatcher` silence window, per-channel isolation, and robot-dimension quota |
+| Scenario                   | Typical Problem                                                     | What the Module Provides                                                                   |
+|----------------------------|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| Global exception alerts    | Unhandled API exceptions go unnoticed                               | `CodeExceptionNotify` listens to `GlobalExceptionEvent` with code/message/Ant-URL filters  |
+| Log4j2 ERROR/FATAL alerts  | Background thread errors never reach web handlers                   | `LogErrorNotify` listens to `LogErrorEvent` published by `ddf-common-log4j`                |
+| Monthly table-scan checks  | Missing or drifted sharding tables cause month-rollout incidents    | `TableScan` + `TableNotifyImpl` emit structured `BIZ_RESOURCE` alerts                      |
+| Custom business alerts     | Critical business thresholds need multi-channel reach               | Inject `AlarmDispatcher` and dispatch platform-agnostic immutable `AlarmMessage`           |
+| Multi-channel & anti-storm | Repeated errors flood IM groups or one channel outage breaks others | Unified `AlarmDispatcher` silence window, per-channel isolation, and robot-dimension quota |
 
 ---
 
@@ -124,6 +124,7 @@ Use `alarmDispatcher.dispatch(message)` when you need synchronous execution and 
 ### 4.2 Structured Rich Messages
 
 Populate `overview` (`List<AlarmMessage.Field>`) and/or `sections` (`List<AlarmMessage.Section>`) for rich rendering:
+
 - `DingTalkAlarmChannel` renders structured Markdown with a 16,000-byte UTF-8 truncation budget (preserving UTF-16 surrogate pairs).
 - `LarkAlarmChannel` renders Interactive Cards (level-colored headers: `INFO` -> turquoise, `WARNING` -> orange, `CRITICAL` -> red) capped at 40 elements, 6,000 UTF-8 bytes per block, and 20,000 UTF-8 bytes cumulative (flat messages render as Post with a 16,000-byte UTF-8 budget).
 
@@ -163,6 +164,7 @@ public class WeComAlarmChannel implements AlarmChannel {
 ### 5.2 Replacing Default Beans
 
 All default beans in `AlarmAutoConfiguration` and `AlarmThreadConfig` use `@ConditionalOnMissingBean` and can be overridden cleanly:
+
 - `AlarmFrequencyControl` / `ChannelQuotaControl`: replace Redis-backed silence window or daily quota controls
 - `DingTalkTransport` / `LarkTransport`: replace HTTP transport (ideal for in-memory unit testing)
 - `DingTalkAlarmChannel` / `LarkAlarmChannel` / `AlarmDispatcher` / `CodeExceptionNotify` / `LogErrorNotify` / `TableNotify` / `TableScan` / `globalExceptionExecutor`
@@ -171,12 +173,12 @@ All default beans in `AlarmAutoConfiguration` and `AlarmThreadConfig` use `@Cond
 
 ## 6. Interplay with Other Modules
 
-| Module            | How They Cooperate                                                              |
-|-------------------|---------------------------------------------------------------------------------|
-| `ddf-common-core` | Supplies `GlobalExceptionEvent`, `LogErrorEvent`, `EnvironmentHelper`, `GlobalAntMatcher` |
-| `ddf-common-log4j`| `ErrorInterceptorAppender` publishes `LogErrorEvent`, consumed by `LogErrorNotify` |
-| `ddf-common-redis`| Optional; enables `RedisAlarmFrequencyControl` and `RedisChannelQuotaControl`   |
-| `ddf-common-mvc`  | `GlobalExceptionProcessor` publishes `GlobalExceptionEvent`, consumed by `CodeExceptionNotify` |
+| Module             | How They Cooperate                                                                             |
+|--------------------|------------------------------------------------------------------------------------------------|
+| `ddf-common-core`  | Supplies `GlobalExceptionEvent`, `LogErrorEvent`, `EnvironmentHelper`, `GlobalAntMatcher`      |
+| `ddf-common-log4j` | `ErrorInterceptorAppender` publishes `LogErrorEvent`, consumed by `LogErrorNotify`             |
+| `ddf-common-redis` | Optional; enables `RedisAlarmFrequencyControl` and `RedisChannelQuotaControl`                  |
+| `ddf-common-mvc`   | `GlobalExceptionProcessor` publishes `GlobalExceptionEvent`, consumed by `CodeExceptionNotify` |
 
 ---
 

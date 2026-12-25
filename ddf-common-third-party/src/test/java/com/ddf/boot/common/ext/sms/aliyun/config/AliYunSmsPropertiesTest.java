@@ -29,8 +29,7 @@ class AliYunSmsPropertiesTest {
         when(failingCrypto.aesDecryptStr("enc-sms-ak")).thenReturn("plain-sms-ak");
         when(failingCrypto.aesDecryptStr("enc-sms-sk")).thenThrow(new IllegalStateException("decrypt sms sk failed"));
 
-        assertThatThrownBy(() -> props.decryptSecretsIfNeeded(failingCrypto))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> props.decryptSecretsIfNeeded(failingCrypto)).isInstanceOf(IllegalStateException.class)
                 .hasMessage("decrypt sms sk failed");
 
         assertThat(props.getAccessKeyId()).isEqualTo("enc-sms-ak");
@@ -52,10 +51,10 @@ class AliYunSmsPropertiesTest {
     @Test
     @DisplayName("不得暴露 setDecrypted/isDecrypted 防止配置属性外部绑定绕过，且 toString 不应泄露密钥")
     void shouldHideDecryptedFromLombokAndExcludeSecretsFromToString() {
-        assertThatThrownBy(() -> AliYunSmsProperties.class.getMethod("setDecrypted", boolean.class))
-                .isInstanceOf(NoSuchMethodException.class);
-        assertThatThrownBy(() -> AliYunSmsProperties.class.getMethod("isDecrypted"))
-                .isInstanceOf(NoSuchMethodException.class);
+        assertThatThrownBy(() -> AliYunSmsProperties.class.getMethod("setDecrypted", boolean.class)).isInstanceOf(
+                NoSuchMethodException.class);
+        assertThatThrownBy(() -> AliYunSmsProperties.class.getMethod("isDecrypted")).isInstanceOf(
+                NoSuchMethodException.class);
 
         AliYunSmsProperties props = new AliYunSmsProperties();
         props.setEndpoint("dysmsapi.aliyuncs.com");
@@ -85,8 +84,7 @@ class AliYunSmsPropertiesTest {
         encrypted.setSecretAccessKey(true);
         encrypted.setAccessKeyId("enc-ak");
         encrypted.setAccessKeySecret("enc-sk");
-        assertThatThrownBy(() -> encrypted.decryptSecretsIfNeeded(null))
-                .isInstanceOf(NullPointerException.class)
+        assertThatThrownBy(() -> encrypted.decryptSecretsIfNeeded(null)).isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("GlobalCrypto");
     }
 }

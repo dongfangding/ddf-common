@@ -13,14 +13,14 @@
 `ddf-common-mvc` 定位是 **Web 层的"胶水与治理"**：所有控制器共用的横切能力都放在这里，
 业务代码只需专注写接口逻辑。
 
-| 场景         | 典型问题                             | 模块提供的能力                                                          |
-|------------|----------------------------------|------------------------------------------------------------------|
-| 全局异常处理     | 每个 Controller 手写 try-catch，格式不统一 | `GlobalExceptionProcessor` + `AbstractExceptionHandler` 统一映射为 `ResponseData` |
-| 请求体多次读取    | 签名验签需要先读 body，后续框架再读一次会报错        | `CachingRequestBodyFilter` 缓存请求体到 `ContentCachingRequestWrapper` |
-| 访问日志 + 慢接口 | 需要记录每个接口的入参、出参、耗时，超时告警           | `@EnableLogAspect` 开启 AOP 日志与慢接口回调                               |
-| 权限菜单扫描     | 需要自动收集所有 controller 的权限注解生成菜单    | `PermissionMenuScanner` 扫描 `@PermissionMenu`                     |
-| 接口签名防篡改    | 开放网关对接需要验签                       | `RequestSignAspect` 基于 `@RequestSign` 自动验签                      |
-| 自定义参数解析    | 同一个参数需要支持多种 content-type 解析      | `MultiArgumentResolver` / `QueryParamArgumentResolver`           |
+| 场景         | 典型问题                             | 模块提供的能力                                                                           |
+|------------|----------------------------------|-----------------------------------------------------------------------------------|
+| 全局异常处理     | 每个 Controller 手写 try-catch，格式不统一 | `GlobalExceptionProcessor` + `AbstractExceptionHandler` 统一映射为 `ResponseData`      |
+| 请求体多次读取    | 签名验签需要先读 body，后续框架再读一次会报错        | `CachingRequestBodyFilter` 缓存请求体到 `ContentCachingRequestWrapper`                  |
+| 访问日志 + 慢接口 | 需要记录每个接口的入参、出参、耗时，超时告警           | `@EnableLogAspect` 开启 AOP 日志与慢接口回调                                                |
+| 权限菜单扫描     | 需要自动收集所有 controller 的权限注解生成菜单    | `PermissionMenuScanner` 扫描 `@PermissionMenu`                                      |
+| 接口签名防篡改    | 开放网关对接需要验签                       | `RequestSignAspect` 基于 `@RequestSign` 自动验签                                        |
+| 自定义参数解析    | 同一个参数需要支持多种 content-type 解析      | `MultiArgumentResolver` / `QueryParamArgumentResolver`                            |
 | 国际化异常消息    | 异常消息需要按客户端语言返回                   | `I18nMessageResolver` + `GlobalExceptionProcessor` 根据 `language` header 解析 Locale |
 
 > ⚠️ 数据库连接池、Druid 等基础设施已迁出到 `ddf-common-data-mysql-starter`。
@@ -235,13 +235,13 @@ public void onGlobalException(GlobalExceptionEvent event) {
 
 ## 6. 与其他模块协作
 
-| 模块                          | 协作方式                                                                                    |
-|-----------------------------|-----------------------------------------------------------------------------------------|
-| `ddf-common-api`            | 异常体系 (`BaseException` / `ResponseData`)、签名接口 (`BaseSign`)、请求头枚举 (`RequestHeaderEnum`)   |
+| 模块                          | 协作方式                                                                                                                    |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`            | 异常体系 (`BaseException` / `ResponseData`)、签名接口 (`BaseSign`)、请求头枚举 (`RequestHeaderEnum`)                                   |
 | `ddf-common-core`           | 复用 `GlobalProperties`（忽略日志异常类名、签名密钥 `sign-secret`）、`RequestSignatureVerifier`、`EnvironmentHelper`、`SpringContextHolder` |
-| `ddf-common-authentication` | 鉴权异常 (`UnauthorizedException` / `AccessDeniedException`) 被全局异常处理器统一包装                   |
-| `ddf-common-limit`          | 限流拦截器抛出的异常被全局异常处理器捕获并包装                                                                 |
-| `ddf-common-starter-web`    | 本模块是 starter 的 Web 层核心                                                                  |
+| `ddf-common-authentication` | 鉴权异常 (`UnauthorizedException` / `AccessDeniedException`) 被全局异常处理器统一包装                                                   |
+| `ddf-common-limit`          | 限流拦截器抛出的异常被全局异常处理器捕获并包装                                                                                                 |
+| `ddf-common-starter-web`    | 本模块是 starter 的 Web 层核心                                                                                                  |
 
 ---
 

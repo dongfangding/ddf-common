@@ -31,8 +31,8 @@ public class ZkWorkerIdAssigner implements WorkerIdAssigner, DisposableBean {
     @Override
     public long assignWorkerId() {
         String ip = Utils.getIp();
-        LOGGER.info("Assigning snowflake workerId via ZK, ip={}, zkAddress={}, port={}",
-                ip, idsProperties.getZkAddress(), idsProperties.getPort());
+        LOGGER.info("Assigning snowflake workerId via ZK, ip={}, zkAddress={}, port={}", ip,
+                idsProperties.getZkAddress(), idsProperties.getPort());
         SnowflakeZookeeperHolder holder = createHolder(ip, idsProperties);
         boolean ok = holder.init();
         if (!ok) {

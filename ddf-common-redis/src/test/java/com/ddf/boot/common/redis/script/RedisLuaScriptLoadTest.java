@@ -31,8 +31,9 @@ class RedisLuaScriptLoadTest {
                 scriptNames.add(field.getName());
             }
         }
-        assertTrue(scriptNames.containsAll(List.of("HASH_PUT_ALL_OVERWRITE", "ZSET_RECENT_DAYS_AGGREGATE",
-                "ZSET_SNAPSHOT_WRITE", "ZSET_SNAPSHOT_READ", "ZSET_SNAPSHOT_REMOVE", "ZSET_SUM_DIFF")),
+        assertTrue(scriptNames.containsAll(
+                        List.of("HASH_PUT_ALL_OVERWRITE", "ZSET_RECENT_DAYS_AGGREGATE", "ZSET_SNAPSHOT_WRITE",
+                                "ZSET_SNAPSHOT_READ", "ZSET_SNAPSHOT_REMOVE", "ZSET_SUM_DIFF")),
                 "新增脚本未注册到 RedisLuaScript");
     }
 }

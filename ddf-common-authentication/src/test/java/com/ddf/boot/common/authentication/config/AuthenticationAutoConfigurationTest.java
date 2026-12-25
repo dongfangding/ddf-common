@@ -58,8 +58,7 @@ class AuthenticationAutoConfigurationTest {
 
     @Test
     void shouldRegisterAuthenticateFilterWithoutCoreAutoConfiguration() {
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(AuthenticationAutoConfiguration.class))
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(AuthenticationAutoConfiguration.class))
                 .withUserConfiguration(AuthenticationTestConfiguration.class)
                 .withBean(TokenGenerator.class, () -> Mockito.mock(TokenGenerator.class))
                 .run(context -> {

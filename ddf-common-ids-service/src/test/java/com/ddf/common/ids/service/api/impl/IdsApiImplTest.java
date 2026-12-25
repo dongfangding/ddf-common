@@ -34,7 +34,7 @@ class IdsApiImplTest {
 
         IdsApiImpl api = new IdsApiImpl(new IdsProperties(), snowflake, new IdGenRegistry(List.of(segment)));
 
-        for (Integer invalid : new Integer[]{null, 0, -1}) {
+        for (Integer invalid : new Integer[] {null, 0, -1}) {
             assertThatThrownBy(() -> api.getSnowflakeIds(invalid)).isInstanceOf(LengthZeroException.class);
             assertThatThrownBy(() -> api.getSegmentIds("order", invalid)).isInstanceOf(LengthZeroException.class);
             assertThatThrownBy(() -> api.getMultiIds("order", invalid)).isInstanceOf(LengthZeroException.class);
@@ -53,13 +53,11 @@ class IdsApiImplTest {
         // snowflakeIdGen 为 null 表示雪花模式未启用
         IdsApiImpl api = new IdsApiImpl(new IdsProperties(), null, new IdGenRegistry(List.of(segment)));
 
-        assertThatThrownBy(() -> api.getMultiId("order"))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> api.getMultiId("order")).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(IdsErrorCodeEnum.SNOWFLAKE_IS_DISABLED.getCode());
 
-        assertThatThrownBy(() -> api.getMultiIds("order", 3))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> api.getMultiIds("order", 3)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(IdsErrorCodeEnum.SNOWFLAKE_IS_DISABLED.getCode());
 
@@ -77,7 +75,7 @@ class IdsApiImplTest {
 
         IdsApiImpl api = new IdsApiImpl(new IdsProperties(), snowflake, new IdGenRegistry(List.of(segment)));
 
-        for (String invalidKey : new String[]{null, ""}) {
+        for (String invalidKey : new String[] {null, ""}) {
             assertThatThrownBy(() -> api.getSegmentId(invalidKey)).isInstanceOf(NoKeyException.class);
             assertThatThrownBy(() -> api.getMultiId(invalidKey)).isInstanceOf(NoKeyException.class);
             assertThatThrownBy(() -> api.getMultiIds(invalidKey, 3)).isInstanceOf(NoKeyException.class);
@@ -100,26 +98,20 @@ class IdsApiImplTest {
 
         IdsApiImpl api = new IdsApiImpl(new IdsProperties(), snowflake, new IdGenRegistry(List.of(segment)));
         int tooLarge = IdsApiImpl.MAX_BATCH_SIZE + 1;
-        assertThatThrownBy(() -> api.getSnowflakeIds(tooLarge))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> api.getSnowflakeIds(tooLarge)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(IdsErrorCodeEnum.BATCH_NUMBER_IS_VALID.getCode());
-        assertThatThrownBy(() -> api.getSegmentIds("order", tooLarge))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(IdsErrorCodeEnum.BATCH_NUMBER_IS_VALID.getCode());
-        assertThatThrownBy(() -> api.getMultiIds("order", tooLarge))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(IdsErrorCodeEnum.BATCH_NUMBER_IS_VALID.getCode());
+        assertThatThrownBy(() -> api.getSegmentIds("order", tooLarge)).isInstanceOf(BusinessException.class).extracting(
+                "code").isEqualTo(IdsErrorCodeEnum.BATCH_NUMBER_IS_VALID.getCode());
+        assertThatThrownBy(() -> api.getMultiIds("order", tooLarge)).isInstanceOf(BusinessException.class).extracting(
+                "code").isEqualTo(IdsErrorCodeEnum.BATCH_NUMBER_IS_VALID.getCode());
 
         verify(snowflake, never()).list(anyString(), anyInt());
         verify(segment, never()).list(anyString(), anyInt());
 
         // 未启用号段模式时 getDb() 应触发 SEGMENT_IS_DISABLED
         IdsApiImpl disabledSegmentApi = new IdsApiImpl(new IdsProperties(), snowflake, new IdGenRegistry(List.of()));
-        assertThatThrownBy(disabledSegmentApi::getDb)
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(disabledSegmentApi::getDb).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(IdsErrorCodeEnum.SEGMENT_IS_DISABLED.getCode());
 
@@ -127,8 +119,7 @@ class IdsApiImplTest {
         IdsProperties nullTimestampProps = new IdsProperties();
         nullTimestampProps.setBeginTimestamp(null);
         IdsApiImpl nullTimestampApi = new IdsApiImpl(nullTimestampProps, snowflake, new IdGenRegistry(List.of()));
-        assertThatThrownBy(() -> nullTimestampApi.decodeSnowflakeId("123456"))
-                .isInstanceOf(NullPointerException.class)
+        assertThatThrownBy(() -> nullTimestampApi.decodeSnowflakeId("123456")).isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("ids.beginTimestamp 不能为空");
     }
 }

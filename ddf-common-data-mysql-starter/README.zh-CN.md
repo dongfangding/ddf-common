@@ -16,7 +16,7 @@
 | 新项目启动      | 每次都要手写 jdbc/mysql/druid 三件套依赖                      | 一个 starter 引入全部数据层基础组件                 |
 | 技术栈统一      | 团队各项目 Druid / MySQL 驱动版本不一致                        | 版本在 `ddf-common-dependency` BOM 中集中管理  |
 | Druid 兼容性  | Spring Boot 3.x 下 Druid 的 `usePingMethod` 引发连接检测异常 | 自动设置 `druid.mysql.usePingMethod=false` |
-| MyBatis 集成 | 需要额外引入 MyBatis / PageHelper Starter             | 已作为传递依赖引入，并提供 `PageHelperUtil` 分页桥接工具     |
+| MyBatis 集成 | 需要额外引入 MyBatis / PageHelper Starter                | 已作为传递依赖引入，并提供 `PageHelperUtil` 分页桥接工具  |
 
 > ⚠️ 本模块**不包含** ORM 映射、代码生成或分库分表能力。如需分片，请额外引入 `ddf-common-sharding`。
 
@@ -217,13 +217,13 @@ public class DataSourceConfig {
 
 ## 6. 与其他模块协作
 
-| 模块                              | 协作方式                                            |
-|---------------------------------|-------------------------------------------------|
-| `ddf-common-dependency`         | 版本在 BOM 中统一声明，子模块引用不写版本号                        |
+| 模块                              | 协作方式                                                                          |
+|---------------------------------|-------------------------------------------------------------------------------|
+| `ddf-common-dependency`         | 版本在 BOM 中统一声明，子模块引用不写版本号                                                      |
 | `ddf-common-core`               | `BaseDomain` 实体基类、`PageUtil` 通用分页工具与本模块 `PageHelperUtil`（PageHelper 分页桥接）配合使用 |
-| `ddf-common-sharding`           | 分库分表场景下叠加 ShardingSphere 配置                     |
-| `ddf-common-starter-default`    | 默认 starter 已包含本模块                               |
-| `ddf-common-governance-starter` | 若开启 Actuator，Druid 监控数据可被聚合暴露                   |
+| `ddf-common-sharding`           | 分库分表场景下叠加 ShardingSphere 配置                                                   |
+| `ddf-common-starter-default`    | 默认 starter 已包含本模块                                                             |
+| `ddf-common-governance-starter` | 若开启 Actuator，Druid 监控数据可被聚合暴露                                                 |
 
 ---
 

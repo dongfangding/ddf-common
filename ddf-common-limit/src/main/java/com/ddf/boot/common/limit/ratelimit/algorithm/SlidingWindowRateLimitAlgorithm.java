@@ -37,8 +37,8 @@ public class SlidingWindowRateLimitAlgorithm implements RateLimitAlgorithm {
     @Override
     public boolean tryAcquire(RateLimitContext context) {
         int windowSeconds = context.getWindowSeconds() > 0 ? context.getWindowSeconds() : 1;
-        AccessLimitResponse response = redisTemplateHelper.sliderWindowAccess(
-                context.getKey(), context.getMax(), windowSeconds);
+        AccessLimitResponse response = redisTemplateHelper.sliderWindowAccess(context.getKey(), context.getMax(),
+                windowSeconds);
         return response == null || !response.isLimited();
     }
 }

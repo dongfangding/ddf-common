@@ -53,7 +53,8 @@ class DateUtilsTest {
         LocalDateTime time = DateUtils.date2LocalDateTime(Date.from(Instant.parse("2026-04-20T08:09:10Z")));
 
         assertEquals("2026-04-20 00:00:00", DateUtils.getStartOfDay(time).format(DateUtils.getStandardFormatter()));
-        assertTrue(DateUtils.getEndOfDay(time).format(DateUtils.getStandardFormatter())
+        assertTrue(DateUtils.getEndOfDay(time)
+                .format(DateUtils.getStandardFormatter())
                 .startsWith("2026-04-20 23:59:59"));
     }
 
@@ -155,8 +156,7 @@ class DateUtilsTest {
             assertEquals(LocalDate.of(2026, 12, 20), DateUtils.getWeekEnd(seconds));
             assertEquals(LocalDate.of(2026, 12, 31), DateUtils.getMonthEnd(seconds));
             assertEquals("20261214", DateUtils.formatYmdBySeconds(seconds));
-            assertEquals("2026-12-14 00:00:00",
-                    DateUtils.getStartOfDay(time).format(DateUtils.getStandardFormatter()));
+            assertEquals("2026-12-14 00:00:00", DateUtils.getStartOfDay(time).format(DateUtils.getStandardFormatter()));
             assertEquals(LocalDate.of(2026, 12, 1), DateUtils.getMonthFirstDate(time.toLocalDate()));
             assertEquals(LocalDate.of(2026, 12, 31), DateUtils.getMonthLastDate(time.toLocalDate()));
             assertEquals(20261231, DateUtils.getMonthEndFormatYmd(seconds));
@@ -197,8 +197,8 @@ class DateUtilsTest {
     @DisplayName("当前时间与当前日期应统一取自全局时钟")
     void shouldReadCurrentTimeFromGlobalClock() {
         String ymd = DateUtils.formatYmd();
-        LocalDate expected = LocalDate.of(Integer.parseInt(ymd.substring(0, 4)),
-                Integer.parseInt(ymd.substring(4, 6)), Integer.parseInt(ymd.substring(6, 8)));
+        LocalDate expected = LocalDate.of(Integer.parseInt(ymd.substring(0, 4)), Integer.parseInt(ymd.substring(4, 6)),
+                Integer.parseInt(ymd.substring(6, 8)));
 
         assertEquals(expected, LocalDate.now(DateUtils.CLOCK));
         assertEquals(LocalDate.now(DateUtils.CLOCK).get(WeekFields.ISO.weekOfWeekBasedYear()),

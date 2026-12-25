@@ -10,11 +10,11 @@
 
 `ddf-common-es` 解决的是 **「多业务模块统一管理 Elasticsearch Spring Boot Starter 依赖版本」** 问题。
 
-| 场景       | 典型问题                              | 模块提供的能力                                                |
-|----------|-----------------------------------|--------------------------------------------------------|
-| 多模块共用 ES | 各业务模块各自声明 ES 依赖，版本容易漂移            | 统一聚合 `spring-boot-starter-data-elasticsearch`，由 BOM 管控版本 |
-| 全文检索业务   | 需要使用 `ElasticsearchOperations` / `ElasticsearchRepository` | 直接使用 Spring Data Elasticsearch 标准自动配置与 API             |
-| 日志栈解耦    | 不强制排除 `spring-boot-starter-logging` | 保留使用 Logback 的自由；需全局切换 Log4j2 时搭配 `ddf-common-log4j-bom` |
+| 场景       | 典型问题                                                       | 模块提供的能力                                                  |
+|----------|------------------------------------------------------------|----------------------------------------------------------|
+| 多模块共用 ES | 各业务模块各自声明 ES 依赖，版本容易漂移                                     | 统一聚合 `spring-boot-starter-data-elasticsearch`，由 BOM 管控版本 |
+| 全文检索业务   | 需要使用 `ElasticsearchOperations` / `ElasticsearchRepository` | 直接使用 Spring Data Elasticsearch 标准自动配置与 API               |
+| 日志栈解耦    | 不强制排除 `spring-boot-starter-logging`                        | 保留使用 Logback 的自由；需全局切换 Log4j2 时搭配 `ddf-common-log4j-bom` |
 
 ---
 
@@ -102,10 +102,10 @@ public class ProductSearchService {
 
 ## 5. 与其他模块协作
 
-| 模块                     | 协作方式                                                         |
-|------------------------|--------------------------------------------------------------|
-| `ddf-common-dependency`| 统一声明 Spring Boot / ES 客户端版本                                 |
-| `ddf-common-log4j-bom` | 与 `ddf-common-log4j` 组合使用时，通过 BOM 统一排除 `spring-boot-starter-logging` |
+| 模块                      | 协作方式                                                                 |
+|-------------------------|----------------------------------------------------------------------|
+| `ddf-common-dependency` | 统一声明 Spring Boot / ES 客户端版本                                          |
+| `ddf-common-log4j-bom`  | 与 `ddf-common-log4j` 组合使用时，通过 BOM 统一排除 `spring-boot-starter-logging` |
 
 ---
 

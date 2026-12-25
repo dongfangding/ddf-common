@@ -11,7 +11,7 @@ public interface ChannelQuotaControl {
     /**
      * 尝试占用指定配额维度的当日发送额度。
      *
-     * @param quotaKey   配额维度标识（例如 {@code dingtalk:CODE_EXCEPTION}）
+     * @param quotaKey 配额维度标识（例如 {@code dingtalk:CODE_EXCEPTION}）
      * @param dailyLimit 每日上限（小于等于 0 视为不限制）
      * @return 允许发送返回 {@code true}，超额返回 {@code false}
      */

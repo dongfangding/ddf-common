@@ -27,11 +27,7 @@ public class DefaultWeightProportion implements WeightProportion {
     }
 
     public static DefaultWeightProportion of(String key, Double weightValue, Map<String, Object> metaData) {
-        return DefaultWeightProportion.builder()
-                .key(key)
-                .weightValue(weightValue)
-                .metaData(metaData)
-                .build();
+        return DefaultWeightProportion.builder().key(key).weightValue(weightValue).metaData(metaData).build();
     }
 
     @Override

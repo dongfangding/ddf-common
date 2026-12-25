@@ -24,16 +24,11 @@ public class AlarmThreadConfig {
     @Bean
     @ConditionalOnMissingBean(name = "globalExceptionExecutor")
     public ThreadPoolTaskExecutor globalExceptionExecutor() {
-        return ThreadBuilderHelper.buildThreadExecutor(
-                "global-exception-alarm-executor",
-                600,
-                1000,
-                ThreadBuilderHelper.getDefaultCorePoolSize(),
-                ThreadBuilderHelper.getDefaultMaxPoolSize(),
+        return ThreadBuilderHelper.buildThreadExecutor("global-exception-alarm-executor", 600, 1000,
+                ThreadBuilderHelper.getDefaultCorePoolSize(), ThreadBuilderHelper.getDefaultMaxPoolSize(),
                 (runnable, executor) -> log.warn(
                         "异步告警线程池队列已满，丢弃本次告警任务, poolSize={}, activeCount={}, queueSize={}",
-                        executor.getPoolSize(), executor.getActiveCount(), executor.getQueue().size()),
-                false);
+                        executor.getPoolSize(), executor.getActiveCount(), executor.getQueue().size()), false);
     }
 
 }

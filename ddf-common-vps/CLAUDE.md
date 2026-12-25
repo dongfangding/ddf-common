@@ -6,13 +6,13 @@
 
 ## 核心类
 
-| 类路径 | 功能 |
-|---|---|
-| `com.ddf.common.vps.config.VpsAutoConfiguration` | VPS 自动配置（注册 `VpsClient`） |
-| `com.ddf.common.vps.config.VpsProperties` | 配置属性（前缀 `customizer.infra.vps`） |
-| `com.ddf.common.vps.helper.VpsClient` | FastDFS 文件/图片缩略图/视频封面上传客户端 |
-| `com.ddf.common.vps.util.VpsUtil` | 本地 FFmpeg 截帧与 FastDFS 物理路径解析工具 |
-| `com.ddf.common.vps.dto.UploadResponse` | 上传返回结果模型 |
+| 类路径                                              | 功能                              |
+|--------------------------------------------------|---------------------------------|
+| `com.ddf.common.vps.config.VpsAutoConfiguration` | VPS 自动配置（注册 `VpsClient`）        |
+| `com.ddf.common.vps.config.VpsProperties`        | 配置属性（前缀 `customizer.infra.vps`） |
+| `com.ddf.common.vps.helper.VpsClient`            | FastDFS 文件/图片缩略图/视频封面上传客户端      |
+| `com.ddf.common.vps.util.VpsUtil`                | 本地 FFmpeg 截帧与 FastDFS 物理路径解析工具  |
+| `com.ddf.common.vps.dto.UploadResponse`          | 上传返回结果模型                        |
 
 ## 使用说明
 

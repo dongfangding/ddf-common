@@ -26,10 +26,8 @@ import java.util.regex.Pattern;
 
 /**
  * iOS 照片 / 视频迁移服务。
- *
  * <p>流程固定为：扫描（按时间范围 + 类型过滤） → 预览（文件数 / 总大小 / 每月分布） → 复制迁移（按月份目录）
  * → 校验目标存在后删除源文件。迁移一律为复制操作，源文件只有在用户显式点击删除按钮后才会被删除。</p>
- *
  * <p>时间口径统一取文件最后修改时间（{@link Files#getLastModifiedTime}），筛选区间与月份目录使用同一个时间戳。</p>
  */
 public class IosMigrationService {
@@ -38,8 +36,10 @@ public class IosMigrationService {
     private static final long MTIME_TOLERANCE_MILLIS = 2000L;
     private static final Pattern MONTH_DIR_PATTERN = Pattern.compile("\\d{6}");
 
+
     public enum FileType {
-        IMAGE("图片"), VIDEO("视频");
+        IMAGE("图片"),
+        VIDEO("视频");
 
         private final String label;
 
@@ -52,26 +52,36 @@ public class IosMigrationService {
         }
     }
 
-    public static final Set<String> IMAGE_EXTENSIONS = Set.of(
-            "jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif", "tif", "tiff", "livp");
-    public static final Set<String> VIDEO_EXTENSIONS = Set.of(
-            "mov", "mp4", "m4v", "avi", "3gp", "mpg", "mpeg", "wmv", "flv", "mkv", "webm");
+
+    public static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "gif", "bmp", "webp", "heic",
+            "heif", "tif", "tiff", "livp");
+    public static final Set<String> VIDEO_EXTENSIONS = Set.of("mov", "mp4", "m4v", "avi", "3gp", "mpg", "mpeg", "wmv",
+            "flv", "mkv", "webm");
 
     private static final DateTimeFormatter MONTH_FMT = DateTimeFormatter.ofPattern("yyyyMM");
 
-    /** 预览阶段的一条待迁移文件记录，此时尚未确定目标路径。 */
+
+    /**
+     * 预览阶段的一条待迁移文件记录，此时尚未确定目标路径。
+     */
     public record IosMigrationFile(Path source, long size, String month, FileType type) {
     }
 
-    /** 按月汇总统计。 */
+
+    /**
+     * 按月汇总统计。
+     */
     public record MonthlyStat(String month, int fileCount, long totalSize) {
     }
 
-    /** 扫描预览结果。 */
+
+    /**
+     * 扫描预览结果。
+     */
     public record IosMigrationPlan(Path sourceDir, List<IosMigrationFile> files, List<MonthlyStat> monthlyStats,
-                                   long totalSize, int typeSkipped, int rangeSkipped) {
+            long totalSize, int typeSkipped, int rangeSkipped) {
         public IosMigrationPlan(List<IosMigrationFile> files, List<MonthlyStat> monthlyStats, long totalSize,
-                                int typeSkipped, int rangeSkipped) {
+                int typeSkipped, int rangeSkipped) {
             this(null, files, monthlyStats, totalSize, typeSkipped, rangeSkipped);
         }
 
@@ -88,20 +98,29 @@ public class IosMigrationService {
         }
     }
 
-    /** 迁移成功后的一条源 → 目标映射，删除源文件时按它逐个校验。 */
+
+    /**
+     * 迁移成功后的一条源 → 目标映射，删除源文件时按它逐个校验。
+     */
     public record MigrationEntry(Path source, Path target, long size) {
     }
 
-    /** 迁移结果。 */
+
+    /**
+     * 迁移结果。
+     */
     public record CopyResult(List<MigrationEntry> entries, List<String> failures) {
         public long copiedSize() {
             return entries.stream().mapToLong(MigrationEntry::size).sum();
         }
     }
 
-    /** 删除源文件结果。 */
+
+    /**
+     * 删除源文件结果。
+     */
     public record DeleteResult(boolean aborted, List<String> missingTargets, int deleted, List<String> failures,
-                               List<MigrationEntry> remainingEntries) {
+            List<MigrationEntry> remainingEntries) {
         public DeleteResult(boolean aborted, List<String> missingTargets, int deleted, List<String> failures) {
             this(aborted, missingTargets, deleted, failures, List.of());
         }
@@ -110,7 +129,7 @@ public class IosMigrationService {
     /**
      * 校验目标目录与源目录之间的关系是否安全，防止自覆盖、嵌套自复制及月份目录反向重叠。
      *
-     * @param sourceDir  源目录，可为 null（仅校验目标路径自身）
+     * @param sourceDir 源目录，可为 null（仅校验目标路径自身）
      * @param targetRoot 目标根目录
      */
     public static void validateTargetDirectory(Path sourceDir, Path targetRoot) {
@@ -123,8 +142,8 @@ public class IosMigrationService {
         }
         Path canonicalSource = resolveCanonicalPath(sourceDir);
         Path canonicalTarget = resolveCanonicalPath(targetRoot);
-        if (canonicalSource.equals(canonicalTarget)
-                || (Files.exists(sourceDir) && Files.exists(targetRoot) && isSameFileSafe(sourceDir, targetRoot))) {
+        if (canonicalSource.equals(canonicalTarget) || (Files.exists(sourceDir) && Files.exists(targetRoot)
+                && isSameFileSafe(sourceDir, targetRoot))) {
             throw new IllegalArgumentException("目标目录不能与源目录相同");
         }
         if (canonicalTarget.startsWith(canonicalSource)) {
@@ -132,8 +151,7 @@ public class IosMigrationService {
         }
         Path sourceParent = canonicalSource.getParent();
         Path sourceName = canonicalSource.getFileName();
-        if (sourceParent != null && sourceName != null
-                && canonicalTarget.equals(sourceParent)
+        if (sourceParent != null && sourceName != null && canonicalTarget.equals(sourceParent)
                 && MONTH_DIR_PATTERN.matcher(sourceName.toString()).matches()) {
             throw new IllegalArgumentException("源目录不能直接是目标目录的月份子目录");
         }
@@ -142,21 +160,20 @@ public class IosMigrationService {
     /**
      * 扫描源目录，按类型与时间范围过滤，并按月汇总。
      *
-     * @param sourceDir      源目录
-     * @param startTime      开始时间（含），null 表示不限
-     * @param endTime        截止时间（含），null 表示不限
-     * @param includeImages  是否包含图片
-     * @param includeVideos  是否包含视频
-     * @param excludeRoot    需要排除的目录（目标目录位于源目录内部时避免自扫描），可为 null
-     * @param onProgress     进度回调，取值 0.0 ~ 1.0
+     * @param sourceDir 源目录
+     * @param startTime 开始时间（含），null 表示不限
+     * @param endTime 截止时间（含），null 表示不限
+     * @param includeImages 是否包含图片
+     * @param includeVideos 是否包含视频
+     * @param excludeRoot 需要排除的目录（目标目录位于源目录内部时避免自扫描），可为 null
+     * @param onProgress 进度回调，取值 0.0 ~ 1.0
      */
-    public IosMigrationPlan scan(Path sourceDir, LocalDateTime startTime, LocalDateTime endTime,
-                                 boolean includeImages, boolean includeVideos, Path excludeRoot,
-                                 Consumer<Double> onProgress) throws IOException {
+    public IosMigrationPlan scan(Path sourceDir, LocalDateTime startTime, LocalDateTime endTime, boolean includeImages,
+            boolean includeVideos, Path excludeRoot, Consumer<Double> onProgress) throws IOException {
         Path normalizedSource = sourceDir.toAbsolutePath().normalize();
         Path excluded = excludeRoot == null ? null : excludeRoot.toAbsolutePath().normalize();
-        Path effectiveExcluded = (excluded != null && excluded.startsWith(normalizedSource)
-                && !excluded.equals(normalizedSource)) ? excluded : null;
+        Path effectiveExcluded = (excluded != null && excluded.startsWith(normalizedSource) && !excluded.equals(
+                normalizedSource)) ? excluded : null;
 
         List<Path> allFiles = new ArrayList<>();
         Files.walkFileTree(sourceDir, new SimpleFileVisitor<>() {
@@ -202,15 +219,14 @@ public class IosMigrationService {
         } else {
             for (Path file : allFiles) {
                 FileType type = resolveType(file.getFileName().toString());
-                boolean typeSelected = type != null
-                        && (type == FileType.IMAGE ? includeImages : includeVideos);
+                boolean typeSelected = type != null && (type == FileType.IMAGE ? includeImages : includeVideos);
                 if (!typeSelected) {
                     typeSkipped++;
                 } else {
                     LocalDateTime modified = LocalDateTime.ofInstant(Files.getLastModifiedTime(file).toInstant(),
                             ZoneId.systemDefault());
-                    boolean inRange = (startTime == null || !modified.isBefore(startTime))
-                            && (endTime == null || !modified.isAfter(endTime));
+                    boolean inRange = (startTime == null || !modified.isBefore(startTime)) && (endTime == null
+                            || !modified.isAfter(endTime));
                     if (inRange) {
                         matched.add(new IosMigrationFile(file, Files.size(file), MONTH_FMT.format(modified), type));
                     } else {
@@ -227,20 +243,19 @@ public class IosMigrationService {
         TreeMap<String, MonthlyStat> byMonth = new TreeMap<>();
         for (IosMigrationFile file : matched) {
             MonthlyStat old = byMonth.get(file.month());
-            byMonth.put(file.month(), old == null
-                    ? new MonthlyStat(file.month(), 1, file.size())
-                    : new MonthlyStat(file.month(), old.fileCount() + 1, old.totalSize() + file.size()));
+            byMonth.put(file.month(), old == null ? new MonthlyStat(file.month(), 1, file.size()) :
+                    new MonthlyStat(file.month(), old.fileCount() + 1, old.totalSize() + file.size()));
         }
 
         long totalSize = matched.stream().mapToLong(IosMigrationFile::size).sum();
-        return new IosMigrationPlan(normalizedSource, matched, List.copyOf(byMonth.values()), totalSize,
-                typeSkipped, rangeSkipped);
+        return new IosMigrationPlan(normalizedSource, matched, List.copyOf(byMonth.values()), totalSize, typeSkipped,
+                rangeSkipped);
     }
 
     /**
      * 将预览出的文件复制到目标目录，按月份分子目录。目标已存在同名文件时追加序号，不覆盖。
      *
-     * @param plan      预览结果
+     * @param plan 预览结果
      * @param targetRoot 目标根目录
      * @param onProgress 进度回调，取值 0.0 ~ 1.0
      */
@@ -280,7 +295,8 @@ public class IosMigrationService {
                         preserveLastModifiedTime(target, sourceLastModified);
                         long copiedSize = Files.size(target);
                         if (copiedSize != file.size()) {
-                            failures.add(file.source() + " 复制后大小不一致(源=" + file.size() + " 目标=" + copiedSize + ")");
+                            failures.add(file.source() + " 复制后大小不一致(源=" + file.size() + " 目标=" + copiedSize
+                                    + ")");
                             if (!targetPreExisted) {
                                 deleteQuietly(target);
                             }
@@ -327,8 +343,8 @@ public class IosMigrationService {
                 }
                 long targetSize = Files.size(entry.target());
                 if (targetSize != entry.size()) {
-                    missing.add(entry.source() + " → 目标文件大小不一致(预期=" + entry.size()
-                            + " 实际=" + targetSize + "): " + entry.target());
+                    missing.add(entry.source() + " → 目标文件大小不一致(预期=" + entry.size() + " 实际=" + targetSize
+                            + "): " + entry.target());
                 }
             } catch (IOException e) {
                 missing.add(entry.source() + " → 无法读取目标文件大小(" + e.getMessage() + "): " + entry.target());
@@ -354,7 +370,9 @@ public class IosMigrationService {
         return new DeleteResult(false, List.of(), deleted, failures, List.copyOf(remaining));
     }
 
-    /** 按扩展名识别文件类型，不是图片也不是视频时返回 null。 */
+    /**
+     * 按扩展名识别文件类型，不是图片也不是视频时返回 null。
+     */
     public static FileType resolveType(String fileName) {
         int dot = fileName.lastIndexOf('.');
         if (dot <= 0 || dot == fileName.length() - 1) {

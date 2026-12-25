@@ -68,8 +68,8 @@ public abstract class AbstractExceptionHandler {
     @ResponseBody
     public ResponseData<?> handlerException(Exception exception, HttpServletRequest httpServletRequest,
             HttpServletResponse response) {
-        return Objects.requireNonNull(globalExceptionProcessor, "GlobalExceptionProcessor 未初始化")
-                .handle(exception, httpServletRequest, response);
+        return Objects.requireNonNull(globalExceptionProcessor, "GlobalExceptionProcessor 未初始化").handle(exception,
+                httpServletRequest, response);
     }
 
     /**
@@ -119,15 +119,13 @@ public abstract class AbstractExceptionHandler {
         final BaseCallbackCode defaultCallbackCode = baseException.defaultCallback();
         if (baseException.isMaskErrorDetails()) {
             return new ExceptionResolveResult(defaultCallbackCode.getCode(), defaultCallbackCode.getCode(),
-                    defaultCallbackCode.getBizMessage(), new Object[] {}, baseException.getDescription(),
-                    null, false);
+                    defaultCallbackCode.getBizMessage(), new Object[] {}, baseException.getDescription(), null, false);
         }
         final BaseCallbackCode callbackCode = baseException.getBaseCallbackCode();
-        final boolean useCallbackBizMessage = Objects.nonNull(callbackCode)
-                && !Objects.equals(defaultCallbackCode, callbackCode);
-        final String formatDefaultMessage = useCallbackBizMessage
-                ? callbackCode.getBizMessage()
-                : baseException.getDescription();
+        final boolean useCallbackBizMessage = Objects.nonNull(callbackCode) && !Objects.equals(defaultCallbackCode,
+                callbackCode);
+        final String formatDefaultMessage =
+                useCallbackBizMessage ? callbackCode.getBizMessage() : baseException.getDescription();
         // 当使用 baseException.getDescription() 作为兜底消息时，BaseException 构造函数已完成一次格式化；
         // 若 MessageSource 未命中，避免再次执行 MessageFormat 导致二次格式化或异常。
         final boolean defaultMessageAlreadyFormatted = !useCallbackBizMessage;
@@ -138,10 +136,11 @@ public abstract class AbstractExceptionHandler {
 
     private static ExceptionResolveResult resolveBindException(BindException bindException) {
         final BindingResult result = bindException.getBindingResult();
-        final String subMessage = result.getAllErrors().stream().map(ObjectError::getDefaultMessage)
-                .collect(Collectors.joining(";"));
-        final String formatCode = result.getAllErrors().isEmpty() ? ""
-                : result.getAllErrors().get(0).getDefaultMessage();
+        final String subMessage = result.getAllErrors().stream().map(ObjectError::getDefaultMessage).collect(
+                Collectors.joining(";"));
+        final String formatCode = result.getAllErrors().isEmpty() ? "" : result.getAllErrors()
+                .get(0)
+                .getDefaultMessage();
         return new ExceptionResolveResult(BaseErrorCallbackCode.BAD_REQUEST.getCode(), formatCode,
                 BaseErrorCallbackCode.BAD_REQUEST.getBizMessage(), new Object[] {}, subMessage, null);
     }

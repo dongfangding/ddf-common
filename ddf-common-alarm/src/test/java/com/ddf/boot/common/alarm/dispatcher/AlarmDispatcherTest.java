@@ -31,8 +31,8 @@ class AlarmDispatcherTest {
         AlarmChannel disabled = stubChannel("sms", false, msg -> delivered.add("sms"));
         AlarmChannel succeeding = stubChannel("lark", true, msg -> delivered.add("lark:" + msg.getTitle()));
 
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(failing, disabled, succeeding), null, Runnable::run, Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(failing, disabled, succeeding), null, Runnable::run,
+                Duration.ofMinutes(5));
 
         AlarmDispatchResult result = dispatcher.dispatch(AlarmMessage.of("订单失败", List.of("line1")));
 
@@ -50,30 +50,20 @@ class AlarmDispatcherTest {
         AtomicInteger sentCount = new AtomicInteger();
         AlarmChannel channel = stubChannel("lark", true, msg -> sentCount.incrementAndGet());
 
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(channel), inMemoryControl, Runnable::run, Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(channel), inMemoryControl, Runnable::run,
+                Duration.ofMinutes(5));
 
         AlarmMessage first = AlarmMessage.builder()
                 .title("异常1")
                 .lines(List.of("a"))
                 .dedupKey("exception:500")
                 .build();
-        AlarmMessage duplicate = AlarmMessage.builder()
-                .title("异常1-重复")
-                .lines(List.of("a"))
-                .dedupKey("exception:500")
-                .build();
-        AlarmMessage customWindow = AlarmMessage.builder()
-                .title("日志错误")
-                .lines(List.of("b"))
-                .dedupKey("log:OrderService")
-                .silenceDuration(Duration.ofSeconds(30))
-                .build();
-        AlarmMessage noDedup = AlarmMessage.builder()
-                .title("分表巡检")
-                .scene(AlarmScene.BIZ_RESOURCE)
-                .lines(List.of("c"))
-                .build();
+        AlarmMessage duplicate = AlarmMessage.builder().title("异常1-重复").lines(List.of("a")).dedupKey(
+                "exception:500").build();
+        AlarmMessage customWindow = AlarmMessage.builder().title("日志错误").lines(List.of("b")).dedupKey(
+                "log:OrderService").silenceDuration(Duration.ofSeconds(30)).build();
+        AlarmMessage noDedup = AlarmMessage.builder().title("分表巡检").scene(AlarmScene.BIZ_RESOURCE).lines(
+                List.of("c")).build();
 
         assertThat(dispatcher.dispatch(first).isSilenced()).isFalse();
         assertThat(dispatcher.dispatch(duplicate).isSilenced()).isTrue();
@@ -92,8 +82,7 @@ class AlarmDispatcherTest {
         AtomicInteger sentCount = new AtomicInteger();
         AlarmChannel channel = stubChannel("lark", true, msg -> sentCount.incrementAndGet());
 
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(channel), null, queued::add, Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(channel), null, queued::add, Duration.ofMinutes(5));
 
         dispatcher.dispatchAsync(AlarmMessage.of("异步告警", List.of("x")));
 
@@ -108,16 +97,12 @@ class AlarmDispatcherTest {
         AlarmChannel channel = stubChannel("lark", true, msg -> {
             throw new AssertionError("被拒绝的任务不应在调用线程同步执行");
         });
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(channel),
-                null,
-                task -> {
-                    throw new RejectedExecutionException("queue full");
-                },
-                Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(channel), null, task -> {
+            throw new RejectedExecutionException("queue full");
+        }, Duration.ofMinutes(5));
 
-        assertThatCode(() -> dispatcher.dispatchAsync(AlarmMessage.of("异步告警", List.of("x"))))
-                .doesNotThrowAnyException();
+        assertThatCode(
+                () -> dispatcher.dispatchAsync(AlarmMessage.of("异步告警", List.of("x")))).doesNotThrowAnyException();
     }
 
     @Test
@@ -128,14 +113,11 @@ class AlarmDispatcherTest {
             throw new IllegalStateException("redis connection refused");
         };
 
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(channel), brokenControl, Runnable::run, Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(channel), brokenControl, Runnable::run,
+                Duration.ofMinutes(5));
 
-        AlarmMessage message = AlarmMessage.builder()
-                .title("Redis 故障期间告警")
-                .lines(List.of("detail"))
-                .dedupKey("exception:500")
-                .build();
+        AlarmMessage message = AlarmMessage.builder().title("Redis 故障期间告警").lines(List.of("detail")).dedupKey(
+                "exception:500").build();
 
         AlarmDispatchResult result = dispatcher.dispatch(message);
 
@@ -156,14 +138,11 @@ class AlarmDispatcherTest {
             throw new AssertionError("禁用渠道不应被发送");
         });
 
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(disabled), control, Runnable::run, Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(disabled), control, Runnable::run,
+                Duration.ofMinutes(5));
 
-        AlarmMessage message = AlarmMessage.builder()
-                .title("无启用渠道告警")
-                .lines(List.of("line"))
-                .dedupKey("exception:none")
-                .build();
+        AlarmMessage message = AlarmMessage.builder().title("无启用渠道告警").lines(List.of("line")).dedupKey(
+                "exception:none").build();
 
         AlarmDispatchResult result = dispatcher.dispatch(message);
 
@@ -197,14 +176,11 @@ class AlarmDispatcherTest {
         };
         AlarmChannel healthy = stubChannel("lark", true, msg -> delivered.add("lark:" + msg.getTitle()));
 
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(brokenCheck, healthy), control, Runnable::run, Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(brokenCheck, healthy), control, Runnable::run,
+                Duration.ofMinutes(5));
 
-        AlarmMessage message = AlarmMessage.builder()
-                .title("部分渠道异常")
-                .lines(List.of("line"))
-                .dedupKey("exception:partial")
-                .build();
+        AlarmMessage message = AlarmMessage.builder().title("部分渠道异常").lines(List.of("line")).dedupKey(
+                "exception:partial").build();
 
         AlarmDispatchResult result = dispatcher.dispatch(message);
 
@@ -240,14 +216,11 @@ class AlarmDispatcherTest {
             }
         };
 
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(brokenCheck), control, Runnable::run, Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(brokenCheck), control, Runnable::run,
+                Duration.ofMinutes(5));
 
-        AlarmMessage message = AlarmMessage.builder()
-                .title("全渠道检查失败")
-                .lines(List.of("line"))
-                .dedupKey("exception:all-broken")
-                .build();
+        AlarmMessage message = AlarmMessage.builder().title("全渠道检查失败").lines(List.of("line")).dedupKey(
+                "exception:all-broken").build();
 
         AlarmDispatchResult result = dispatcher.dispatch(message);
 
@@ -261,10 +234,7 @@ class AlarmDispatcherTest {
     void shouldFailOpenWhenDefaultSilenceDurationSupplierThrowsException() {
         AtomicInteger sentCount = new AtomicInteger();
         AlarmChannel channel = stubChannel("lark", true, msg -> sentCount.incrementAndGet());
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(channel),
-                (key, window) -> false,
-                Runnable::run,
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(channel), (key, window) -> false, Runnable::run,
                 () -> {
                     throw new IllegalStateException("refresh scope unavailable");
                 });
@@ -310,16 +280,13 @@ class AlarmDispatcherTest {
             throw err3;
         });
 
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(checkFail, sendFail1, sendFail2), null, Runnable::run, Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(checkFail, sendFail1, sendFail2), null, Runnable::run,
+                Duration.ofMinutes(5));
 
         AlarmDispatchResult result = dispatcher.dispatch(AlarmMessage.of("重复类型渠道失败", List.of("x")));
 
-        assertThat(result.getFailedChannels())
-                .hasSize(3)
-                .containsEntry("webhook", err1)
-                .containsEntry("webhook#2", err2)
-                .containsEntry("webhook#3", err3);
+        assertThat(result.getFailedChannels()).hasSize(3).containsEntry("webhook", err1).containsEntry("webhook#2",
+                err2).containsEntry("webhook#3", err3);
     }
 
     private AlarmChannel stubChannel(String type, boolean enabled, java.util.function.Consumer<AlarmMessage> onSend) {

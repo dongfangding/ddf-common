@@ -59,12 +59,11 @@ class PendingRequestTrackerTest {
         String requestId = "req-err-1";
         tracker.register(requestId);
 
-        Message<String> errorMsg = new Message<>(Message.Type.RESPONSE, requestId, "CLIENT", "CMD_A",
-                "device busy", MessageResponse.SERVER_CODE_ERROR, "app");
+        Message<String> errorMsg = new Message<>(Message.Type.RESPONSE, requestId, "CLIENT", "CMD_A", "device busy",
+                MessageResponse.SERVER_CODE_ERROR, "app");
 
-        assertThatThrownBy(() -> tracker.checkResponseIsSuccess(errorMsg))
-                .isInstanceOf(ClientMessageCodeException.class)
-                .hasMessageContaining("device busy");
+        assertThatThrownBy(() -> tracker.checkResponseIsSuccess(errorMsg)).isInstanceOf(
+                ClientMessageCodeException.class).hasMessageContaining("device busy");
 
         MessageResponse<Object> response = tracker.await(requestId, 1000L);
         assertThat(response.getCode()).isEqualTo(MessageResponse.SERVER_CODE_ERROR);
@@ -90,13 +89,10 @@ class PendingRequestTrackerTest {
     void shouldRejectBlankRequestIdAndCancelOlderIncompleteFutureOnDuplicateRegister() {
         PendingRequestTracker tracker = new PendingRequestTracker(new WebSocketProperties());
 
-        assertThatThrownBy(() -> tracker.register(null))
-                .isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> tracker.register(null)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("请求id不能为空");
-        assertThatThrownBy(() -> tracker.register(""))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> tracker.register("   "))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> tracker.register("")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> tracker.register("   ")).isInstanceOf(IllegalArgumentException.class);
 
         CompletableFuture<MessageResponse<?>> older = tracker.register("dup-req-1");
         CompletableFuture<MessageResponse<?>> newer = tracker.register("dup-req-1");

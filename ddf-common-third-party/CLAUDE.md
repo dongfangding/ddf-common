@@ -6,16 +6,16 @@
 
 ## 核心类
 
-| 类路径                                                                     | 功能                    |
-|-------------------------------------------------------------------------|-----------------------|
-| `com.ddf.boot.common.ext.ExtAutoConfiguration`                          | 模块主自动配置入口             |
-| `com.ddf.boot.common.ext.oss.config.OssBeanAutoConfiguration`           | OSS / STS 客户端与 Helper 装配 |
-| `com.ddf.boot.common.ext.oss.config.OssProperties`                      | 阿里云 OSS 配置属性          |
-| `com.ddf.boot.common.ext.oss.helper.OssHelper`                          | OSS / STS 临时凭证与访问路径工具 |
-| `com.ddf.boot.common.ext.sms.SmsApi`                                    | 短信发送统一接口              |
-| `com.ddf.boot.common.ext.sms.aliyun.AliYunSmsApiImpl`                   | 阿里云短信接口实现             |
-| `com.ddf.boot.common.ext.sms.aliyun.config.AliYunSmsProperties`         | 阿里云 SMS 配置属性          |
-| `com.ddf.boot.common.ext.sms.aliyun.helper.AliYunSmsHelper`             | 阿里云 SMS 发送工具类         |
+| 类路径                                                             | 功能                       |
+|-----------------------------------------------------------------|--------------------------|
+| `com.ddf.boot.common.ext.ExtAutoConfiguration`                  | 模块主自动配置入口                |
+| `com.ddf.boot.common.ext.oss.config.OssBeanAutoConfiguration`   | OSS / STS 客户端与 Helper 装配 |
+| `com.ddf.boot.common.ext.oss.config.OssProperties`              | 阿里云 OSS 配置属性             |
+| `com.ddf.boot.common.ext.oss.helper.OssHelper`                  | OSS / STS 临时凭证与访问路径工具    |
+| `com.ddf.boot.common.ext.sms.SmsApi`                            | 短信发送统一接口                 |
+| `com.ddf.boot.common.ext.sms.aliyun.AliYunSmsApiImpl`           | 阿里云短信接口实现                |
+| `com.ddf.boot.common.ext.sms.aliyun.config.AliYunSmsProperties` | 阿里云 SMS 配置属性             |
+| `com.ddf.boot.common.ext.sms.aliyun.helper.AliYunSmsHelper`     | 阿里云 SMS 发送工具类            |
 
 ## 使用说明
 

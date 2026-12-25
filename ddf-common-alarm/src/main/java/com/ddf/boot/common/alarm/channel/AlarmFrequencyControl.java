@@ -13,7 +13,7 @@ public interface AlarmFrequencyControl {
     /**
      * 尝试获取本次告警的发送许可（在静默窗口内返回 {@code false}）。
      *
-     * @param alarmKey      去重键
+     * @param alarmKey 去重键
      * @param silenceWindow 静默窗口时长
      * @return 允许发送返回 {@code true}，命中静默返回 {@code false}
      */

@@ -29,6 +29,7 @@ public class RSAEncryptProcessor implements EncryptProcessor {
     private record CachedRsa(String fingerprint, RSA rsa) {
     }
 
+
     private final WebSocketProperties webSocketProperties;
     private volatile CachedRsa cachedRsa;
 
@@ -78,8 +79,8 @@ public class RSAEncryptProcessor implements EncryptProcessor {
             return null;
         }
         String dataSign = WsSecureUtil.signWithHMac(JsonUtil.asString(message.getBody()), message.getCmd());
-        if (StringUtils.isBlank(dataSign) || !MessageDigest.isEqual(
-                dataSign.getBytes(StandardCharsets.UTF_8), signStr.getBytes(StandardCharsets.UTF_8))) {
+        if (StringUtils.isBlank(dataSign) || !MessageDigest.isEqual(dataSign.getBytes(StandardCharsets.UTF_8),
+                signStr.getBytes(StandardCharsets.UTF_8))) {
             log.error("验签不通过！！requestId={}, cmd={}", message.getRequestId(), message.getCmd());
             return null;
         }

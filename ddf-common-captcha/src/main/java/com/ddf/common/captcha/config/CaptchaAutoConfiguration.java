@@ -44,10 +44,8 @@ import static com.google.code.kaptcha.Constants.KAPTCHA_TEXTPRODUCER_IMPL;
  * @author Snowball
  * @version 1.0
  */
-@AutoConfiguration(afterName = {
-        "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
-        "com.ddf.boot.common.redis.config.RedisCustomizeAutoConfiguration"
-})
+@AutoConfiguration(afterName = {"org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
+        "com.ddf.boot.common.redis.config.RedisCustomizeAutoConfiguration"})
 @EnableConfigurationProperties(CaptchaProperties.class)
 public class CaptchaAutoConfiguration {
 
@@ -77,7 +75,8 @@ public class CaptchaAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(CaptchaStorage.class)
     @ConditionalOnBean({StringRedisTemplate.class, RedisTemplateHelper.class})
-    @ConditionalOnProperty(prefix = "customizer.infra.captcha", name = "cache-type", havingValue = "redis", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = "customizer.infra.captcha", name = "cache-type", havingValue = "redis",
+            matchIfMissing = true)
     public CaptchaStorage captchaStorage(StringRedisTemplate stringRedisTemplate,
             RedisTemplateHelper redisTemplateHelper) {
         return new RedisCaptchaStorage(stringRedisTemplate, redisTemplateHelper);
@@ -150,8 +149,7 @@ public class CaptchaAutoConfiguration {
             ObjectProvider<LocalIdGenerator> localIdGeneratorProvider,
             ApplicationEventPublisher applicationEventPublisher) {
         return new CaptchaHelper(handlers, captchaStorage, properties,
-                localIdGeneratorProvider.getIfAvailable(LocalIdGenerator::defaultInstance),
-                applicationEventPublisher);
+                localIdGeneratorProvider.getIfAvailable(LocalIdGenerator::defaultInstance), applicationEventPublisher);
     }
 
     private Properties buildProperties() {

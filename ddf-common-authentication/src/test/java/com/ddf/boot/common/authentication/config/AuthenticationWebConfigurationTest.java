@@ -21,8 +21,7 @@ class AuthenticationWebConfigurationTest {
     void shouldSkipInterceptorRegistrationWhenAutoRegisterFilterIsFalse() {
         AuthenticationProperties props = new AuthenticationProperties();
         props.setAutoRegisterFilter(false);
-        @SuppressWarnings("unchecked")
-        ObjectProvider<AuthenticateTokenFilter> provider = mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked") ObjectProvider<AuthenticateTokenFilter> provider = mock(ObjectProvider.class);
         InterceptorRegistry registry = mock(InterceptorRegistry.class);
 
         new AuthenticationWebConfiguration(provider, props).addInterceptors(registry);
@@ -35,8 +34,7 @@ class AuthenticationWebConfigurationTest {
         AuthenticationProperties props = new AuthenticationProperties();
         props.setAutoRegisterFilter(true);
         AuthenticateTokenFilter filter = mock(AuthenticateTokenFilter.class);
-        @SuppressWarnings("unchecked")
-        ObjectProvider<AuthenticateTokenFilter> provider = mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked") ObjectProvider<AuthenticateTokenFilter> provider = mock(ObjectProvider.class);
         org.mockito.Mockito.doAnswer(inv -> {
             java.util.function.Consumer<AuthenticateTokenFilter> consumer = inv.getArgument(0);
             consumer.accept(filter);

@@ -101,14 +101,12 @@ class RateLimitAlgorithmTest {
         RRateLimiter limiter = mock(RRateLimiter.class);
         when(redissonClient.getRateLimiter("app:api:sms:leakyBucket")).thenReturn(limiter);
         // 第 1 次初始化返回 true，第 2、3 次 key 已存在返回 false
-        when(limiter.trySetRate(RateType.OVERALL, 3L, Duration.ofSeconds(10L), Duration.ofSeconds(60L)))
-                .thenReturn(true, false);
-        when(limiter.trySetRate(RateType.OVERALL, 6L, Duration.ofSeconds(10L), Duration.ofSeconds(60L)))
-                .thenReturn(false);
-        when(limiter.getConfig()).thenReturn(
-                new RateLimiterConfig(RateType.OVERALL, 10_000L, 3L),
-                new RateLimiterConfig(RateType.OVERALL, 10_000L, 3L)
-        );
+        when(limiter.trySetRate(RateType.OVERALL, 3L, Duration.ofSeconds(10L), Duration.ofSeconds(60L))).thenReturn(
+                true, false);
+        when(limiter.trySetRate(RateType.OVERALL, 6L, Duration.ofSeconds(10L), Duration.ofSeconds(60L))).thenReturn(
+                false);
+        when(limiter.getConfig()).thenReturn(new RateLimiterConfig(RateType.OVERALL, 10_000L, 3L),
+                new RateLimiterConfig(RateType.OVERALL, 10_000L, 3L));
         when(limiter.tryAcquire(1L)).thenReturn(true, true, true);
 
         RedisTemplateHelper helper = new RedisTemplateHelper(stringRedisTemplate, redissonClient);
@@ -118,11 +116,8 @@ class RateLimitAlgorithmTest {
                 .rate(3)
                 .windowSeconds(10)
                 .build();
-        RateLimitContext updatedCtx = RateLimitContext.builder()
-                .key("app:api:sms:leakyBucket")
-                .rate(6)
-                .windowSeconds(10)
-                .build();
+        RateLimitContext updatedCtx = RateLimitContext.builder().key("app:api:sms:leakyBucket").rate(6).windowSeconds(
+                10).build();
 
         assertThat(algorithm.tryAcquire(firstCtx)).isTrue();
         assertThat(algorithm.tryAcquire(firstCtx)).isTrue();

@@ -12,12 +12,12 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-canal` solves **"decoupled per-table routing and typed deserialization of Canal `FlatMessage` events"**.
 
-| Scenario                     | Typical Problem                                        | What This Module Provides                                                                 |
-|------------------------------|--------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| Multi-table decoupling       | Consumers grow large `if/else` table-name branches     | `CanalMessageDispatcher` collects all `CanalMessageHandler` beans and caches table routes |
-| Typed entity deserialization | `FlatMessage` `old`/`data` entries are string maps     | Deserializes `old`/`data` into `List<T>` using `getEntityClass()`                         |
-| Per-table executor isolation | One slow table blocks the shared MQ/Canal consumer     | Each `CanalMessageHandler` may return a dedicated `ThreadPoolExecutor` via `getExecutor()` |
-| Control-message safety       | Heartbeat/TX messages have `table == null`             | Safely skips null table names without `NullPointerException`                              |
+| Scenario                     | Typical Problem                                    | What This Module Provides                                                                  |
+|------------------------------|----------------------------------------------------|--------------------------------------------------------------------------------------------|
+| Multi-table decoupling       | Consumers grow large `if/else` table-name branches | `CanalMessageDispatcher` collects all `CanalMessageHandler` beans and caches table routes  |
+| Typed entity deserialization | `FlatMessage` `old`/`data` entries are string maps | Deserializes `old`/`data` into `List<T>` using `getEntityClass()`                          |
+| Per-table executor isolation | One slow table blocks the shared MQ/Canal consumer | Each `CanalMessageHandler` may return a dedicated `ThreadPoolExecutor` via `getExecutor()` |
+| Control-message safety       | Heartbeat/TX messages have `table == null`         | Safely skips null table names without `NullPointerException`                               |
 
 > **Scope note**: This module does **not** bundle a Canal TCP client or custom Spring Boot properties. Applications receive `com.alibaba.otter.canal.protocol.FlatMessage` (e.g. from RocketMQ, Kafka, or Canal Client) and invoke `canalMessageDispatcher.dispatch(flatMessage)`.
 

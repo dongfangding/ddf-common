@@ -6,12 +6,12 @@ ShardingSphere 5.4.0 集成模块，基于 `shardingsphere-jdbc-core` 提供 Spr
 
 ## 核心类
 
-| 类路径 | 功能 |
-|---|---|
-| `com.ddf.boot.common.sharding.config.ShardingAutoConfiguration` | 在 `DataSourceAutoConfiguration` 之前装配 `ModeConfiguration` 与 `ShardingSphereDataSource` |
-| `com.ddf.boot.common.sharding.prop.SpringBootPropertiesConfiguration` | ShardingSphere 配置属性（前缀 `spring.shardingsphere`，含 `mode` 与 `props`） |
-| `com.ddf.boot.common.sharding.config.SuffixFieldShardingAlgorithm` | 自定义后缀字段分片算法实现 |
-| `com.ddf.boot.common.sharding.rule.LocalRulesCondition` | 判断是否存在本地规则配置的条件类 |
+| 类路径                                                                   | 功能                                                                                    |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| `com.ddf.boot.common.sharding.config.ShardingAutoConfiguration`       | 在 `DataSourceAutoConfiguration` 之前装配 `ModeConfiguration` 与 `ShardingSphereDataSource` |
+| `com.ddf.boot.common.sharding.prop.SpringBootPropertiesConfiguration` | ShardingSphere 配置属性（前缀 `spring.shardingsphere`，含 `mode` 与 `props`）                    |
+| `com.ddf.boot.common.sharding.config.SuffixFieldShardingAlgorithm`    | 自定义后缀字段分片算法实现                                                                         |
+| `com.ddf.boot.common.sharding.rule.LocalRulesCondition`               | 判断是否存在本地规则配置的条件类                                                                      |
 
 ## 配置（前缀 `spring.shardingsphere`）
 

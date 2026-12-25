@@ -12,13 +12,13 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-authentication` solves **"identity authentication, device validation, anti-replay signing, and context assembly before requests reach controllers"**.
 
-| Scenario                       | Typical Problem                                              | What This Module Provides                                                 |
-|--------------------------------|--------------------------------------------------------------|---------------------------------------------------------------------------|
-| Endpoint authentication        | Need unified token verification across HTTP APIs             | `AuthenticateTokenFilter` intercepts and validates tokens automatically   |
-| User context propagation       | Business layers need the current user everywhere             | Populates `UserContextUtil` and SLF4J MDC, and cleans up after completion |
-| Anti-replay & tamper defense   | Mobile/public APIs need replay and parameter integrity checks | Delegates timestamp window & signature verification to `RequestSignatureVerifier` |
-| Real-time account state checks | Bans, force-logouts, and password resets must take effect immediately | `UserClaimService#getStoreUserInfo` + pluggable `TokenCache`              |
-| Gateway & direct-access compat | Missing gateway trace headers break log correlation          | Falls back to `LocalIdGenerator`-generated `traceId` in MDC               |
+| Scenario                       | Typical Problem                                                       | What This Module Provides                                                         |
+|--------------------------------|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| Endpoint authentication        | Need unified token verification across HTTP APIs                      | `AuthenticateTokenFilter` intercepts and validates tokens automatically           |
+| User context propagation       | Business layers need the current user everywhere                      | Populates `UserContextUtil` and SLF4J MDC, and cleans up after completion         |
+| Anti-replay & tamper defense   | Mobile/public APIs need replay and parameter integrity checks         | Delegates timestamp window & signature verification to `RequestSignatureVerifier` |
+| Real-time account state checks | Bans, force-logouts, and password resets must take effect immediately | `UserClaimService#getStoreUserInfo` + pluggable `TokenCache`                      |
+| Gateway & direct-access compat | Missing gateway trace headers break log correlation                   | Falls back to `LocalIdGenerator`-generated `traceId` in MDC                       |
 
 ---
 
@@ -274,13 +274,13 @@ public void onLoginFailure(LoginFailureEvent event) {
 
 ## 6. Interplay with Other Modules
 
-| Module                                | How They Cooperate                                                                                      |
-|---------------------------------------|---------------------------------------------------------------------------------------------------------|
-| `ddf-common-api`                      | Defines `UserClaim`, `AuthenticateToken`, `AuthenticateCheckResult`, `UserContextUtil`, `RequestHeaderEnum` |
-| `ddf-common-core`                     | Provides `TokenGenerator`, `DefaultTokenGenerator`, `GlobalCrypto`, `RequestSignatureVerifier`, `TokenCache`, and auth events |
-| `ddf-common-mvc`                      | Supplies `WebUtil`, repeatable request-body wrapper, and global exception handling                      |
-| `spring-boot-starter-data-redis`      | Default `TokenCacheImpl` uses `StringRedisTemplate` directly without requiring Redisson                 |
-| `ddf-common-starter-web` / `default`  | Bundles this module; activate on demand with `@EnableAuthenticate`                                      |
+| Module                               | How They Cooperate                                                                                                            |
+|--------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`                     | Defines `UserClaim`, `AuthenticateToken`, `AuthenticateCheckResult`, `UserContextUtil`, `RequestHeaderEnum`                   |
+| `ddf-common-core`                    | Provides `TokenGenerator`, `DefaultTokenGenerator`, `GlobalCrypto`, `RequestSignatureVerifier`, `TokenCache`, and auth events |
+| `ddf-common-mvc`                     | Supplies `WebUtil`, repeatable request-body wrapper, and global exception handling                                            |
+| `spring-boot-starter-data-redis`     | Default `TokenCacheImpl` uses `StringRedisTemplate` directly without requiring Redisson                                       |
+| `ddf-common-starter-web` / `default` | Bundles this module; activate on demand with `@EnableAuthenticate`                                                            |
 
 ---
 

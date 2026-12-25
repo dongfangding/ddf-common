@@ -101,7 +101,8 @@ public class GlobalCrypto {
     private String requireAesSecret() {
         String secret = globalProperties.getAesSecret();
         if (StringUtils.isBlank(secret)) {
-            throw new SecureException("AES secret 未配置，请通过 customizer.infra.global-properties.aes-secret 配置 AES 密钥");
+            throw new SecureException(
+                    "AES secret 未配置，请通过 customizer.infra.global-properties.aes-secret 配置 AES 密钥");
         }
         return secret;
     }

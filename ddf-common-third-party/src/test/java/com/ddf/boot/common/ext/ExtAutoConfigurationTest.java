@@ -27,11 +27,12 @@ import static org.mockito.Mockito.mock;
  */
 class ExtAutoConfigurationTest {
 
-    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(ExtAutoConfiguration.class));
+    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner().withConfiguration(
+            AutoConfigurations.of(ExtAutoConfiguration.class));
 
     @Test
-    @DisplayName("OssBeanAutoConfiguration 应使用 @Configuration(proxyBeanMethods = false)，不再使用 @Configurable 或 @AutoConfigureOrder")
+    @DisplayName(
+            "OssBeanAutoConfiguration 应使用 @Configuration(proxyBeanMethods = false)，不再使用 @Configurable 或 @AutoConfigureOrder")
     void shouldUseConfigurationAnnotationWithoutConfigurableOrAutoConfigureOrder() {
         Configuration configuration = OssBeanAutoConfiguration.class.getAnnotation(Configuration.class);
         assertThat(configuration).isNotNull();
@@ -62,61 +63,50 @@ class ExtAutoConfigurationTest {
         String encAk = crypto.aesEncryptHex("real-oss-ak");
         String encSk = crypto.aesEncryptHex("real-oss-sk");
 
-        contextRunner
-                .withBean(GlobalCrypto.class, () -> crypto)
-                .withPropertyValues(
-                        "customizer.infra.ext.oss.enable=true",
-                        "customizer.infra.ext.oss.secret=true",
-                        "customizer.infra.ext.oss.decrypted=true",
-                        "customizer.infra.ext.oss.access-key-id=" + encAk,
-                        "customizer.infra.ext.oss.access-key-secret=" + encSk,
-                        "customizer.infra.ext.oss.endpoint=https://oss-cn-hangzhou.aliyuncs.com",
-                        "customizer.infra.ext.oss.sts-endpoint=sts.cn-hangzhou.aliyuncs.com",
-                        "customizer.infra.ext.oss.role-arn=acs:ram::123456:role/test",
-                        "customizer.infra.ext.oss.buckets[0].bucket-name=demo-bucket",
-                        "customizer.infra.ext.oss.buckets[0].bucket-endpoint=https://demo-bucket.oss-cn-hangzhou.aliyuncs.com",
-                        "customizer.infra.ext.oss.buckets[0].primary=true"
-                )
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).hasSingleBean(OSS.class);
-                    assertThat(context).hasSingleBean(IAcsClient.class);
-                    assertThat(context).hasSingleBean(OssHelper.class);
-                    OssProperties ossProperties = context.getBean(OssProperties.class);
-                    assertThat(ossProperties.getAccessKeyId()).isEqualTo("real-oss-ak");
-                    assertThat(ossProperties.getAccessKeySecret()).isEqualTo("real-oss-sk");
-                });
+        contextRunner.withBean(GlobalCrypto.class, () -> crypto).withPropertyValues(
+                "customizer.infra.ext.oss.enable=true", "customizer.infra.ext.oss.secret=true",
+                "customizer.infra.ext.oss.decrypted=true", "customizer.infra.ext.oss.access-key-id=" + encAk,
+                "customizer.infra.ext.oss.access-key-secret=" + encSk,
+                "customizer.infra.ext.oss.endpoint=https://oss-cn-hangzhou.aliyuncs.com",
+                "customizer.infra.ext.oss.sts-endpoint=sts.cn-hangzhou.aliyuncs.com",
+                "customizer.infra.ext.oss.role-arn=acs:ram::123456:role/test",
+                "customizer.infra.ext.oss.buckets[0].bucket-name=demo-bucket",
+                "customizer.infra.ext.oss.buckets[0].bucket-endpoint=https://demo-bucket.oss-cn-hangzhou.aliyuncs.com",
+                "customizer.infra.ext.oss.buckets[0].primary=true").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(OSS.class);
+            assertThat(context).hasSingleBean(IAcsClient.class);
+            assertThat(context).hasSingleBean(OssHelper.class);
+            OssProperties ossProperties = context.getBean(OssProperties.class);
+            assertThat(ossProperties.getAccessKeyId()).isEqualTo("real-oss-ak");
+            assertThat(ossProperties.getAccessKeySecret()).isEqualTo("real-oss-sk");
+        });
     }
 
     @Test
     @DisplayName("用户自定义 OSS 与 SMS Bean 存在时，自动配置应通过 @ConditionalOnMissingBean 退让")
     void shouldBackOffWhenCustomBeansExist() {
-        contextRunner
-                .withUserConfiguration(CustomExtBeansConfiguration.class)
-                .withPropertyValues(
-                        "customizer.infra.ext.oss.enable=true",
-                        "customizer.infra.ext.oss.access-key-id=ak",
-                        "customizer.infra.ext.oss.access-key-secret=sk",
-                        "customizer.infra.ext.oss.endpoint=https://oss-cn-hangzhou.aliyuncs.com",
-                        "customizer.infra.ext.oss.sts-endpoint=sts.cn-hangzhou.aliyuncs.com",
-                        "customizer.infra.ext.oss.role-arn=acs:ram::123456:role/test",
-                        "customizer.infra.ext.oss.buckets[0].bucket-name=demo-bucket",
-                        "customizer.infra.ext.oss.buckets[0].bucket-endpoint=https://demo-bucket.oss-cn-hangzhou.aliyuncs.com",
-                        "customizer.infra.ext.oss.buckets[0].primary=true"
-                )
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).hasSingleBean(OSS.class);
-                    assertThat(context.getBean(OSS.class)).isSameAs(context.getBean("customOss"));
-                    assertThat(context).hasSingleBean(IAcsClient.class);
-                    assertThat(context.getBean(IAcsClient.class)).isSameAs(context.getBean("customAcsClient"));
-                    assertThat(context).hasSingleBean(OssHelper.class);
-                    assertThat(context.getBean(OssHelper.class)).isSameAs(context.getBean("customOssHelper"));
-                    assertThat(context).hasSingleBean(AliYunSmsHelper.class);
-                    assertThat(context.getBean(AliYunSmsHelper.class)).isSameAs(context.getBean("customSmsHelper"));
-                    assertThat(context).hasSingleBean(SmsApi.class);
-                    assertThat(context.getBean(SmsApi.class)).isSameAs(context.getBean("customSmsApi"));
-                });
+        contextRunner.withUserConfiguration(CustomExtBeansConfiguration.class).withPropertyValues(
+                "customizer.infra.ext.oss.enable=true", "customizer.infra.ext.oss.access-key-id=ak",
+                "customizer.infra.ext.oss.access-key-secret=sk",
+                "customizer.infra.ext.oss.endpoint=https://oss-cn-hangzhou.aliyuncs.com",
+                "customizer.infra.ext.oss.sts-endpoint=sts.cn-hangzhou.aliyuncs.com",
+                "customizer.infra.ext.oss.role-arn=acs:ram::123456:role/test",
+                "customizer.infra.ext.oss.buckets[0].bucket-name=demo-bucket",
+                "customizer.infra.ext.oss.buckets[0].bucket-endpoint=https://demo-bucket.oss-cn-hangzhou.aliyuncs.com",
+                "customizer.infra.ext.oss.buckets[0].primary=true").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(OSS.class);
+            assertThat(context.getBean(OSS.class)).isSameAs(context.getBean("customOss"));
+            assertThat(context).hasSingleBean(IAcsClient.class);
+            assertThat(context.getBean(IAcsClient.class)).isSameAs(context.getBean("customAcsClient"));
+            assertThat(context).hasSingleBean(OssHelper.class);
+            assertThat(context.getBean(OssHelper.class)).isSameAs(context.getBean("customOssHelper"));
+            assertThat(context).hasSingleBean(AliYunSmsHelper.class);
+            assertThat(context.getBean(AliYunSmsHelper.class)).isSameAs(context.getBean("customSmsHelper"));
+            assertThat(context).hasSingleBean(SmsApi.class);
+            assertThat(context.getBean(SmsApi.class)).isSameAs(context.getBean("customSmsApi"));
+        });
     }
 
     @Configuration(proxyBeanMethods = false)

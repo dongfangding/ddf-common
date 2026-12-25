@@ -45,11 +45,8 @@ class LogErrorNotifyTest {
                 delivered.add(message);
             }
         };
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(channel),
-                (key, window) -> acquired.putIfAbsent(key, window) == null,
-                Runnable::run,
-                Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(channel),
+                (key, window) -> acquired.putIfAbsent(key, window) == null, Runnable::run, Duration.ofMinutes(5));
         LogErrorNotify notify = new LogErrorNotify(props, dispatcher);
 
         LogErrorEventPayload payload = LogErrorEventPayload.builder()
@@ -69,8 +66,8 @@ class LogErrorNotifyTest {
         AlarmMessage msg = delivered.get(0);
         assertThat(msg.getScene()).isEqualTo(AlarmScene.CODE_EXCEPTION);
         assertThat(msg.getRouteKey()).isEqualTo("pay-app");
-        assertThat(String.join("\n", msg.getLines()))
-                .contains("pay-app(10.0.0.2)", "com.example.PayClient", "remote timeout", "SocketTimeoutException");
+        assertThat(String.join("\n", msg.getLines())).contains("pay-app(10.0.0.2)", "com.example.PayClient",
+                "remote timeout", "SocketTimeoutException");
     }
 
     @Test
@@ -98,7 +95,10 @@ class LogErrorNotifyTest {
 
         LogErrorNotify notify = new LogErrorNotify(props, dispatcher);
         notify.onApplicationEvent(new LogErrorEvent(this, LogErrorEventPayload.builder()
-                .loggerName("com.example.X").formattedMessage("err").epochSeconds(1L).build()));
+                .loggerName("com.example.X")
+                .formattedMessage("err")
+                .epochSeconds(1L)
+                .build()));
 
         assertThat(delivered).isEmpty();
     }
@@ -130,19 +130,26 @@ class LogErrorNotifyTest {
 
         LogErrorNotify notify = new LogErrorNotify(props, dispatcher);
         notify.onApplicationEvent(new LogErrorEvent(this, LogErrorEventPayload.builder()
-                .applicationName("pay-app").loggerName("com.example.SharedClient")
-                .formattedMessage("err1").epochSeconds(1L).build()));
+                .applicationName("pay-app")
+                .loggerName("com.example.SharedClient")
+                .formattedMessage("err1")
+                .epochSeconds(1L)
+                .build()));
         notify.onApplicationEvent(new LogErrorEvent(this, LogErrorEventPayload.builder()
-                .applicationName("order-app").loggerName("com.example.SharedClient")
-                .formattedMessage("err2").epochSeconds(2L).build()));
+                .applicationName("order-app")
+                .loggerName("com.example.SharedClient")
+                .formattedMessage("err2")
+                .epochSeconds(2L)
+                .build()));
         notify.onApplicationEvent(new LogErrorEvent(this, LogErrorEventPayload.builder()
-                .applicationName("  ").loggerName("com.example.SharedClient")
-                .formattedMessage("err3").epochSeconds(3L).build()));
+                .applicationName("  ")
+                .loggerName("com.example.SharedClient")
+                .formattedMessage("err3")
+                .epochSeconds(3L)
+                .build()));
 
         assertThat(delivered).hasSize(3);
-        assertThat(acquired).containsKeys(
-                "log:pay-app:com.example.SharedClient",
-                "log:order-app:com.example.SharedClient",
-                "log:unknown:com.example.SharedClient");
+        assertThat(acquired).containsKeys("log:pay-app:com.example.SharedClient",
+                "log:order-app:com.example.SharedClient", "log:unknown:com.example.SharedClient");
     }
 }

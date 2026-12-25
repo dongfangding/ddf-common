@@ -10,13 +10,13 @@
 
 `ddf-common-authentication` 解决的是 **「Web 请求进入 Controller 前的身份认证、设备校验、防重放与上下文装配」** 问题。
 
-| 场景       | 典型问题                 | 模块提供的能力                                           |
-|----------|----------------------|---------------------------------------------------|
-| 接口鉴权     | 需要统一校验 Token 有效性     | `AuthenticateTokenFilter` 自动拦截并校验 Token          |
-| 用户上下文传递  | 业务层随处需要获取当前登录用户      | 自动注入 `UserContextUtil` 与日志 MDC，请求结束后自动清理        |
-| 防重放与防篡改  | 移动端 / 开放接口需防参数篡改与重放  | 统一委派 `RequestSignatureVerifier` 校验时间戳窗口与请求签名     |
-| 账号状态实时校验 | 封禁、踢下线、密码重置需立即生效     | `UserClaimService#getStoreUserInfo` + 可替换 `TokenCache` |
-| 网关与直连兼容  | 缺失网关追踪头时需要链路追踪兜底     | 自动回退 `LocalIdGenerator` 生成 `traceId` 并写入 MDC     |
+| 场景       | 典型问题                | 模块提供的能力                                                |
+|----------|---------------------|--------------------------------------------------------|
+| 接口鉴权     | 需要统一校验 Token 有效性    | `AuthenticateTokenFilter` 自动拦截并校验 Token                |
+| 用户上下文传递  | 业务层随处需要获取当前登录用户     | 自动注入 `UserContextUtil` 与日志 MDC，请求结束后自动清理               |
+| 防重放与防篡改  | 移动端 / 开放接口需防参数篡改与重放 | 统一委派 `RequestSignatureVerifier` 校验时间戳窗口与请求签名           |
+| 账号状态实时校验 | 封禁、踢下线、密码重置需立即生效    | `UserClaimService#getStoreUserInfo` + 可替换 `TokenCache` |
+| 网关与直连兼容  | 缺失网关追踪头时需要链路追踪兜底    | 自动回退 `LocalIdGenerator` 生成 `traceId` 并写入 MDC           |
 
 ---
 
@@ -274,13 +274,13 @@ public void onLoginFailure(LoginFailureEvent event) {
 
 ## 6. 与其他模块协作
 
-| 模块                                  | 协作方式                                                                             |
-|-------------------------------------|----------------------------------------------------------------------------------|
-| `ddf-common-api`                    | 定义 `UserClaim`、`AuthenticateToken`、`AuthenticateCheckResult`、`UserContextUtil`、`RequestHeaderEnum` |
-| `ddf-common-core`                   | 提供 `TokenGenerator`、`DefaultTokenGenerator`、`GlobalCrypto`、`RequestSignatureVerifier`、`TokenCache` 接口及认证事件 |
-| `ddf-common-mvc`                    | 提供 `WebUtil`、请求体可重复读包装器以及全局异常处理                                                    |
-| `spring-boot-starter-data-redis`    | 默认 `TokenCacheImpl` 直接使用 `StringRedisTemplate`，无需引入 Redisson                      |
-| `ddf-common-starter-web` / `default` | 已聚合本模块，按需添加 `@EnableAuthenticate` 即可激活                                           |
+| 模块                                   | 协作方式                                                                                                       |
+|--------------------------------------|------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`                     | 定义 `UserClaim`、`AuthenticateToken`、`AuthenticateCheckResult`、`UserContextUtil`、`RequestHeaderEnum`         |
+| `ddf-common-core`                    | 提供 `TokenGenerator`、`DefaultTokenGenerator`、`GlobalCrypto`、`RequestSignatureVerifier`、`TokenCache` 接口及认证事件 |
+| `ddf-common-mvc`                     | 提供 `WebUtil`、请求体可重复读包装器以及全局异常处理                                                                            |
+| `spring-boot-starter-data-redis`     | 默认 `TokenCacheImpl` 直接使用 `StringRedisTemplate`，无需引入 Redisson                                               |
+| `ddf-common-starter-web` / `default` | 已聚合本模块，按需添加 `@EnableAuthenticate` 即可激活                                                                     |
 
 ---
 

@@ -56,19 +56,18 @@ final class DefaultLarkTransport implements LarkTransport {
             }
             URI uri = URI.create(webhookUrl.trim());
             String requestBody = OBJECT_MAPPER.writeValueAsString(payload);
-            HttpRequest request = HttpRequest.newBuilder(uri)
-                    .timeout(requestTimeout)
-                    .header("Content-Type", "application/json; charset=UTF-8")
-                    .POST(HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8))
-                    .build();
-            HttpResponse<String> response = httpClient.send(
-                    request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpRequest request = HttpRequest.newBuilder(uri).timeout(requestTimeout).header("Content-Type",
+                    "application/json; charset=UTF-8").POST(
+                    HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8)).build();
+            HttpResponse<String> response = httpClient.send(request,
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             int statusCode = response.statusCode();
             String body = response.body();
             if (statusCode < 200 || statusCode >= 300) {
                 String safeBody = truncateErrorBody(sanitizeErrorMessage(body, webhookUrl, maskedUrl));
-                throw new AlarmSendException("Lark 机器人发送消息失败, url=" + maskedUrl
-                        + ", httpStatus=" + statusCode + ", body=" + safeBody);
+                throw new AlarmSendException(
+                        "Lark 机器人发送消息失败, url=" + maskedUrl + ", httpStatus=" + statusCode + ", body="
+                                + safeBody);
             }
             if (body == null || body.isBlank()) {
                 throw new AlarmSendException("Lark 机器人发送消息失败, url=" + maskedUrl + ", 返回结果为空");
@@ -86,8 +85,8 @@ final class DefaultLarkTransport implements LarkTransport {
             throw new AlarmSendException("Lark 机器人发送消息被中断, url=" + maskedUrl);
         } catch (Exception e) {
             String detail = truncateErrorBody(sanitizeErrorMessage(e.getMessage(), webhookUrl, maskedUrl));
-            String message = "Lark 机器人发送消息异常, url=" + maskedUrl
-                    + (detail != null && !detail.isEmpty() ? ", cause=" + detail : "");
+            String message = "Lark 机器人发送消息异常, url=" + maskedUrl + (detail != null && !detail.isEmpty() ?
+                    ", cause=" + detail : "");
             if (containsSensitiveInfo(e, webhookUrl)) {
                 throw new AlarmSendException(message);
             }
@@ -252,7 +251,7 @@ final class DefaultLarkTransport implements LarkTransport {
         private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
                 .connectTimeout(DEFAULT_CONNECT_TIMEOUT)
                 .build();
-        private static final DefaultLarkTransport INSTANCE = new DefaultLarkTransport(
-                HTTP_CLIENT, DEFAULT_REQUEST_TIMEOUT);
+        private static final DefaultLarkTransport INSTANCE = new DefaultLarkTransport(HTTP_CLIENT,
+                DEFAULT_REQUEST_TIMEOUT);
     }
 }

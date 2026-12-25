@@ -23,7 +23,6 @@ public class ImTokenRepository {
      * 注册并刷新im token
      *
      * @param uid
-     * @return
      */
     public String registerAndRefreshImToken(String uid) {
         final String token = RandomUtil.randomString(64);
@@ -35,7 +34,6 @@ public class ImTokenRepository {
      * 判断im token是否匹配
      *
      * @param token
-     * @return
      */
     public String imTokenIsMatched(String token) {
         return redisCommandHelper.get(String.format("im_token:%s", token));

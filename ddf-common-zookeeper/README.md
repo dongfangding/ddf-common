@@ -13,12 +13,12 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-zookeeper` solves **"ephemeral node liveness registration, heartbeat reporting, and cluster offline detection on ZooKeeper"**.
 
-| Scenario                          | Typical Problem                                        | What This Module Provides                                                                            |
-|-----------------------------------|--------------------------------------------------------|------------------------------------------------------------------------------------------------------|
-| Instance online/offline detection | Crashed instances leave stale routing/session entries  | Ephemeral nodes (`CreateMode.EPHEMERAL`) + `CuratorCache` watch + periodic offline sweep             |
-| Ordered multi-listener hooks      | Multiple components need node lifecycle notifications  | Implement `NodeEventListener` beans ordered ascending by `getSort()`                                 |
-| Heartbeat timestamp updates       | Need live timestamp signals and auto-recreation        | `use-default-time-stamp-upload: true` updates node timestamps every 10 s and recreates missing nodes |
-| Cluster sweep deduplication       | Multiple nodes checking offline peers simultaneously   | `MonitorRegistryConfig` acquires `zookeeperDistributedLock` before running the 6 s check loop        |
+| Scenario                          | Typical Problem                                       | What This Module Provides                                                                            |
+|-----------------------------------|-------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| Instance online/offline detection | Crashed instances leave stale routing/session entries | Ephemeral nodes (`CreateMode.EPHEMERAL`) + `CuratorCache` watch + periodic offline sweep             |
+| Ordered multi-listener hooks      | Multiple components need node lifecycle notifications | Implement `NodeEventListener` beans ordered ascending by `getSort()`                                 |
+| Heartbeat timestamp updates       | Need live timestamp signals and auto-recreation       | `use-default-time-stamp-upload: true` updates node timestamps every 10 s and recreates missing nodes |
+| Cluster sweep deduplication       | Multiple nodes checking offline peers simultaneously  | `MonitorRegistryConfig` acquires `zookeeperDistributedLock` before running the 6 s check loop        |
 
 ---
 
@@ -99,11 +99,11 @@ public class WsNodeOfflineListener implements NodeEventListener {
 
 ## 5. Interplay with Other Modules
 
-| Module                        | How They Cooperate                                                                              |
-|-------------------------------|-------------------------------------------------------------------------------------------------|
-| `ddf-common-distributed-lock` | Required: supplies `zookeeperDistributedLock` for cluster-wide offline sweep coordination       |
-| `ddf-common-websocket`        | Implements `NodeEventListener` to detect WebSocket node crashes and clear stale cluster routes  |
-| `ddf-common-core`             | Supplies `EnvironmentHelper` to resolve the local server port for `AUTO` node paths             |
+| Module                        | How They Cooperate                                                                             |
+|-------------------------------|------------------------------------------------------------------------------------------------|
+| `ddf-common-distributed-lock` | Required: supplies `zookeeperDistributedLock` for cluster-wide offline sweep coordination      |
+| `ddf-common-websocket`        | Implements `NodeEventListener` to detect WebSocket node crashes and clear stale cluster routes |
+| `ddf-common-core`             | Supplies `EnvironmentHelper` to resolve the local server port for `AUTO` node paths            |
 
 ---
 

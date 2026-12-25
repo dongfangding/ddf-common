@@ -12,13 +12,13 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-mqtt` solves **"server-side super-client publishing to EMQX / MQTT brokers and EMQX HTTP authentication/ACL integration"**.
 
-| Scenario                       | Typical Problem                                        | What This Module Provides                                                                            |
-|--------------------------------|--------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| Scenario                       | Typical Problem                                         | What This Module Provides                                                                            |
+|--------------------------------|---------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | Server-side message publishing | Different QoS tiers contend for the same sender threads | `MqttPublishClient` with dedicated `qos0Executors`, `qos1Executors`, and `qos2Executors` pools       |
-| Payload & traffic protection   | Oversized payloads cause EMQX to drop connections      | `MqttPublishCheckerListener` enforces `max-payload-size` (default 256 KB) and `publish-rate-limit`   |
-| Transient network resilience   | Occasional publish failures need graceful retry        | Built-in `RetryTemplate` (100 ms → 5 s exponential backoff, max 3 attempts) + Paho auto-reconnect    |
-| Multi-protocol broker URLs     | Backend uses TCP while frontends use WS / WSS          | `connection-urls` indexed by `MQTTProtocolEnum`, exposed via `/mqtt/proxy/getConnectionInfo`         |
-| EMQX HTTP Auth & ACL           | Distinguish server super-clients from end-user tokens  | `EmqController` (`/mqtt/proxy/authenticate`, `/acl/superuser`, `/acl`) + `EmqClientAuthenticate` SPI |
+| Payload & traffic protection   | Oversized payloads cause EMQX to drop connections       | `MqttPublishCheckerListener` enforces `max-payload-size` (default 256 KB) and `publish-rate-limit`   |
+| Transient network resilience   | Occasional publish failures need graceful retry         | Built-in `RetryTemplate` (100 ms → 5 s exponential backoff, max 3 attempts) + Paho auto-reconnect    |
+| Multi-protocol broker URLs     | Backend uses TCP while frontends use WS / WSS           | `connection-urls` indexed by `MQTTProtocolEnum`, exposed via `/mqtt/proxy/getConnectionInfo`         |
+| EMQX HTTP Auth & ACL           | Distinguish server super-clients from end-user tokens   | `EmqController` (`/mqtt/proxy/authenticate`, `/acl/superuser`, `/acl`) + `EmqClientAuthenticate` SPI |
 
 ---
 
@@ -63,12 +63,12 @@ customizer:
 
 ### Supported Protocols (`MQTTProtocolEnum`)
 
-| Enum Constant | `protocol` Value | Notes                                         |
-|---------------|------------------|-----------------------------------------------|
-| `MQTT_TCP`    | `mqtt_tcp`       | Required by server-side `MqttAsyncClient`     |
-| `MQTT_HTTP`   | `mqtt_http`      | HTTP endpoint                                 |
-| `MQTT_WS`     | `mqtt_ws`        | WebSocket endpoint for browser/app clients    |
-| `MQTT_WSS`    | `mqtt_wss`       | WebSocket over TLS endpoint                   |
+| Enum Constant | `protocol` Value | Notes                                      |
+|---------------|------------------|--------------------------------------------|
+| `MQTT_TCP`    | `mqtt_tcp`       | Required by server-side `MqttAsyncClient`  |
+| `MQTT_HTTP`   | `mqtt_http`      | HTTP endpoint                              |
+| `MQTT_WS`     | `mqtt_ws`        | WebSocket endpoint for browser/app clients |
+| `MQTT_WSS`    | `mqtt_wss`       | WebSocket over TLS endpoint                |
 
 > Connection options note: `MqttAutoConfiguration` builds `MqttAsyncClient` with `MemoryPersistence`, `keepAliveInterval=60s`, `connectionTimeout=30s`, `maxReconnectDelay=10000ms`, `cleanStart=true`, `receiveMaximum=10000`, and `automaticReconnect=true`.
 
@@ -109,13 +109,13 @@ public ResponseData<MqttMessageResponse> sendOrderNotice(String userId, Object p
 
 ### 4.3 Built-in EMQX Proxy Endpoints (`EmqController`, `/mqtt/proxy`)
 
-| Endpoint                            | Purpose                                                                           |
-|-------------------------------------|-----------------------------------------------------------------------------------|
-| `POST /mqtt/proxy/publish`          | Accepts `InnerMqttMessageRequest` and delegates to `MqttPublishClient`            |
-| `GET /mqtt/proxy/getConnectionInfo` | Resolves URL for the requested `protocol` from `connection-urls`                  |
+| Endpoint                            | Purpose                                                                                          |
+|-------------------------------------|--------------------------------------------------------------------------------------------------|
+| `POST /mqtt/proxy/publish`          | Accepts `InnerMqttMessageRequest` and delegates to `MqttPublishClient`                           |
+| `GET /mqtt/proxy/getConnectionInfo` | Resolves URL for the requested `protocol` from `connection-urls`                                 |
 | `POST /mqtt/proxy/authenticate`     | EMQX HTTP auth webhook: matches server `client` first, else delegates to `EmqClientAuthenticate` |
-| `POST /mqtt/proxy/acl/superuser`    | EMQX superuser webhook: checks `client-id-prefix` and `client.username`           |
-| `POST /mqtt/proxy/acl`              | Regular-client ACL webhook: blocks wildcards and direct client publishing (`action=2`) |
+| `POST /mqtt/proxy/acl/superuser`    | EMQX superuser webhook: checks `client-id-prefix` and `client.username`                          |
+| `POST /mqtt/proxy/acl`              | Regular-client ACL webhook: blocks wildcards and direct client publishing (`action=2`)           |
 
 ---
 
@@ -158,11 +158,11 @@ public ThreadPoolTaskExecutor qos1Executors() {
 
 ## 6. Interplay with Other Modules
 
-| Module                   | How They Cooperate                                                                              |
-|--------------------------|-------------------------------------------------------------------------------------------------|
+| Module                   | How They Cooperate                                                                                         |
+|--------------------------|------------------------------------------------------------------------------------------------------------|
 | `ddf-common-mqtt-client` | Higher-level business wrapper providing typed `MqttTopicDefine` / `MessageBody` and `MqttClientController` |
-| `ddf-common-core`        | Supplies `EnvironmentHelper`, `ThreadBuilderHelper`, and `PreconditionUtil`                     |
-| `ddf-common-api`         | Supplies `ResponseData`, `BusinessException`, and `NetUtils`                                    |
+| `ddf-common-core`        | Supplies `EnvironmentHelper`, `ThreadBuilderHelper`, and `PreconditionUtil`                                |
+| `ddf-common-api`         | Supplies `ResponseData`, `BusinessException`, and `NetUtils`                                               |
 
 ---
 

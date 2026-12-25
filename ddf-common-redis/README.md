@@ -471,15 +471,15 @@ The module ships 30+ scripts already:
 
 ## 6. Interplay with Other Modules
 
-| Module                        | How They Cooperate                                                                                                                               |
-|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| `ddf-common-api`              | Provides `RedisKeyConstraint` and `BusinessException`                                                                                            |
-| `ddf-common-core`             | Provides `SpringContextHolder` (used dynamically by `ApplicationNamedKeyGenerator` to resolve `spring.application.name`)                         |
-| `ddf-common-limit`            | `@RateLimit` algorithms delegate to `tokenBucketRateLimitAcquire`, `sliderWindowAccess`, and `leakyBucketRateLimitAcquire`                       |
-| `ddf-common-alarm`            | Alarm silence dedup (`ALARM_SILENCE_WINDOW` / `setIfAbsent`) and daily channel quota (`CHANNEL_DAILY_QUOTA` / `stringIncrWithLimit`)             |
-| `ddf-common-captcha`          | Supplies `RedisTemplateHelper` for atomic Lua answer/token verification when `cache-type: redis`                                                 |
-| `ddf-common-stomp`            | Cross-instance STOMP broadcasts via `RedisTopic` + `ApplicationNamedKeyGenerator` app-isolated topics; token auth via `RedisCommandHelper`       |
-| `ddf-common-distributed-lock` | Supplies the `RedissonClient` bean required by Redis distributed locks                                                                           |
+| Module                        | How They Cooperate                                                                                                                         |
+|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`              | Provides `RedisKeyConstraint` and `BusinessException`                                                                                      |
+| `ddf-common-core`             | Provides `SpringContextHolder` (used dynamically by `ApplicationNamedKeyGenerator` to resolve `spring.application.name`)                   |
+| `ddf-common-limit`            | `@RateLimit` algorithms delegate to `tokenBucketRateLimitAcquire`, `sliderWindowAccess`, and `leakyBucketRateLimitAcquire`                 |
+| `ddf-common-alarm`            | Alarm silence dedup (`ALARM_SILENCE_WINDOW` / `setIfAbsent`) and daily channel quota (`CHANNEL_DAILY_QUOTA` / `stringIncrWithLimit`)       |
+| `ddf-common-captcha`          | Supplies `RedisTemplateHelper` for atomic Lua answer/token verification when `cache-type: redis`                                           |
+| `ddf-common-stomp`            | Cross-instance STOMP broadcasts via `RedisTopic` + `ApplicationNamedKeyGenerator` app-isolated topics; token auth via `RedisCommandHelper` |
+| `ddf-common-distributed-lock` | Supplies the `RedissonClient` bean required by Redis distributed locks                                                                     |
 
 ---
 

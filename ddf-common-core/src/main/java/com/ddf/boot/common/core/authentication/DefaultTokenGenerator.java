@@ -43,8 +43,7 @@ public class DefaultTokenGenerator implements TokenGenerator {
     public AuthenticateToken createToken(UserClaim userClaim) {
         final String originUserClaimStr = JsonUtil.asString(userClaim);
         final AuthenticateToken authenticateToken = AuthenticateToken.of(
-                globalCrypto.aesEncryptHex(userClaim.getUserId()),
-                globalCrypto.aesEncryptHex(originUserClaimStr));
+                globalCrypto.aesEncryptHex(userClaim.getUserId()), globalCrypto.aesEncryptHex(originUserClaimStr));
         if (Objects.nonNull(tokenCache)) {
             tokenCache.setToken(userClaim, authenticateToken);
         }

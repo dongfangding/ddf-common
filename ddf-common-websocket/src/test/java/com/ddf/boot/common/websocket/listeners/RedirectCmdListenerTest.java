@@ -48,8 +48,7 @@ class RedirectCmdListenerTest {
             }).when(wsMessageService).executeCmd(any(MessageRequest.class));
 
             RedirectCmdListener listener = new RedirectCmdListener(wsMessageService, tracker, executor);
-            MessageRequest<String> request = new MessageRequest<String>()
-                    .toSingle()
+            MessageRequest<String> request = new MessageRequest<String>().toSingle()
                     .setCmd("ASYNC_REDIRECT")
                     .setLoginType(AuthPrincipal.LoginType.DEVICE);
             DefaultMessage redisMsg = new DefaultMessage(

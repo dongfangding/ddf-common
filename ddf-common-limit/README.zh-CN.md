@@ -10,13 +10,13 @@
 
 `ddf-common-limit` 解决的是 **「接口流量治理与并发幂等保护」** 问题。
 
-| 场景      | 典型问题               | 模块提供的能力                                                                 |
-|---------|--------------------|-------------------------------------------------------------------------|
-| 接口流量保护  | 突发流量打垮下游服务或数据库     | `@RateLimit` 支持令牌桶 / 滑动窗口 / 漏桶三种内置分布式算法                                 |
-| 多维组合限流  | 既要控全局 QPS，又要按用户/IP 限频 | `@MultiRateLimit` 组合多条规则，自动隔离不同算法/窗口的 Redis Key 命名空间                  |
-| 热点参数条件限流 | 仅针对特定参数或用户组生效      | `@RateLimit(condition = "#req.vip == false")` 受限只读 SpEL 条件求值          |
-| 防重复提交   | 用户连续点击造成重复下单 / 扣款  | `@Repeatable` 基于请求指纹（Redis 分布式锁/占位）在时间窗口内拦截重复请求                        |
-| 限流告警联动  | 触发限流时需要上报监控或推送告警   | 发布 `RateLimitTriggeredEvent` 事件（携带 `key` 与 `algorithm`）                  |
+| 场景       | 典型问题                  | 模块提供的能力                                                      |
+|----------|-----------------------|--------------------------------------------------------------|
+| 接口流量保护   | 突发流量打垮下游服务或数据库        | `@RateLimit` 支持令牌桶 / 滑动窗口 / 漏桶三种内置分布式算法                      |
+| 多维组合限流   | 既要控全局 QPS，又要按用户/IP 限频 | `@MultiRateLimit` 组合多条规则，自动隔离不同算法/窗口的 Redis Key 命名空间         |
+| 热点参数条件限流 | 仅针对特定参数或用户组生效         | `@RateLimit(condition = "#req.vip == false")` 受限只读 SpEL 条件求值 |
+| 防重复提交    | 用户连续点击造成重复下单 / 扣款     | `@Repeatable` 基于请求指纹（Redis 分布式锁/占位）在时间窗口内拦截重复请求              |
+| 限流告警联动   | 触发限流时需要上报监控或推送告警      | 发布 `RateLimitTriggeredEvent` 事件（携带 `key` 与 `algorithm`）      |
 
 ---
 
@@ -64,11 +64,11 @@ public class Application {
 
 ### 4.1 三种内置限流算法
 
-| 算法标识（`algorithm`） | 实现类                              | 消费参数                      | 底层实现                          |
-|-------------------|----------------------------------|---------------------------|-------------------------------|
-| `tokenBucket`（默认） | `TokenBucketRateLimitAlgorithm`  | `max`、`rate`              | Redis Lua Hash 令牌桶脚本          |
-| `slidingWindow`   | `SlidingWindowRateLimitAlgorithm`| `max`、`windowSeconds`     | Redis Lua ZSet 滑动窗口脚本         |
-| `leakyBucket`     | `LeakyBucketRateLimitAlgorithm`  | `rate`、`windowSeconds`    | Redisson `RRateLimiter`       |
+| 算法标识（`algorithm`） | 实现类                               | 消费参数                   | 底层实现                    |
+|-------------------|-----------------------------------|------------------------|-------------------------|
+| `tokenBucket`（默认） | `TokenBucketRateLimitAlgorithm`   | `max`、`rate`           | Redis Lua Hash 令牌桶脚本    |
+| `slidingWindow`   | `SlidingWindowRateLimitAlgorithm` | `max`、`windowSeconds`  | Redis Lua ZSet 滑动窗口脚本   |
+| `leakyBucket`     | `LeakyBucketRateLimitAlgorithm`   | `rate`、`windowSeconds` | Redisson `RRateLimiter` |
 
 ```java
 @RestController
@@ -160,11 +160,11 @@ public ResponseData<OrderVO> createOrder(@RequestBody CreateOrderRequest req) {
 
 ### 4.5 内置 Key 生成器
 
-| Bean 名称（常量）                               | 说明                       |
-|-------------------------------------------|--------------------------|
-| `globalRateLimitKeyGenerator`             | 按应用名 + 类名 + 方法名全局限流（默认）  |
-| `identityRateLimitKeyGenerator`           | 按当前登录 `userId` / `imei` 限流 |
-| `ipRateLimitKeyGenerator`                 | 按客户端 IP（`WebUtil.getHost()`）限流 |
+| Bean 名称（常量）                     | 说明                             |
+|---------------------------------|--------------------------------|
+| `globalRateLimitKeyGenerator`   | 按应用名 + 类名 + 方法名全局限流（默认）        |
+| `identityRateLimitKeyGenerator` | 按当前登录 `userId` / `imei` 限流     |
+| `ipRateLimitKeyGenerator`       | 按客户端 IP（`WebUtil.getHost()`）限流 |
 
 ---
 
@@ -242,12 +242,12 @@ public class RateLimitAlertListener {
 
 ## 6. 与其他模块协作
 
-| 模块                                  | 协作方式                                                                             |
-|-------------------------------------|----------------------------------------------------------------------------------|
-| `ddf-common-redis`                  | 提供 `RedisTemplateHelper`（令牌桶 Lua、滑动窗口 Lua、Redisson 漏桶）与 `ApplicationNamedKeyGenerator` |
-| `ddf-common-mvc`                    | 提供 `AopUtil` 与 `WebUtil`（解析切点注解与客户端 IP）                                         |
-| `ddf-common-api`                    | 提供 `UserContextUtil`（身份限流读取用户/设备标识）与 `BusinessException`                            |
-| `ddf-common-starter-web` / `default` | 已聚合本模块，添加 `@EnableRateLimit` / `@EnableRepeatable` 即可使用                           |
+| 模块                                   | 协作方式                                                                                   |
+|--------------------------------------|----------------------------------------------------------------------------------------|
+| `ddf-common-redis`                   | 提供 `RedisTemplateHelper`（令牌桶 Lua、滑动窗口 Lua、Redisson 漏桶）与 `ApplicationNamedKeyGenerator` |
+| `ddf-common-mvc`                     | 提供 `AopUtil` 与 `WebUtil`（解析切点注解与客户端 IP）                                                |
+| `ddf-common-api`                     | 提供 `UserContextUtil`（身份限流读取用户/设备标识）与 `BusinessException`                               |
+| `ddf-common-starter-web` / `default` | 已聚合本模块，添加 `@EnableRateLimit` / `@EnableRepeatable` 即可使用                                |
 
 ---
 

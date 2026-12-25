@@ -10,13 +10,13 @@
 
 `ddf-common-log4j` 解决的是 **"高性能异步日志输出"** 以及 **"在不耦合告警渠道的前提下将 `ERROR`/`FATAL` 日志转为 Spring 事件"** 问题。
 
-| 场景       | 典型问题                            | 模块提供的能力                                           |
-|----------|---------------------------------|---------------------------------------------------|
-| 高并发日志    | 同步日志阻塞业务线程，吞吐量下降                | `disruptor` + `AsyncLogger` 全异步打印，零锁竞争            |
-| 日志分级存储   | INFO / WARN / ERROR 混在一个文件，排查困难 | `ThresholdFilter` 按级别分流到独立文件                      |
-| 链路追踪     | 日志中缺少用户标识和 Trace ID             | 支持 `%X{user_id}`、`%X{trace_id}` 等 MDC 变量输出        |
+| 场景       | 典型问题                                | 模块提供的能力                                                |
+|----------|-------------------------------------|--------------------------------------------------------|
+| 高并发日志    | 同步日志阻塞业务线程，吞吐量下降                    | `disruptor` + `AsyncLogger` 全异步打印，零锁竞争                 |
+| 日志分级存储   | INFO / WARN / ERROR 混在一个文件，排查困难     | `ThresholdFilter` 按级别分流到独立文件                           |
+| 链路追踪     | 日志中缺少用户标识和 Trace ID                 | 支持 `%X{user_id}`、`%X{trace_id}` 等 MDC 变量输出             |
 | 错误日志告警桥接 | 异步线程/定时任务的 ERROR/FATAL 无法走 Web 异常拦截 | `ErrorInterceptorAppender` 发布 `LogErrorEvent` 并内置防递归保护 |
-| 日志回滚     | 日志文件无限增长，磁盘被打满                  | `TimeBasedTriggeringPolicy` 按天滚动，保留 30 天          |
+| 日志回滚     | 日志文件无限增长，磁盘被打满                      | `TimeBasedTriggeringPolicy` 按天滚动，保留 30 天               |
 
 ---
 
@@ -27,14 +27,14 @@
 Spring Boot 几乎所有官方/第三方 Starter（`spring-boot-starter-web`、`cache`、`data-redis`、`actuator`、`jdbc`、`test` 等）都会传递依赖 `spring-boot-starter` → `spring-boot-starter-logging`（Logback）。在基础组件库中处理日志切换有三个常见陷阱：
 
 1. **为什么不在每个 `ddf-common-*` 原子模块里排除 `spring-boot-starter-logging`？**
-   - **治标不治本**：哪怕所有 `ddf-common-*` 模块都排除，只要业务工程自己再引入任意一个官方或第三方 Starter（如 `spring-boot-starter-actuator`、`spring-boot-starter-amqp`），Logback 仍会通过该 Starter 重新进入 classpath，与 `log4j-slf4j2-impl` 冲突报 `Multiple SLF4J providers`。
-   - **阻断外部 Logback 用户**：只单引 `ddf-common-core`、`ddf-common-mvc` 且希望沿用 Spring Boot 默认 Logback 的外部用户会因此丢失 SLF4J 实现。
-   - 因此，除本模块外，所有 `ddf-common-*` 原子模块均保持**日志实现中立**，只面向 `slf4j-api` 编程。
+    - **治标不治本**：哪怕所有 `ddf-common-*` 模块都排除，只要业务工程自己再引入任意一个官方或第三方 Starter（如 `spring-boot-starter-actuator`、`spring-boot-starter-amqp`），Logback 仍会通过该 Starter 重新进入 classpath，与 `log4j-slf4j2-impl` 冲突报 `Multiple SLF4J providers`。
+    - **阻断外部 Logback 用户**：只单引 `ddf-common-core`、`ddf-common-mvc` 且希望沿用 Spring Boot 默认 Logback 的外部用户会因此丢失 SLF4J 实现。
+    - 因此，除本模块外，所有 `ddf-common-*` 原子模块均保持**日志实现中立**，只面向 `slf4j-api` 编程。
 2. **为什么仅仅依赖 `ddf-common-log4j` 或 `ddf-common-starter-default` 还不够？**
-   - 本模块虽然在自身依赖的 `spring-boot-starter` 和 `ddf-common-core` 上排除了 `spring-boot-starter-logging`，但在 Maven「最短路径优先」仲裁机制下，一旦业务工程通过 `ddf-common-starter-default`（路径深度 3）引入本模块，同时又在自己 `pom.xml` 直接声明了 `spring-boot-starter-actuator` / `spring-boot-starter-web`（到 `spring-boot-starter` 深度 2），后者会覆盖前者的排除，导致 Logback 重新复活。
+    - 本模块虽然在自身依赖的 `spring-boot-starter` 和 `ddf-common-core` 上排除了 `spring-boot-starter-logging`，但在 Maven「最短路径优先」仲裁机制下，一旦业务工程通过 `ddf-common-starter-default`（路径深度 3）引入本模块，同时又在自己 `pom.xml` 直接声明了 `spring-boot-starter-actuator` / `spring-boot-starter-web`（到 `spring-boot-starter` 深度 2），后者会覆盖前者的排除，导致 Logback 重新复活。
 3. **为什么不直接把 `<dependencyManagement>` 写在 `ddf-common-log4j/pom.xml` 里？**
-   - Maven 不会将普通 `jar` 依赖的 `<dependencyManagement>` 传递给消费方；而若将 `packaging=jar` 的模块强行 `<type>pom</type><scope>import</scope>`，会隐式拉入聚合根 `ddf-common` 整条父链的数百条依赖管理并要求消费方重复声明两次同一坐标。
-   - 独立的纯 POM 模块 **`ddf-common-log4j-bom`** 直接继承 `ddf-common-parent`（与 `ddf-common-dependency` 同级），内部**仅包含一条规则**：在 `<dependencyManagement>` 中为 `org.springframework.boot:spring-boot-starter` 排除 `spring-boot-starter-logging`，彻底零污染、一处配置全项目生效。
+    - Maven 不会将普通 `jar` 依赖的 `<dependencyManagement>` 传递给消费方；而若将 `packaging=jar` 的模块强行 `<type>pom</type><scope>import</scope>`，会隐式拉入聚合根 `ddf-common` 整条父链的数百条依赖管理并要求消费方重复声明两次同一坐标。
+    - 独立的纯 POM 模块 **`ddf-common-log4j-bom`** 直接继承 `ddf-common-parent`（与 `ddf-common-dependency` 同级），内部**仅包含一条规则**：在 `<dependencyManagement>` 中为 `org.springframework.boot:spring-boot-starter` 排除 `spring-boot-starter-logging`，彻底零污染、一处配置全项目生效。
 
 ---
 
@@ -263,6 +263,7 @@ logging:
 ### 4.1 异步日志
 
 引入 `disruptor` 依赖，配合 `asyncRoot` / `AsyncAppender` 实现全异步日志：
+
 - 业务线程仅将日志事件写入 `RingBuffer`，不等待磁盘 I/O
 - 后台专用线程负责批量刷盘
 
@@ -270,11 +271,11 @@ logging:
 
 通过 `ThresholdFilter` 将不同级别日志分流：
 
-| Appender     | 过滤级别     | 用途          |
-|--------------|----------|-------------|
+| Appender     | 过滤级别     | 用途           |
+|--------------|----------|--------------|
 | `INFO_FILE`  | `INFO`+  | 全量日志，保留 30 天 |
-| `WARN_FILE`  | `WARN`+  | 告警日志，快速定位问题 |
-| `ERROR_FILE` | `ERROR`+ | 错误日志，故障排查   |
+| `WARN_FILE`  | `WARN`+  | 告警日志，快速定位问题  |
+| `ERROR_FILE` | `ERROR`+ | 错误日志，故障排查    |
 
 ### 4.3 `ErrorInterceptorAppender`（`ERROR`/`FATAL` 日志事件桥接）
 
@@ -282,13 +283,13 @@ logging:
 
 - **与告警渠道解耦**：不依赖 Redis 或任何告警 SDK；当业务同时引入 `ddf-common-alarm` 时，`LogErrorNotify` 自动消费该事件并经统一 `AlarmDispatcher` 多渠道分发。
 - **多层防递归保护**：
-  - 在 `append` 执行期间同时设置 `PUBLISHING` `ThreadLocal` 与 Log4j2 `ThreadContext`（`ddf.alarm.dispatching=true`），阻断同步及 `<Async>`/`<asyncRoot>` 跨线程自激循环
-  - 自动跳过包含 `"全局异常捕获到请求异常"` / `"全局异常捕获到告警异常"` 的日志（避免与 `CodeExceptionNotify` 重复告警）
-  - 自动跳过 `ALARM_FILE`、`com.ddf.boot.common.alarm.*`、`com.ddf.boot.common.log4j.*` 的日志
+    - 在 `append` 执行期间同时设置 `PUBLISHING` `ThreadLocal` 与 Log4j2 `ThreadContext`（`ddf.alarm.dispatching=true`），阻断同步及 `<Async>`/`<asyncRoot>` 跨线程自激循环
+    - 自动跳过包含 `"全局异常捕获到请求异常"` / `"全局异常捕获到告警异常"` 的日志（避免与 `CodeExceptionNotify` 重复告警）
+    - 自动跳过 `ALARM_FILE`、`com.ddf.boot.common.alarm.*`、`com.ddf.boot.common.log4j.*` 的日志
 - **启动期零开销与堆栈安全截断**：
-  - Spring 容器未激活前直接短路返回，不执行消息/堆栈格式化或主机/应用名解析
-  - 异常堆栈按 `16,384` 字符上限安全截断并追加提示，绝不拆分 UTF-16 代理对
-  - Spring 容器激活后缓存 `applicationName`（含空值），避免每次错误日志重复查询容器
+    - Spring 容器未激活前直接短路返回，不执行消息/堆栈格式化或主机/应用名解析
+    - 异常堆栈按 `16,384` 字符上限安全截断并追加提示，绝不拆分 UTF-16 代理对
+    - Spring 容器激活后缓存 `applicationName`（含空值），避免每次错误日志重复查询容器
 
 ### 4.4 MDC 变量
 
@@ -341,12 +342,12 @@ curl -X POST "http://localhost:8080/actuator/loggers/com.ddf.boot.common" \
 
 ## 6. 与其他模块协作
 
-| 模块                                                      | 协作方式                                                             |
-|---------------------------------------------------------|------------------------------------------------------------------|
-| `ddf-common-core`                                       | 提供 `LogErrorEvent`、`SpringContextHolder`、`EnvironmentHelper`      |
-| `ddf-common-alarm`                                      | `LogErrorNotify` 监听 `ErrorInterceptorAppender` 发布的 `LogErrorEvent` |
-| `ddf-common-mvc`                                        | `UserContextUtil` 中的用户 ID 可通过 MDC 自动注入日志上下文                      |
-| `ddf-common-governance-starter`                         | Actuator 暴露 `/actuator/loggers` 端点，支持动态调整日志级别                    |
+| 模块                                                      | 协作方式                                                                                   |
+|---------------------------------------------------------|----------------------------------------------------------------------------------------|
+| `ddf-common-core`                                       | 提供 `LogErrorEvent`、`SpringContextHolder`、`EnvironmentHelper`                           |
+| `ddf-common-alarm`                                      | `LogErrorNotify` 监听 `ErrorInterceptorAppender` 发布的 `LogErrorEvent`                     |
+| `ddf-common-mvc`                                        | `UserContextUtil` 中的用户 ID 可通过 MDC 自动注入日志上下文                                            |
+| `ddf-common-governance-starter`                         | Actuator 暴露 `/actuator/loggers` 端点，支持动态调整日志级别                                          |
 | `ddf-common-log4j-bom`                                  | 可选纯 POM BOM；置于 `ddf-common-dependency` 前导入即可全局排除所有 `spring-boot-starter-*` 传递的 Logback |
 | `ddf-common-starter-web` / `ddf-common-starter-default` | 默认包含本模块；若业务工程同时额外引入其他 `spring-boot-starter-*`，建议配合 `ddf-common-log4j-bom` 全局屏蔽 Logback |
 
@@ -355,6 +356,7 @@ curl -X POST "http://localhost:8080/actuator/loggers/com.ddf.boot.common" \
 ## 7. FAQ
 
 **Q1：引入后日志完全不输出或启动报 `Multiple SLF4J providers` 怎么办？**
+
 1. 确认已在 `<dependencyManagement>` 中将 `ddf-common-log4j-bom` 放在 `ddf-common-dependency` / `spring-boot-dependencies` **之前**导入（或已手动排除所有引入的 `spring-boot-starter-logging`）
 2. 运行 `mvn dependency:tree -Dincludes=org.springframework.boot:spring-boot-starter-logging,ch.qos.logback,org.apache.logging.log4j` 排查是否仍有第三方库直接传入 `logback-classic` 或 `log4j-to-slf4j`
 3. 确认 `log4j2.xml` 放在 `src/main/resources` 目录下，并检查 `Configuration status="warn"` 是否有配置解析错误输出到控制台

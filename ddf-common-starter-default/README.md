@@ -46,23 +46,23 @@ This starter aggregates three lower-level starters:
 
 ### 3.1 `ddf-common-starter-web` (Web foundation)
 
-| Sub-module                  | Core Capability                                                                                          |
-|-----------------------------|----------------------------------------------------------------------------------------------------------|
-| `ddf-common-api`            | Uniform response `ResponseData`, business exception `BusinessException`, error-code system               |
-| `ddf-common-core`           | Utilities (Hutool/Guava/Fastjson2), encryption, Snowflake IDs, local cache, thread pools                 |
-| `ddf-common-mvc`            | Global exception handling (`GlobalExceptionProcessor`), i18n, `@RequestSign`, repeatable body caching    |
-| `ddf-common-authentication` | AES token interceptor, anti-replay signing, `UserContextUtil`, pluggable `TokenCache` (`@EnableAuthenticate`) |
+| Sub-module                  | Core Capability                                                                                                 |
+|-----------------------------|-----------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`            | Uniform response `ResponseData`, business exception `BusinessException`, error-code system                      |
+| `ddf-common-core`           | Utilities (Hutool/Guava/Fastjson2), encryption, Snowflake IDs, local cache, thread pools                        |
+| `ddf-common-mvc`            | Global exception handling (`GlobalExceptionProcessor`), i18n, `@RequestSign`, repeatable body caching           |
+| `ddf-common-authentication` | AES token interceptor, anti-replay signing, `UserContextUtil`, pluggable `TokenCache` (`@EnableAuthenticate`)   |
 | `ddf-common-limit`          | Token-bucket / sliding-window / leaky-bucket `@RateLimit`, anti-replay `@Repeatable` (pulls `ddf-common-redis`) |
-| `ddf-common-log4j`          | Log4j2 + Disruptor async logging (pair with `ddf-common-log4j-bom` to replace Logback globally)          |
+| `ddf-common-log4j`          | Log4j2 + Disruptor async logging (pair with `ddf-common-log4j-bom` to replace Logback globally)                 |
 
 ### 3.2 `ddf-common-data-mysql-starter` (Data access)
 
-| Capability            | Description                                                                        |
-|-----------------------|------------------------------------------------------------------------------------|
-| JDBC + MySQL driver   | `spring-boot-starter-jdbc` + `mysql-connector-j`                                   |
+| Capability            | Description                                                                          |
+|-----------------------|--------------------------------------------------------------------------------------|
+| JDBC + MySQL driver   | `spring-boot-starter-jdbc` + `mysql-connector-j`                                     |
 | Druid connection pool | `druid-spring-boot-3-starter`, defaults `usePingMethod` to `false` for compatibility |
-| MyBatis               | `mybatis-spring-boot-starter`                                                      |
-| PageHelper pagination | `pagehelper-spring-boot-starter` + `PageHelperUtil` pagination bridge              |
+| MyBatis               | `mybatis-spring-boot-starter`                                                        |
+| PageHelper pagination | `pagehelper-spring-boot-starter` + `PageHelperUtil` pagination bridge                |
 
 ### 3.3 `ddf-common-governance-starter` (Governance)
 
@@ -275,14 +275,14 @@ customizer:
 
 ## 6. Interplay with Other Modules
 
-| Module                          | How They Cooperate                                                               |
-|---------------------------------|----------------------------------------------------------------------------------|
-| `ddf-common-starter-web`        | Web foundation inside `starter-default` (includes auth, limit, and Log4j2)       |
-| `ddf-common-data-mysql-starter` | Data layer inside `starter-default` (JDBC/MySQL/Druid/MyBatis/PageHelper)        |
-| `ddf-common-governance-starter` | Governance layer inside `starter-default` (Mail + Actuator thread-pool metrics)  |
-| `ddf-common-log4j-bom`          | Import first in `<dependencyManagement>` to lock Log4j2 globally                 |
-| `ddf-common-distributed-lock`   | Layer on top for Redisson / Zookeeper distributed locks                          |
-| `ddf-common-ids-service`        | Layer on top for Snowflake / segment distributed ID generation                   |
+| Module                          | How They Cooperate                                                              |
+|---------------------------------|---------------------------------------------------------------------------------|
+| `ddf-common-starter-web`        | Web foundation inside `starter-default` (includes auth, limit, and Log4j2)      |
+| `ddf-common-data-mysql-starter` | Data layer inside `starter-default` (JDBC/MySQL/Druid/MyBatis/PageHelper)       |
+| `ddf-common-governance-starter` | Governance layer inside `starter-default` (Mail + Actuator thread-pool metrics) |
+| `ddf-common-log4j-bom`          | Import first in `<dependencyManagement>` to lock Log4j2 globally                |
+| `ddf-common-distributed-lock`   | Layer on top for Redisson / Zookeeper distributed locks                         |
+| `ddf-common-ids-service`        | Layer on top for Snowflake / segment distributed ID generation                  |
 
 ---
 

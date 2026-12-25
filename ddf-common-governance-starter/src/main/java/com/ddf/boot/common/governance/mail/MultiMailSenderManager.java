@@ -99,8 +99,8 @@ public class MultiMailSenderManager {
     private void warnMissingSource(String appSource) {
         if (warnedSources.putIfAbsent(appSource, Boolean.TRUE) == null) {
             log.warn("未找到 appSource [{}] 对应的多邮件源配置，邮件通知将被跳过。"
-                    + "请检查 customizer.governance.multi-mail.sources 配置；"
-                    + "key 含点号时必须使用中括号写法，如 customizer.governance.multi-mail.sources.[app.web].host",
+                            + "请检查 customizer.governance.multi-mail.sources 配置；"
+                            + "key 含点号时必须使用中括号写法，如 customizer.governance.multi-mail.sources.[app.web].host",
                     appSource);
         }
     }

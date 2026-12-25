@@ -12,11 +12,11 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-mqtt-client` solves **"standardizing MQTT topic conventions and typed message payloads in business services"**.
 
-| Scenario                 | Typical Problem                                        | What This Module Provides                                                                            |
-|--------------------------|--------------------------------------------------------|------------------------------------------------------------------------------------------------------|
-| Standardized MQTT topics | Hard-coded string topics drift and collide easily      | `MqttTopicDefine` plus `Im2PointMqttTopic`, `ImChatRoomMqttTopic`, `Notice2PointMqttTopic`, `NoticeChatRoomMqttTopic` |
-| Typed message payloads   | Hand-building raw JSON strings is error-prone          | `MqttMessageRequest<T extends MessageBody>` and `AbstractMessageBody` / `TextMessageBody`            |
-| HTTP publish facade      | Triggering MQTT publish from internal HTTP services    | `MqttClientAutoConfiguration` imports `MqttClientController` (`POST /mqtt/client/publish`)           |
+| Scenario                 | Typical Problem                                     | What This Module Provides                                                                                             |
+|--------------------------|-----------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| Standardized MQTT topics | Hard-coded string topics drift and collide easily   | `MqttTopicDefine` plus `Im2PointMqttTopic`, `ImChatRoomMqttTopic`, `Notice2PointMqttTopic`, `NoticeChatRoomMqttTopic` |
+| Typed message payloads   | Hand-building raw JSON strings is error-prone       | `MqttMessageRequest<T extends MessageBody>` and `AbstractMessageBody` / `TextMessageBody`                             |
+| HTTP publish facade      | Triggering MQTT publish from internal HTTP services | `MqttClientAutoConfiguration` imports `MqttClientController` (`POST /mqtt/client/publish`)                            |
 
 ---
 
@@ -102,10 +102,10 @@ public ResponseData<MqttMessageResponse> sendPrivateText(String targetUserId, St
 
 ## 5. Interplay with Other Modules
 
-| Module            | How They Cooperate                                                               |
-|-------------------|----------------------------------------------------------------------------------|
-| `ddf-common-mqtt` | Provides `EmqConnectionProperties` and `MqttPublishClient`                       |
-| `ddf-common-core` | Supplies `BeanCopierUtils` and `JsonUtil`                                        |
+| Module            | How They Cooperate                                         |
+|-------------------|------------------------------------------------------------|
+| `ddf-common-mqtt` | Provides `EmqConnectionProperties` and `MqttPublishClient` |
+| `ddf-common-core` | Supplies `BeanCopierUtils` and `JsonUtil`                  |
 
 ---
 

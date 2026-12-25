@@ -85,9 +85,7 @@ public class IdsApiImpl implements IdsApi {
             throw new NoKeyException();
         }
         IDGen snowflake = requireSnowflake();
-        return new IdsMultiData()
-                .setSequenceId(get(idGenRegistry.get(key)))
-                .setSnowflakeId(get(snowflake.get(null)));
+        return new IdsMultiData().setSequenceId(get(idGenRegistry.get(key))).setSnowflakeId(get(snowflake.get(null)));
     }
 
     @Override
@@ -98,9 +96,8 @@ public class IdsApiImpl implements IdsApi {
         }
         IDGen snowflake = requireSnowflake();
         int count = requireValidNumber(number);
-        return new IdsMultiListData()
-                .setSequenceIds(idGenRegistry.list(key, count).getIdList())
-                .setSnowflakeIds(snowflake.list(null, count).getIdList());
+        return new IdsMultiListData().setSequenceIds(idGenRegistry.list(key, count).getIdList()).setSnowflakeIds(
+                snowflake.list(null, count).getIdList());
     }
 
     @Override

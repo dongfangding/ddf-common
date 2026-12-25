@@ -93,8 +93,8 @@ public class LarkAlarmChannel implements AlarmChannel {
     @Override
     public boolean isEnabled(AlarmScene scene, String routeKey) {
         LarkProperties.Properties p = resolveProperties(scene, routeKey);
-        return p != null && p.isEnabled() && StringUtils.isNotBlank(p.getWebhookUrl())
-                && StringUtils.isNotBlank(p.getSecret());
+        return p != null && p.isEnabled() && StringUtils.isNotBlank(p.getWebhookUrl()) && StringUtils.isNotBlank(
+                p.getSecret());
     }
 
     @Override
@@ -104,13 +104,12 @@ public class LarkAlarmChannel implements AlarmChannel {
         }
         AlarmScene scene = message.getScene() != null ? message.getScene() : AlarmScene.CODE_EXCEPTION;
         LarkProperties.Properties p = resolveProperties(scene, message.getRouteKey());
-        if (p == null || !p.isEnabled() || StringUtils.isBlank(p.getWebhookUrl())
-                || StringUtils.isBlank(p.getSecret())) {
+        if (p == null || !p.isEnabled() || StringUtils.isBlank(p.getWebhookUrl()) || StringUtils.isBlank(
+                p.getSecret())) {
             return;
         }
-        Map<String, Object> payload = message.isStructured()
-                ? buildInteractivePayload(p.getSecret(), message)
-                : buildPostPayload(p.getSecret(), message);
+        Map<String, Object> payload = message.isStructured() ? buildInteractivePayload(p.getSecret(), message) :
+                buildPostPayload(p.getSecret(), message);
         transport.send(p.getWebhookUrl(), payload);
     }
 
@@ -359,9 +358,8 @@ public class LarkAlarmChannel implements AlarmChannel {
             if (blockBytes + entryBytes > blockLimit) {
                 cardLimitReached = (blockBytes + entryBytes > cardRemaining);
                 overflowed = true;
-                int bodyBudget = cardLimitReached
-                        ? blockLimit
-                        : Math.max(0, blockLimit - Utf8ContentTruncator.utf8ByteLength(CARD_BLOCK_TRUNCATION_NOTICE));
+                int bodyBudget = cardLimitReached ? blockLimit : Math.max(0,
+                        blockLimit - Utf8ContentTruncator.utf8ByteLength(CARD_BLOCK_TRUNCATION_NOTICE));
                 if (blockBytes < bodyBudget) {
                     String cut = Utf8ContentTruncator.truncateByUtf8Bytes(entry, bodyBudget - blockBytes);
                     itemsMd.append(cut);
@@ -393,9 +391,8 @@ public class LarkAlarmChannel implements AlarmChannel {
             if (blockBytes + entryBytes > blockLimit) {
                 cardLimitReached = (blockBytes + entryBytes > cardRemaining);
                 overflowed = true;
-                int bodyBudget = cardLimitReached
-                        ? blockLimit
-                        : Math.max(0, blockLimit - Utf8ContentTruncator.utf8ByteLength(CARD_BLOCK_TRUNCATION_NOTICE));
+                int bodyBudget = cardLimitReached ? blockLimit : Math.max(0,
+                        blockLimit - Utf8ContentTruncator.utf8ByteLength(CARD_BLOCK_TRUNCATION_NOTICE));
                 if (blockBytes < bodyBudget) {
                     String cut = Utf8ContentTruncator.truncateByUtf8Bytes(entry, bodyBudget - blockBytes);
                     linesMd.append(cut);
@@ -484,6 +481,7 @@ public class LarkAlarmChannel implements AlarmChannel {
 
     private record BlockResult(String markdown, boolean cardLimitReached) {
     }
+
 
     private record FieldDivResult(Map<String, Object> div, boolean cardLimitReached) {
     }

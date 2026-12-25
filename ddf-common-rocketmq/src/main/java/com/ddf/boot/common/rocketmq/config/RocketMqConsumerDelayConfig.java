@@ -31,8 +31,8 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
  */
 @Slf4j
 @RequiredArgsConstructor
-public class RocketMqConsumerDelayConfig implements BeanPostProcessor, ApplicationListener<ApplicationReadyEvent>,
-        DisposableBean {
+public class RocketMqConsumerDelayConfig
+        implements BeanPostProcessor, ApplicationListener<ApplicationReadyEvent>, DisposableBean {
 
     /**
      * 消费者启动失败后的最大重试次数（不含首次尝试）
@@ -186,8 +186,7 @@ public class RocketMqConsumerDelayConfig implements BeanPostProcessor, Applicati
         }
         if (!remaining.isEmpty()) {
             log.error("RocketMQ 消费者启动最终失败（已重试 {} 次），以下消费组将停止工作，消息会持续堆积：{}",
-                    MAX_START_RETRY,
-                    remaining.stream().map(this::consumerGroup).toList());
+                    MAX_START_RETRY, remaining.stream().map(this::consumerGroup).toList());
         }
     }
 

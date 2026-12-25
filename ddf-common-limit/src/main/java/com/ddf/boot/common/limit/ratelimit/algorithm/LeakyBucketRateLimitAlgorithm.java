@@ -37,12 +37,8 @@ public class LeakyBucketRateLimitAlgorithm implements RateLimitAlgorithm {
     @Override
     public boolean tryAcquire(RateLimitContext context) {
         int windowSeconds = context.getWindowSeconds() > 0 ? context.getWindowSeconds() : 1;
-        LeakyBucketRateLimitRequest request = LeakyBucketRateLimitRequest.builder()
-                .key(context.getKey())
-                .rate(context.getRate())
-                .rateIntervalSeconds(windowSeconds)
-                .ignorePrefix(true)
-                .build();
+        LeakyBucketRateLimitRequest request = LeakyBucketRateLimitRequest.builder().key(context.getKey()).rate(
+                context.getRate()).rateIntervalSeconds(windowSeconds).ignorePrefix(true).build();
         return redisTemplateHelper.leakyBucketRateLimitAcquire(request);
     }
 }

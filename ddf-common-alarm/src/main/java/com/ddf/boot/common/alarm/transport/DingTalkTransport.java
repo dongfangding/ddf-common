@@ -50,7 +50,7 @@ public interface DingTalkTransport {
      * 发送钉钉机器人请求；失败时抛出 {@link AlarmSendException}。
      *
      * @param webhookUrl 已含 timestamp 与 sign 的完整请求地址
-     * @param request    钉钉机器人请求体
+     * @param request 钉钉机器人请求体
      */
     void send(String webhookUrl, OapiRobotSendRequest request);
 
@@ -91,19 +91,20 @@ public interface DingTalkTransport {
     /**
      * 校验钉钉机器人响应：显式要求 {@code errcode == 0}，避免非 JSON 响应导致 {@code errcode == null} 时被误判为成功。
      *
-     * @param rsp        钉钉响应对象
+     * @param rsp 钉钉响应对象
      * @param webhookUrl 原始 Webhook 地址（仅用于脱敏匹配）
-     * @param maskedUrl  脱敏后的 Webhook 地址
+     * @param maskedUrl 脱敏后的 Webhook 地址
      */
     static void validateResponse(OapiRobotSendResponse rsp, String webhookUrl, String maskedUrl) {
         if (rsp == null || !Long.valueOf(0L).equals(rsp.getErrcode())) {
             String errCode = rsp != null ? String.valueOf(rsp.getErrcode()) : "null";
-            String errMsg = rsp != null
-                    ? sanitizeErrorMessage(rsp.getErrmsg(), webhookUrl, maskedUrl) : "empty response";
-            String body = rsp != null
-                    ? truncateErrorBody(sanitizeErrorMessage(rsp.getBody(), webhookUrl, maskedUrl)) : "";
-            throw new AlarmSendException("钉钉机器人消息发送失败, url=" + maskedUrl
-                    + ", errcode=" + errCode + ", errmsg=" + errMsg + ", body=" + body);
+            String errMsg = rsp != null ? sanitizeErrorMessage(rsp.getErrmsg(), webhookUrl, maskedUrl) :
+                    "empty response";
+            String body = rsp != null ? truncateErrorBody(sanitizeErrorMessage(rsp.getBody(), webhookUrl, maskedUrl)) :
+                    "";
+            throw new AlarmSendException(
+                    "钉钉机器人消息发送失败, url=" + maskedUrl + ", errcode=" + errCode + ", errmsg=" + errMsg
+                            + ", body=" + body);
         }
     }
 
@@ -129,14 +130,14 @@ public interface DingTalkTransport {
      * 将传输异常包装为脱敏后的 {@link AlarmSendException}；若异常链包含敏感凭据则剥离原始 cause。
      *
      * @param webhookUrl 原始 Webhook 地址
-     * @param e          原始异常
+     * @param e 原始异常
      * @return 脱敏后的告警发送异常
      */
     static AlarmSendException wrapException(String webhookUrl, Exception e) {
         String maskedUrl = maskWebhookUrl(webhookUrl);
         String detail = truncateErrorBody(sanitizeErrorMessage(e.getMessage(), webhookUrl, maskedUrl));
-        String message = "钉钉机器人消息发送异常, url=" + maskedUrl
-                + (detail != null && !detail.isEmpty() ? ", cause=" + detail : "");
+        String message = "钉钉机器人消息发送异常, url=" + maskedUrl + (detail != null && !detail.isEmpty() ?
+                ", cause=" + detail : "");
         if (containsSensitiveInfo(e, webhookUrl)) {
             return new AlarmSendException(message);
         }

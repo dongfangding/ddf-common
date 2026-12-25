@@ -73,8 +73,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private final ObjectProvider<WebSocketHandlerListener> webSocketHandlerListenerProvider;
     private final ObjectProvider<WsSessionRegistry> sessionRegistryProvider;
 
-    public WebSocketConfig(WebSocketProperties webSocketProperties,
-            ObjectProvider<HandshakeAuth> handshakeAuthProvider,
+    public WebSocketConfig(WebSocketProperties webSocketProperties, ObjectProvider<HandshakeAuth> handshakeAuthProvider,
             ObjectProvider<HandlerMessageService> handlerMessageServiceProvider,
             ObjectProvider<WebSocketHandlerListener> webSocketHandlerListenerProvider,
             ObjectProvider<WsSessionRegistry> sessionRegistryProvider) {
@@ -99,8 +98,9 @@ public class WebSocketConfig implements WebSocketConfigurer {
                     webSocketProperties.getHandshakeInterceptors().toArray(new HandshakeInterceptor[0]));
         } else {
             List<HandshakeAuth> handshakeAuthList = handshakeAuthProvider.orderedStream().toList();
-            registration.addInterceptors(new DefaultHandshakeInterceptor(webSocketProperties, handshakeAuthList,
-                    sessionRegistry, DateUtils.CLOCK));
+            registration.addInterceptors(
+                    new DefaultHandshakeInterceptor(webSocketProperties, handshakeAuthList, sessionRegistry,
+                            DateUtils.CLOCK));
         }
     }
 
@@ -131,17 +131,16 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     @Bean
     @ConditionalOnMissingBean
-    public WsSessionRegistry wsSessionRegistry(WebSocketProperties webSocketProperties,
-            Environment environment, StringRedisTemplate stringRedisTemplate,
-            Map<String, EncryptProcessor> encryptProcessors, ListableBeanFactory beanFactory,
-            Map<String, DistributedLock> distributedLockMap) {
+    public WsSessionRegistry wsSessionRegistry(WebSocketProperties webSocketProperties, Environment environment,
+            StringRedisTemplate stringRedisTemplate, Map<String, EncryptProcessor> encryptProcessors,
+            ListableBeanFactory beanFactory, Map<String, DistributedLock> distributedLockMap) {
         return new WsSessionRegistry(webSocketProperties, environment, stringRedisTemplate,
                 expandEncryptProcessorAliases(encryptProcessors, beanFactory),
                 resolveDistributedLock(distributedLockMap), DateUtils.CLOCK);
     }
 
-    static Map<String, EncryptProcessor> expandEncryptProcessorAliases(
-            Map<String, EncryptProcessor> encryptProcessors, @Nullable ListableBeanFactory beanFactory) {
+    static Map<String, EncryptProcessor> expandEncryptProcessorAliases(Map<String, EncryptProcessor> encryptProcessors,
+            @Nullable ListableBeanFactory beanFactory) {
         if (encryptProcessors == null || encryptProcessors.isEmpty()) {
             return Map.of();
         }
@@ -169,11 +168,9 @@ public class WebSocketConfig implements WebSocketConfigurer {
         if (preferred != null) {
             return preferred;
         }
-        return distributedLockMap.entrySet().stream()
-                .filter(entry -> entry.getKey() != null && entry.getValue() != null)
-                .min(Map.Entry.comparingByKey())
-                .map(Map.Entry::getValue)
-                .orElse(null);
+        return distributedLockMap.entrySet().stream().filter(
+                entry -> entry.getKey() != null && entry.getValue() != null).min(Map.Entry.comparingByKey()).map(
+                Map.Entry::getValue).orElse(null);
     }
 
     @Bean
@@ -214,8 +211,8 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     @Bean
     @ConditionalOnMissingBean
-    public WsMessageService wsMessageService(StringRedisTemplate stringRedisTemplate,
-            Environment environment, @Qualifier("batchCmdExecutor") ThreadPoolTaskExecutor batchCmdExecutor,
+    public WsMessageService wsMessageService(StringRedisTemplate stringRedisTemplate, Environment environment,
+            @Qualifier("batchCmdExecutor") ThreadPoolTaskExecutor batchCmdExecutor,
             ChannelTransferService channelTransferService, List<WsMessageFilter> wsMessageFilters,
             WsSessionRegistry wsSessionRegistry, PendingRequestTracker pendingRequestTracker) {
         return new WsMessageServiceImpl(Optional.of(channelTransferService), stringRedisTemplate, environment,

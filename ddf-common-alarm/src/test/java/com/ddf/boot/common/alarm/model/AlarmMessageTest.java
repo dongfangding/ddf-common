@@ -29,13 +29,9 @@ class AlarmMessageTest {
 
     @Test
     void structuredMessageShouldFlagStructuredAndPreserveSections() {
-        AlarmMessage message = AlarmMessage.builder()
-                .title("分表巡检")
-                .scene(AlarmScene.BIZ_RESOURCE)
-                .level(AlarmLevel.WARNING)
-                .overview(List.of(AlarmMessage.Field.of("数据库", "biz")))
-                .sections(List.of(AlarmMessage.Section.ofItems("缺失表", List.of("t_202609"))))
-                .build();
+        AlarmMessage message = AlarmMessage.builder().title("分表巡检").scene(AlarmScene.BIZ_RESOURCE).level(
+                AlarmLevel.WARNING).overview(List.of(AlarmMessage.Field.of("数据库", "biz"))).sections(
+                List.of(AlarmMessage.Section.ofItems("缺失表", List.of("t_202609")))).build();
 
         assertThat(message.isStructured()).isTrue();
         assertThat(message.getScene()).isEqualTo(AlarmScene.BIZ_RESOURCE);
@@ -62,15 +58,17 @@ class AlarmMessageTest {
         assertThat(section.getFieldRows()).hasSize(1);
         assertThat(section.getFieldRows().get(0)).containsExactly(AlarmMessage.Field.of("k", "v"));
         assertThatThrownBy(() -> section.getItems().add("x")).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> section.getFieldRows().add(List.of())).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> section.getFieldRows().get(0).add(AlarmMessage.Field.of("a", "b")))
-                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> section.getFieldRows().add(List.of())).isInstanceOf(
+                UnsupportedOperationException.class);
+        assertThatThrownBy(() -> section.getFieldRows().get(0).add(AlarmMessage.Field.of("a", "b"))).isInstanceOf(
+                UnsupportedOperationException.class);
     }
 
     @Test
     void builderShouldDefensiveCopyFilterNullsAndDefaultNullSceneOrLevel() {
         List<String> mutableLines = new ArrayList<>(Arrays.asList("l1", null, "l2"));
-        List<AlarmMessage.Field> mutableOverview = new ArrayList<>(Arrays.asList(null, AlarmMessage.Field.of("db", "biz")));
+        List<AlarmMessage.Field> mutableOverview = new ArrayList<>(
+                Arrays.asList(null, AlarmMessage.Field.of("db", "biz")));
         List<AlarmMessage.Section> mutableSections = new ArrayList<>(
                 Arrays.asList(null, AlarmMessage.Section.ofItems("s1", Arrays.asList("a", null))));
 
@@ -94,10 +92,10 @@ class AlarmMessageTest {
         assertThat(message.getSections()).hasSize(1);
         assertThat(message.getSections().get(0).getItems()).containsExactly("a");
         assertThatThrownBy(() -> message.getLines().add("x")).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> message.getOverview().add(AlarmMessage.Field.of("a", "b")))
-                .isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> message.getSections().add(AlarmMessage.Section.heading("h")))
-                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> message.getOverview().add(AlarmMessage.Field.of("a", "b"))).isInstanceOf(
+                UnsupportedOperationException.class);
+        assertThatThrownBy(() -> message.getSections().add(AlarmMessage.Section.heading("h"))).isInstanceOf(
+                UnsupportedOperationException.class);
 
         AlarmMessage fromOfWithNulls = AlarmMessage.of("含空行", Arrays.asList("x", null, "y"));
         assertThat(fromOfWithNulls.getLines()).containsExactly("x", "y");

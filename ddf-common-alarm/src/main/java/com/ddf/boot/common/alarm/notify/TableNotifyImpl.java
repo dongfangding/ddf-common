@@ -87,8 +87,7 @@ public class TableNotifyImpl implements TableNotify {
 
     AlarmMessage buildNotExistMessage(TableNotExistNotifyInfo info) {
         List<String> tables = info.getNextMonthNotExistTables();
-        List<AlarmMessage.Field> overview = List.of(
-                AlarmMessage.Field.of("数据库", info.getDatabase()),
+        List<AlarmMessage.Field> overview = List.of(AlarmMessage.Field.of("数据库", info.getDatabase()),
                 AlarmMessage.Field.of("所属连接", compactUrl(info.getUrl())),
                 AlarmMessage.Field.of("下月待检查表", tables.size() + " 个"));
         List<AlarmMessage.Section> sections = List.of(
@@ -106,16 +105,14 @@ public class TableNotifyImpl implements TableNotify {
 
     AlarmMessage buildAutoCreateMessage(TableAutoCreateNotifyInfo info) {
         boolean success = StringUtils.isBlank(info.getErrorMsg());
-        List<AlarmMessage.Field> overview = List.of(
-                AlarmMessage.Field.of("数据库", info.getDatabase()),
+        List<AlarmMessage.Field> overview = List.of(AlarmMessage.Field.of("数据库", info.getDatabase()),
                 AlarmMessage.Field.of("所属连接", compactUrl(info.getUrl())),
                 AlarmMessage.Field.of("当月表名", info.getCurrentMonthTableName()),
                 AlarmMessage.Field.of("下月表名", info.getNextMonthTableName()));
-        String resultDetail = success
-                ? "创建成功" + (StringUtils.isNotBlank(info.getShowCreateTableSql()) ? " · " + info.getShowCreateTableSql() : "")
-                : "创建失败: " + info.getErrorMsg();
-        List<AlarmMessage.Section> sections = List.of(
-                AlarmMessage.Section.ofItems("预建表语句", List.of(StringUtils.defaultString(info.getCreateTableSql()))),
+        String resultDetail = success ? "创建成功" + (StringUtils.isNotBlank(info.getShowCreateTableSql()) ?
+                " · " + info.getShowCreateTableSql() : "") : "创建失败: " + info.getErrorMsg();
+        List<AlarmMessage.Section> sections = List.of(AlarmMessage.Section.ofItems("预建表语句",
+                        List.of(StringUtils.defaultString(info.getCreateTableSql()))),
                 AlarmMessage.Section.ofItems("建表结果", List.of(resultDetail)));
         return AlarmMessage.builder()
                 .title("自动创建表结构")
@@ -130,8 +127,7 @@ public class TableNotifyImpl implements TableNotify {
 
     AlarmMessage buildSchemaMismatchMessage(List<TableSchemaMismatchNotifyInfo> infos) {
         TableSchemaMismatchNotifyInfo first = infos.get(0);
-        List<AlarmMessage.Field> overview = List.of(
-                AlarmMessage.Field.of("数据库", first.getDatabase()),
+        List<AlarmMessage.Field> overview = List.of(AlarmMessage.Field.of("数据库", first.getDatabase()),
                 AlarmMessage.Field.of("连接", compactUrl(first.getUrl())),
                 AlarmMessage.Field.of("差异表数量", String.valueOf(infos.size())));
 
@@ -141,8 +137,7 @@ public class TableNotifyImpl implements TableNotify {
             if (shownTables >= MAX_TABLES_PER_NOTIFICATION) {
                 break;
             }
-            sections.add(AlarmMessage.Section.heading(
-                    info.getLeftTableName() + " → " + info.getRightTableName()));
+            sections.add(AlarmMessage.Section.heading(info.getLeftTableName() + " → " + info.getRightTableName()));
             appendDifferenceSections(sections, info.getDifference());
             shownTables++;
         }
@@ -182,8 +177,7 @@ public class TableNotifyImpl implements TableNotify {
         int limit = Math.min(MAX_COLUMNS_PER_CATEGORY, columns.size());
         for (int i = 0; i < limit; i++) {
             TableColumnDefinition col = columns.get(i);
-            rows.add(List.of(
-                    AlarmMessage.Field.of("字段", col.getName()),
+            rows.add(List.of(AlarmMessage.Field.of("字段", col.getName()),
                     AlarmMessage.Field.of("定义", col.summary())));
         }
         sections.add(AlarmMessage.Section.ofFieldRows(title, rows));
@@ -198,8 +192,7 @@ public class TableNotifyImpl implements TableNotify {
         int limit = Math.min(MAX_COLUMNS_PER_CATEGORY, columns.size());
         for (int i = 0; i < limit; i++) {
             TableColumnDifference col = columns.get(i);
-            rows.add(List.of(
-                    AlarmMessage.Field.of("字段", col.getName()),
+            rows.add(List.of(AlarmMessage.Field.of("字段", col.getName()),
                     AlarmMessage.Field.of("左侧定义", col.getCurrentDefinition().summary()),
                     AlarmMessage.Field.of("右侧定义", col.getNextDefinition().summary())));
         }

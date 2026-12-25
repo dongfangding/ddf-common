@@ -62,22 +62,22 @@ After importing, child modules or business projects can use dependencies without
 
 All versions in the BOM are centrally managed in `<properties>`:
 
-| Property              | Current version           | Description                  |
-|-----------------------|---------------------------|------------------------------|
+| Property              | Current version              | Description                  |
+|-----------------------|------------------------------|------------------------------|
 | `spring-boot.version` | `3.5.16`                     | Spring Boot base version     |
 | `revision`            | `boot3.5.16-2026.2-SNAPSHOT` | ddf-common global version    |
-| `java.version`        | `17`                      | JDK version                  |
-| `mysql.version`       | `9.1.0`                   | MySQL driver                 |
-| `druid.version`       | `1.2.27`                  | Druid connection pool        |
-| `redisson.version`    | `3.52.0`                  | Redisson                     |
-| `mybatis.version`     | `3.0.4`                   | MyBatis Spring Boot Starter  |
-| `jwt.version`         | `0.12.6`                  | JJWT                         |
-| `hutool.version`      | `5.8.42`                  | Hutool                       |
-| `curator.version`     | `5.3.0`                   | Curator (Zookeeper)          |
-| `rocketmq.version`    | `2.3.3`                   | RocketMQ Spring Boot Starter |
-| `fastjson2.version`   | `2.0.58`                  | Fastjson2                    |
-| `guava.version`       | `33.4.8-jre`              | Guava                        |
-| `xxl-job-version`     | `3.3.0`                   | XXL-Job                      |
+| `java.version`        | `17`                         | JDK version                  |
+| `mysql.version`       | `9.1.0`                      | MySQL driver                 |
+| `druid.version`       | `1.2.27`                     | Druid connection pool        |
+| `redisson.version`    | `3.52.0`                     | Redisson                     |
+| `mybatis.version`     | `3.0.4`                      | MyBatis Spring Boot Starter  |
+| `jwt.version`         | `0.12.6`                     | JJWT                         |
+| `hutool.version`      | `5.8.42`                     | Hutool                       |
+| `curator.version`     | `5.3.0`                      | Curator (Zookeeper)          |
+| `rocketmq.version`    | `2.3.3`                      | RocketMQ Spring Boot Starter |
+| `fastjson2.version`   | `2.0.58`                     | Fastjson2                    |
+| `guava.version`       | `33.4.8-jre`                 | Guava                        |
+| `xxl-job-version`     | `3.3.0`                      | XXL-Job                      |
 
 ### 3.2 Dependency management scope
 

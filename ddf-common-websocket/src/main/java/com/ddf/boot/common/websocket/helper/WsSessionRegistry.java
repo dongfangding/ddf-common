@@ -50,48 +50,29 @@ public class WsSessionRegistry {
     private static final int NODE_SESSION_SCAN_COUNT = 200;
     private static final Pattern ZK_DISALLOWED_CHARS = Pattern.compile("[\\u0000-\\u001F\\u007F-\\u009F]");
     private static final DefaultRedisScript<Long> CONDITIONAL_ACTIVE_HSET_SCRIPT = new DefaultRedisScript<>(
-            "local v = redis.call('HGET', KEYS[1], ARGV[1]); "
-                    + "local newTime = tonumber(ARGV[3]); "
-                    + "if newTime == nil then return 0 end; "
-                    + "if not v then "
-                    + "redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]); return 1 "
-                    + "end; "
-                    + "local ok, obj = pcall(cjson.decode, v); "
-                    + "if not ok or type(obj) ~= 'table' then "
-                    + "redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]); return 1 "
-                    + "end; "
+            "local v = redis.call('HGET', KEYS[1], ARGV[1]); " + "local newTime = tonumber(ARGV[3]); "
+                    + "if newTime == nil then return 0 end; " + "if not v then "
+                    + "redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]); return 1 " + "end; "
+                    + "local ok, obj = pcall(cjson.decode, v); " + "if not ok or type(obj) ~= 'table' then "
+                    + "redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]); return 1 " + "end; "
                     + "local oldTime = tonumber(obj['statusChangeTime']); "
                     + "if oldTime == nil or oldTime <= newTime then "
-                    + "redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]); return 1 "
-                    + "end; "
-                    + "return 0",
-            Long.class);
+                    + "redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]); return 1 " + "end; " + "return 0", Long.class);
     private static final DefaultRedisScript<Long> CONDITIONAL_HDEL_SCRIPT = new DefaultRedisScript<>(
-            "local v = redis.call('HGET', KEYS[1], ARGV[1]); "
-                    + "if not v then return 0 end; "
+            "local v = redis.call('HGET', KEYS[1], ARGV[1]); " + "if not v then return 0 end; "
                     + "local ok, obj = pcall(cjson.decode, v); "
-                    + "if not ok or type(obj) ~= 'table' then return 0 end; "
-                    + "local maxTime = tonumber(ARGV[3]); "
-                    + "if maxTime == nil then return 0 end; "
-                    + "if obj['serverAddress'] == ARGV[2] "
+                    + "if not ok or type(obj) ~= 'table' then return 0 end; " + "local maxTime = tonumber(ARGV[3]); "
+                    + "if maxTime == nil then return 0 end; " + "if obj['serverAddress'] == ARGV[2] "
                     + "and (tonumber(obj['statusChangeTime']) or 0) <= maxTime then "
-                    + "return redis.call('HDEL', KEYS[1], ARGV[1]) "
-                    + "end; "
-                    + "return 0",
-            Long.class);
+                    + "return redis.call('HDEL', KEYS[1], ARGV[1]) " + "end; " + "return 0", Long.class);
     private static final DefaultRedisScript<Long> CONDITIONAL_OFFLINE_HDEL_SCRIPT = new DefaultRedisScript<>(
-            "local v = redis.call('HGET', KEYS[1], ARGV[1]); "
-                    + "if not v then return 0 end; "
+            "local v = redis.call('HGET', KEYS[1], ARGV[1]); " + "if not v then return 0 end; "
                     + "local ok, obj = pcall(cjson.decode, v); "
-                    + "if not ok or type(obj) ~= 'table' then return 0 end; "
-                    + "local maxTime = tonumber(ARGV[3]); "
+                    + "if not ok or type(obj) ~= 'table' then return 0 end; " + "local maxTime = tonumber(ARGV[3]); "
                     + "local actualTime = tonumber(obj['statusChangeTime']); "
                     + "if obj['serverAddress'] == ARGV[2] and actualTime ~= nil and maxTime ~= nil "
-                    + "and actualTime <= maxTime then "
-                    + "return redis.call('HDEL', KEYS[1], ARGV[1]) "
-                    + "end; "
-                    + "return 0",
-            Long.class);
+                    + "and actualTime <= maxTime then " + "return redis.call('HDEL', KEYS[1], ARGV[1]) " + "end; "
+                    + "return 0", Long.class);
 
     private final WebSocketProperties webSocketProperties;
     private final Environment environment;
@@ -137,10 +118,8 @@ public class WsSessionRegistry {
             return false;
         }
         WebSocketSessionWrapper wrapper = sessionMap.get(authPrincipal);
-        return wrapper != null
-                && WebSocketSessionWrapper.STATUS_ON_LINE.equals(wrapper.getStatus())
-                && wrapper.getWebSocketSession() != null
-                && wrapper.getWebSocketSession().isOpen();
+        return wrapper != null && WebSocketSessionWrapper.STATUS_ON_LINE.equals(wrapper.getStatus())
+                && wrapper.getWebSocketSession() != null && wrapper.getWebSocketSession().isOpen();
     }
 
     /**
@@ -170,8 +149,8 @@ public class WsSessionRegistry {
             String clientAddress = clientIpAttr == null ? null : clientIpAttr.toString();
             WebSocketSessionWrapper wrapper = new WebSocketSessionWrapper(authPrincipal,
                     new ConcurrentWebSocketSessionDecorator(webSocketSession, webSocketProperties.getSendTimeLimit(),
-                            webSocketProperties.getBufferSizeLimit()),
-                    WebSocketSessionWrapper.STATUS_ON_LINE, false, clock.millis(), serverAddress, clientAddress);
+                            webSocketProperties.getBufferSizeLimit()), WebSocketSessionWrapper.STATUS_ON_LINE, false,
+                    clock.millis(), serverAddress, clientAddress);
 
             String redisKey = monitorRedisKey();
             String hashKey = principalHashKey(authPrincipal);
@@ -214,8 +193,8 @@ public class WsSessionRegistry {
         // 避免重连后旧连接的延迟下线事件误覆盖新连接
         if (wrapper != null && wrapper.getWebSocketSession() != null
                 && wrapper.getWebSocketSession().getDelegate() == webSocketSession) {
-            long sessionOnlineTime = wrapper.getOnlineTime() > 0
-                    ? wrapper.getOnlineTime() : wrapper.getStatusChangeTime();
+            long sessionOnlineTime =
+                    wrapper.getOnlineTime() > 0 ? wrapper.getOnlineTime() : wrapper.getStatusChangeTime();
             wrapper.setStatus(status);
             wrapper.setStatusChangeTime(clock.millis());
             wrapper.setSync(false);
@@ -314,7 +293,8 @@ public class WsSessionRegistry {
                             keysToDelete.put(String.valueOf(entry.getKey()), wrapper.getAuthPrincipal());
                         }
                     } catch (Exception e) {
-                        log.warn("清理节点[{}]在线会话时跳过损坏记录, hashKey={}", targetServerAddress, entry.getKey(), e);
+                        log.warn("清理节点[{}]在线会话时跳过损坏记录, hashKey={}", targetServerAddress, entry.getKey(),
+                                e);
                     }
                 }
             }
@@ -367,9 +347,9 @@ public class WsSessionRegistry {
                 throw new IllegalStateException("加密处理器返回空密文，无法发送消息");
             }
             outboundMessage = new TextMessage(cipherText);
-            log.info("向[{}-{}-{}]发送加密数据，requestId={}, cmd={}, cipherLength={}",
-                    authPrincipal.getLoginType(), authPrincipal.getAccessKeyId(), authPrincipal.getAuthCode(),
-                    message.getRequestId(), message.getCmd(), cipherText.length());
+            log.info("向[{}-{}-{}]发送加密数据，requestId={}, cmd={}, cipherLength={}", authPrincipal.getLoginType(),
+                    authPrincipal.getAccessKeyId(), authPrincipal.getAuthCode(), message.getRequestId(),
+                    message.getCmd(), cipherText.length());
         } else {
             outboundMessage = Message.wrapper(message);
             log.info("向[{}-{}-{}]发送数据：{}", authPrincipal.getLoginType(), authPrincipal.getAccessKeyId(),
@@ -422,8 +402,8 @@ public class WsSessionRegistry {
      * 生成主体在 Redis 集群在线表中的统一 hashKey
      */
     public static String principalHashKey(AuthPrincipal authPrincipal) {
-        return MessageFormat.format(CacheKeyEnum.AUTH_PRINCIPAL_MONITOR.getTemplate(),
-                authPrincipal.getLoginType(), authPrincipal.getAccessKeyId(), authPrincipal.getAuthCode());
+        return MessageFormat.format(CacheKeyEnum.AUTH_PRINCIPAL_MONITOR.getTemplate(), authPrincipal.getLoginType(),
+                authPrincipal.getAccessKeyId(), authPrincipal.getAuthCode());
     }
 
     private static String monitorRedisKey() {

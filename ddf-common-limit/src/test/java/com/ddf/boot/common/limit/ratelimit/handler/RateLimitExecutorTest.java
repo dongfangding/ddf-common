@@ -12,7 +12,6 @@ import com.ddf.boot.common.limit.ratelimit.annotation.RateLimit;
 import com.ddf.boot.common.limit.ratelimit.config.RateLimitProperties;
 import com.ddf.boot.common.limit.ratelimit.event.RateLimitTriggeredEvent;
 import com.ddf.boot.common.limit.ratelimit.extra.RateLimitPropertiesCollect;
-import com.ddf.boot.common.limit.ratelimit.keygenerator.RateLimitKeyGenerator;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -60,17 +59,14 @@ class RateLimitExecutorTest {
                 return 25;
             }
         };
-        @SuppressWarnings("unchecked")
-        ObjectProvider<RateLimitPropertiesCollect> provider = mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked") ObjectProvider<RateLimitPropertiesCollect> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(collect);
 
         List<RateLimitContext> captured = new ArrayList<>();
-        RateLimitExecutor executor = new RateLimitExecutor(
-                singleton,
-                provider,
+        RateLimitExecutor executor = new RateLimitExecutor(singleton, provider,
                 Map.of("cloudKey", (jp, ann, props) -> "k:" + props.getMax()),
-                Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, captured, true)),
-                null);
+                Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, captured, true)), null);
 
         Method method = DemoEndpoint.class.getDeclaredMethod("fallbackToGlobal");
         JoinPoint jp = mockJoinPoint(method);
@@ -95,16 +91,14 @@ class RateLimitExecutorTest {
 
         List<RateLimitContext> slidingCaptured = new ArrayList<>();
         List<RateLimitContext> leakyCaptured = new ArrayList<>();
-        RateLimitExecutor executor = new RateLimitExecutor(
-                props,
-                null,
-                Map.of("k1", (jp, ann, p) -> "key:" + ann.algorithm()),
-                Map.of(
-                        TokenBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true),
-                        SlidingWindowRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, slidingCaptured, true, (max, rate) -> max <= 0),
-                        LeakyBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(LeakyBucketRateLimitAlgorithm.ALGORITHM, leakyCaptured, true, (max, rate) -> rate <= 0)
-                ),
-                null);
+        RateLimitExecutor executor = new RateLimitExecutor(props, null,
+                Map.of("k1", (jp, ann, p) -> "key:" + ann.algorithm()), Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM,
+                recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true),
+                SlidingWindowRateLimitAlgorithm.ALGORITHM,
+                recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, slidingCaptured, true,
+                        (max, rate) -> max <= 0), LeakyBucketRateLimitAlgorithm.ALGORITHM,
+                recordingAlgorithm(LeakyBucketRateLimitAlgorithm.ALGORITHM, leakyCaptured, true,
+                        (max, rate) -> rate <= 0)), null);
 
         Method method = DemoEndpoint.class.getDeclaredMethod("multiRules");
         JoinPoint jp = mockJoinPoint(method);
@@ -130,12 +124,9 @@ class RateLimitExecutorTest {
         props.setRate(5);
 
         List<Object> events = new ArrayList<>();
-        RateLimitExecutor executor = new RateLimitExecutor(
-                props,
-                null,
-                Map.of("k1", (jp, ann, p) -> "app:order:submit"),
-                Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), false)),
-                events::add);
+        RateLimitExecutor executor = new RateLimitExecutor(props, null,
+                Map.of("k1", (jp, ann, p) -> "app:order:submit"), Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM,
+                recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), false)), events::add);
 
         Method method = DemoEndpoint.class.getDeclaredMethod("conditionalLimit", boolean.class);
         RateLimit rule = method.getAnnotation(RateLimit.class);
@@ -145,10 +136,9 @@ class RateLimitExecutorTest {
         assertThat(events).isEmpty();
 
         // vip=false 时触发限流并发布事件
-        assertThatThrownBy(() -> executor.execute(mockJoinPoint(method, false), DemoEndpoint.class, method, List.of(rule)))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(LimitExceptionCode.RATE_LIMIT.getCode());
+        assertThatThrownBy(() -> executor.execute(mockJoinPoint(method, false), DemoEndpoint.class, method,
+                List.of(rule))).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                LimitExceptionCode.RATE_LIMIT.getCode());
 
         assertThat(events).hasSize(1);
         RateLimitTriggeredEvent event = (RateLimitTriggeredEvent) events.get(0);
@@ -166,16 +156,15 @@ class RateLimitExecutorTest {
         List<RateLimitContext> tokenCaptured = new ArrayList<>();
         List<RateLimitContext> slidingCaptured = new ArrayList<>();
         List<RateLimitContext> leakyCaptured = new ArrayList<>();
-        RateLimitExecutor executor = new RateLimitExecutor(
-                props,
-                null,
+        RateLimitExecutor executor = new RateLimitExecutor(props, null,
                 Map.of("sharedKey", (jp, ann, p) -> "app:rate_limit:DemoEndpoint:combinedLimit"),
-                Map.of(
-                        TokenBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, tokenCaptured, true),
-                        SlidingWindowRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, slidingCaptured, true, (max, rate) -> max <= 0),
-                        LeakyBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(LeakyBucketRateLimitAlgorithm.ALGORITHM, leakyCaptured, true, (max, rate) -> rate <= 0)
-                ),
-                null);
+                Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, tokenCaptured, true),
+                        SlidingWindowRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, slidingCaptured, true,
+                                (max, rate) -> max <= 0), LeakyBucketRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(LeakyBucketRateLimitAlgorithm.ALGORITHM, leakyCaptured, true,
+                                (max, rate) -> rate <= 0)), null);
 
         Method method = DemoEndpoint.class.getDeclaredMethod("combinedLimit");
         JoinPoint jp = mockJoinPoint(method);
@@ -204,29 +193,24 @@ class RateLimitExecutorTest {
         props.setMax(10);
         props.setRate(5);
 
-        RateLimitExecutor executor = new RateLimitExecutor(
-                props,
-                null,
-                Map.of("k1", (jp, ann, p) -> "app:neg"),
-                Map.of(
-                        TokenBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true),
-                        SlidingWindowRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true, (max, rate) -> max <= 0)
-                ),
-                null);
+        RateLimitExecutor executor = new RateLimitExecutor(props, null, Map.of("k1", (jp, ann, p) -> "app:neg"),
+                Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true),
+                        SlidingWindowRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true,
+                                (max, rate) -> max <= 0)), null);
 
         Method negativeMaxMethod = DemoEndpoint.class.getDeclaredMethod("negativeMaxSlidingWindow");
-        assertThatThrownBy(() -> executor.execute(
-                mockJoinPoint(negativeMaxMethod), DemoEndpoint.class, negativeMaxMethod,
-                List.of(negativeMaxMethod.getAnnotation(RateLimit.class))))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("负数");
+        assertThatThrownBy(
+                () -> executor.execute(mockJoinPoint(negativeMaxMethod), DemoEndpoint.class, negativeMaxMethod,
+                        List.of(negativeMaxMethod.getAnnotation(RateLimit.class)))).isInstanceOf(
+                IllegalArgumentException.class).hasMessageContaining("负数");
 
         Method negativeRateMethod = DemoEndpoint.class.getDeclaredMethod("negativeRateTokenBucket");
-        assertThatThrownBy(() -> executor.execute(
-                mockJoinPoint(negativeRateMethod), DemoEndpoint.class, negativeRateMethod,
-                List.of(negativeRateMethod.getAnnotation(RateLimit.class))))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("负数");
+        assertThatThrownBy(
+                () -> executor.execute(mockJoinPoint(negativeRateMethod), DemoEndpoint.class, negativeRateMethod,
+                        List.of(negativeRateMethod.getAnnotation(RateLimit.class)))).isInstanceOf(
+                IllegalArgumentException.class).hasMessageContaining("负数");
     }
 
     @Test
@@ -236,17 +220,13 @@ class RateLimitExecutorTest {
         props.setMax(0);
         props.setRate(0);
 
-        RateLimitExecutor executor = new RateLimitExecutor(
-                props,
-                null,
-                Map.of("k1", (jp, ann, p) -> "app:typo"),
-                Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true)),
-                null);
+        RateLimitExecutor executor = new RateLimitExecutor(props, null, Map.of("k1", (jp, ann, p) -> "app:typo"),
+                Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true)), null);
 
         Method method = DemoEndpoint.class.getDeclaredMethod("typoAlgorithmWithZeroLimits");
-        assertThatThrownBy(() -> executor.execute(
-                mockJoinPoint(method), DemoEndpoint.class, method, List.of(method.getAnnotation(RateLimit.class))))
-                .isInstanceOf(NoSuchBeanDefinitionException.class)
+        assertThatThrownBy(() -> executor.execute(mockJoinPoint(method), DemoEndpoint.class, method,
+                List.of(method.getAnnotation(RateLimit.class)))).isInstanceOf(NoSuchBeanDefinitionException.class)
                 .hasMessageContaining("slidingWindw");
     }
 
@@ -259,16 +239,14 @@ class RateLimitExecutorTest {
 
         List<RateLimitContext> customCaptured = new ArrayList<>();
         // 自定义算法仅按 windowSeconds 限流，即使 max=0 且 rate=0 也不跳过
-        RateLimitAlgorithm alwaysActiveCustom = recordingAlgorithm("customWindow", customCaptured, true, (max, rate) -> false);
-        RateLimitExecutor executor = new RateLimitExecutor(
-                props,
-                null,
-                Map.of("k1", (jp, ann, p) -> "app:custom"),
-                Map.of("customWindow", alwaysActiveCustom),
-                null);
+        RateLimitAlgorithm alwaysActiveCustom = recordingAlgorithm("customWindow", customCaptured, true,
+                (max, rate) -> false);
+        RateLimitExecutor executor = new RateLimitExecutor(props, null, Map.of("k1", (jp, ann, p) -> "app:custom"),
+                Map.of("customWindow", alwaysActiveCustom), null);
 
         Method method = DemoEndpoint.class.getDeclaredMethod("customAlgorithmWithZeroMaxAndRate");
-        executor.execute(mockJoinPoint(method), DemoEndpoint.class, method, List.of(method.getAnnotation(RateLimit.class)));
+        executor.execute(mockJoinPoint(method), DemoEndpoint.class, method,
+                List.of(method.getAnnotation(RateLimit.class)));
 
         assertThat(customCaptured).hasSize(1);
         assertThat(customCaptured.get(0).getKey()).isEqualTo("app:custom:customWindow:15s");
@@ -285,16 +263,13 @@ class RateLimitExecutorTest {
         Method method = DemoEndpoint.class.getDeclaredMethod("fallbackToGlobal");
         List<RateLimit> rules = List.of(method.getAnnotation(RateLimit.class));
 
-        for (String blankKey : new String[]{null, "", "   "}) {
-            RateLimitExecutor executor = new RateLimitExecutor(
-                    props,
-                    null,
-                    Map.of("blankKey", (jp, ann, p) -> blankKey),
-                    Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true)),
-                    null);
-            assertThatThrownBy(() -> executor.execute(mockJoinPoint(method), DemoEndpoint.class, method, rules))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("Key 不能为空");
+        for (String blankKey : new String[] {null, "", "   "}) {
+            RateLimitExecutor executor = new RateLimitExecutor(props, null,
+                    Map.of("blankKey", (jp, ann, p) -> blankKey), Map.of(TokenBucketRateLimitAlgorithm.ALGORITHM,
+                    recordingAlgorithm(TokenBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true)), null);
+            assertThatThrownBy(
+                    () -> executor.execute(mockJoinPoint(method), DemoEndpoint.class, method, rules)).isInstanceOf(
+                    IllegalArgumentException.class).hasMessageContaining("Key 不能为空");
         }
     }
 
@@ -305,29 +280,23 @@ class RateLimitExecutorTest {
         props.setMax(10);
         props.setRate(5);
 
-        RateLimitExecutor executor = new RateLimitExecutor(
-                props,
-                null,
-                Map.of("k1", (jp, ann, p) -> "app:win"),
-                Map.of(
-                        SlidingWindowRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true, (max, rate) -> max <= 0),
-                        LeakyBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(LeakyBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true, (max, rate) -> rate <= 0)
-                ),
-                null);
+        RateLimitExecutor executor = new RateLimitExecutor(props, null, Map.of("k1", (jp, ann, p) -> "app:win"),
+                Map.of(SlidingWindowRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true,
+                                (max, rate) -> max <= 0), LeakyBucketRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(LeakyBucketRateLimitAlgorithm.ALGORITHM, new ArrayList<>(), true,
+                                (max, rate) -> rate <= 0)), null);
 
         Method zeroWindowMethod = DemoEndpoint.class.getDeclaredMethod("zeroWindowSlidingWindow");
-        assertThatThrownBy(() -> executor.execute(
-                mockJoinPoint(zeroWindowMethod), DemoEndpoint.class, zeroWindowMethod,
-                List.of(zeroWindowMethod.getAnnotation(RateLimit.class))))
-                .isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> executor.execute(mockJoinPoint(zeroWindowMethod), DemoEndpoint.class, zeroWindowMethod,
+                List.of(zeroWindowMethod.getAnnotation(RateLimit.class)))).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("windowSeconds");
 
         Method negativeWindowMethod = DemoEndpoint.class.getDeclaredMethod("negativeWindowLeakyBucket");
-        assertThatThrownBy(() -> executor.execute(
-                mockJoinPoint(negativeWindowMethod), DemoEndpoint.class, negativeWindowMethod,
-                List.of(negativeWindowMethod.getAnnotation(RateLimit.class))))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("windowSeconds");
+        assertThatThrownBy(
+                () -> executor.execute(mockJoinPoint(negativeWindowMethod), DemoEndpoint.class, negativeWindowMethod,
+                        List.of(negativeWindowMethod.getAnnotation(RateLimit.class)))).isInstanceOf(
+                IllegalArgumentException.class).hasMessageContaining("windowSeconds");
     }
 
     @Test
@@ -339,15 +308,13 @@ class RateLimitExecutorTest {
 
         List<RateLimitContext> slidingCaptured = new ArrayList<>();
         List<RateLimitContext> leakyCaptured = new ArrayList<>();
-        RateLimitExecutor executor = new RateLimitExecutor(
-                props,
-                null,
+        RateLimitExecutor executor = new RateLimitExecutor(props, null,
                 Map.of("sharedKey", (jp, ann, p) -> "app:rate_limit:DemoEndpoint:sameAlgorithmMultiRules"),
-                Map.of(
-                        SlidingWindowRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, slidingCaptured, true, (max, rate) -> max <= 0),
-                        LeakyBucketRateLimitAlgorithm.ALGORITHM, recordingAlgorithm(LeakyBucketRateLimitAlgorithm.ALGORITHM, leakyCaptured, true, (max, rate) -> rate <= 0)
-                ),
-                null);
+                Map.of(SlidingWindowRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(SlidingWindowRateLimitAlgorithm.ALGORITHM, slidingCaptured, true,
+                                (max, rate) -> max <= 0), LeakyBucketRateLimitAlgorithm.ALGORITHM,
+                        recordingAlgorithm(LeakyBucketRateLimitAlgorithm.ALGORITHM, leakyCaptured, true,
+                                (max, rate) -> rate <= 0)), null);
 
         Method method = DemoEndpoint.class.getDeclaredMethod("sameAlgorithmMultiRules");
         List<RateLimit> rules = Arrays.asList(method.getAnnotation(MultiRateLimit.class).rules());
@@ -355,13 +322,11 @@ class RateLimitExecutorTest {
 
         assertThat(slidingCaptured).extracting(RateLimitContext::getKey).containsExactly(
                 "app:rate_limit:DemoEndpoint:sameAlgorithmMultiRules:slidingWindow:10s",
-                "app:rate_limit:DemoEndpoint:sameAlgorithmMultiRules:slidingWindow:60s"
-        );
+                "app:rate_limit:DemoEndpoint:sameAlgorithmMultiRules:slidingWindow:60s");
         assertThat(leakyCaptured).extracting(RateLimitContext::getKey).containsExactly(
                 "app:rate_limit:DemoEndpoint:sameAlgorithmMultiRules:leakyBucket:3_10s",
                 "app:rate_limit:DemoEndpoint:sameAlgorithmMultiRules:leakyBucket:10_10s",
-                "app:rate_limit:DemoEndpoint:sameAlgorithmMultiRules:leakyBucket:3_60s"
-        );
+                "app:rate_limit:DemoEndpoint:sameAlgorithmMultiRules:leakyBucket:3_60s");
     }
 
     private RateLimitAlgorithm recordingAlgorithm(String name, List<RateLimitContext> captured, boolean result) {
@@ -409,11 +374,9 @@ class RateLimitExecutorTest {
         public void fallbackToGlobal() {
         }
 
-        @MultiRateLimit(rules = {
-                @RateLimit(max = 10, rate = 0),
+        @MultiRateLimit(rules = {@RateLimit(max = 10, rate = 0),
                 @RateLimit(algorithm = SlidingWindowRateLimitAlgorithm.ALGORITHM, max = 10, windowSeconds = 30),
-                @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 5, windowSeconds = 10)
-        })
+                @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 5, windowSeconds = 10)})
         public void multiRules() {
         }
 
@@ -421,11 +384,9 @@ class RateLimitExecutorTest {
         public void conditionalLimit(boolean vip) {
         }
 
-        @MultiRateLimit(rules = {
-                @RateLimit(algorithm = TokenBucketRateLimitAlgorithm.ALGORITHM, max = 10, rate = 5),
+        @MultiRateLimit(rules = {@RateLimit(algorithm = TokenBucketRateLimitAlgorithm.ALGORITHM, max = 10, rate = 5),
                 @RateLimit(algorithm = SlidingWindowRateLimitAlgorithm.ALGORITHM, max = 20, windowSeconds = 60),
-                @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 3, windowSeconds = 10)
-        })
+                @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 3, windowSeconds = 10)})
         public void combinedLimit() {
         }
 
@@ -453,13 +414,12 @@ class RateLimitExecutorTest {
         public void negativeWindowLeakyBucket() {
         }
 
-        @MultiRateLimit(rules = {
-                @RateLimit(algorithm = SlidingWindowRateLimitAlgorithm.ALGORITHM, max = 5, windowSeconds = 10),
-                @RateLimit(algorithm = SlidingWindowRateLimitAlgorithm.ALGORITHM, max = 20, windowSeconds = 60),
-                @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 3, windowSeconds = 10),
-                @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 10, windowSeconds = 10),
-                @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 3, windowSeconds = 60)
-        })
+        @MultiRateLimit(
+                rules = {@RateLimit(algorithm = SlidingWindowRateLimitAlgorithm.ALGORITHM, max = 5, windowSeconds = 10),
+                        @RateLimit(algorithm = SlidingWindowRateLimitAlgorithm.ALGORITHM, max = 20, windowSeconds = 60),
+                        @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 3, windowSeconds = 10),
+                        @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 10, windowSeconds = 10),
+                        @RateLimit(algorithm = LeakyBucketRateLimitAlgorithm.ALGORITHM, rate = 3, windowSeconds = 60)})
         public void sameAlgorithmMultiRules() {
         }
     }

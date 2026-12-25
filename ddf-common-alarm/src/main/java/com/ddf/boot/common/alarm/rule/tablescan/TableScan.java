@@ -222,8 +222,8 @@ public class TableScan {
      * @param currentMonthSuffix 当月分表后缀
      * @param nextMonthSuffix 下月分表后缀
      */
-    void scanExistingTableSchemas(String url, String databaseName, Set<String> tables,
-            String currentMonthSuffix, String nextMonthSuffix) {
+    void scanExistingTableSchemas(String url, String databaseName, Set<String> tables, String currentMonthSuffix,
+            String nextMonthSuffix) {
         if (tableNotify == null) {
             return;
         }
@@ -235,8 +235,8 @@ public class TableScan {
                 if (!currentMonthTable.endsWith(currentMonthSuffix)) {
                     continue;
                 }
-                String baseTableName = currentMonthTable.substring(
-                        0, currentMonthTable.length() - currentMonthSuffix.length());
+                String baseTableName = currentMonthTable.substring(0,
+                        currentMonthTable.length() - currentMonthSuffix.length());
                 // 基础表与当月分表的结构一致性
                 if (tables.contains(baseTableName)) {
                     collectMismatch(alerts, metaData, databaseName, url, baseTableName, currentMonthTable);
@@ -262,8 +262,7 @@ public class TableScan {
             String databaseName, String url, String leftTable, String rightTable) {
         try {
             TableSchemaDifference difference = TableSchemaDifference.compare(
-                    readColumns(metaData, databaseName, leftTable),
-                    readColumns(metaData, databaseName, rightTable));
+                    readColumns(metaData, databaseName, leftTable), readColumns(metaData, databaseName, rightTable));
             if (difference.hasDifference()) {
                 TableSchemaMismatchNotifyInfo info = new TableSchemaMismatchNotifyInfo();
                 info.setUrl(url);
@@ -274,8 +273,8 @@ public class TableScan {
                 alerts.add(info);
             }
         } catch (SQLException | RuntimeException e) {
-            log.error("分表扫描告警-读取表结构失败, url = {}, database = {}, leftTable = {}, rightTable = {}",
-                    url, databaseName, leftTable, rightTable, e);
+            log.error("分表扫描告警-读取表结构失败, url = {}, database = {}, leftTable = {}, rightTable = {}", url,
+                    databaseName, leftTable, rightTable, e);
         }
     }
 
@@ -295,14 +294,9 @@ public class TableScan {
                 if (catalog != null && !catalog.equalsIgnoreCase(databaseName)) {
                     continue;
                 }
-                columns.add(new TableColumnDefinition(
-                        rs.getString("COLUMN_NAME"),
-                        rs.getInt("DATA_TYPE"),
-                        rs.getString("TYPE_NAME"),
-                        rs.getInt("COLUMN_SIZE"),
-                        rs.getInt("DECIMAL_DIGITS"),
-                        rs.getInt("NULLABLE") != DatabaseMetaData.columnNoNulls,
-                        rs.getString("COLUMN_DEF"),
+                columns.add(new TableColumnDefinition(rs.getString("COLUMN_NAME"), rs.getInt("DATA_TYPE"),
+                        rs.getString("TYPE_NAME"), rs.getInt("COLUMN_SIZE"), rs.getInt("DECIMAL_DIGITS"),
+                        rs.getInt("NULLABLE") != DatabaseMetaData.columnNoNulls, rs.getString("COLUMN_DEF"),
                         "YES".equalsIgnoreCase(rs.getString("IS_AUTOINCREMENT"))));
             }
         }

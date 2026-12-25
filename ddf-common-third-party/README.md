@@ -11,11 +11,11 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-third-party` solves the **"repeated boilerplate when integrating Alibaba Cloud OSS / SMS"** problem.
 
-| Scenario                        | Typical Problem                                                               | What the Module Provides                                        |
-|---------------------------------|-------------------------------------------------------------------------------|-----------------------------------------------------------------|
-| Alibaba Cloud OSS & STS         | Repeated OSSClient / STS AssumeRole setup and URL concatenation               | `OssHelper`, `OssProperties`, `OssBeanAutoConfiguration`        |
-| SMS verification / notification | SMS signatures, templates, and Alibaba Cloud SDK calls scattered across apps  | `SmsApi`, `AliYunSmsApiImpl`, `AliYunSmsHelper`, `AliYunSmsProperties` |
-| Encrypted cloud credentials     | AK/SK stored encrypted in config files                                        | Atomic idempotent AES decryption via `GlobalCrypto`             |
+| Scenario                        | Typical Problem                                                              | What the Module Provides                                               |
+|---------------------------------|------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| Alibaba Cloud OSS & STS         | Repeated OSSClient / STS AssumeRole setup and URL concatenation              | `OssHelper`, `OssProperties`, `OssBeanAutoConfiguration`               |
+| SMS verification / notification | SMS signatures, templates, and Alibaba Cloud SDK calls scattered across apps | `SmsApi`, `AliYunSmsApiImpl`, `AliYunSmsHelper`, `AliYunSmsProperties` |
+| Encrypted cloud credentials     | AK/SK stored encrypted in config files                                       | Atomic idempotent AES decryption via `GlobalCrypto`                    |
 
 > For S3-compatible multi-cloud object storage (MinIO / AWS S3 / OSS), see `ddf-common-s3`.
 
@@ -119,10 +119,10 @@ the entire module.
 
 ## 6. Interplay with Other Modules
 
-| Module               | How They Cooperate                                                      |
-|----------------------|-------------------------------------------------------------------------|
-| `ddf-common-core`    | `GlobalCrypto` (AES credential decryption), `ResourceUrlUtil`, `PreconditionUtil` |
-| `ddf-common-api`     | Unified exceptions (`BusinessException`, `ServerErrorException`) and `JsonUtil` |
+| Module            | How They Cooperate                                                                |
+|-------------------|-----------------------------------------------------------------------------------|
+| `ddf-common-core` | `GlobalCrypto` (AES credential decryption), `ResourceUrlUtil`, `PreconditionUtil` |
+| `ddf-common-api`  | Unified exceptions (`BusinessException`, `ServerErrorException`) and `JsonUtil`   |
 
 ---
 

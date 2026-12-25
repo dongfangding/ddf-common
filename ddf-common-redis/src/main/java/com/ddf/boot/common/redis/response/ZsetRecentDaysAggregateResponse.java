@@ -1,7 +1,6 @@
 package com.ddf.boot.common.redis.response;
 
 import java.io.Serializable;
-
 import lombok.Data;
 
 /**

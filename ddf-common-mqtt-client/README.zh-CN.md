@@ -10,11 +10,11 @@
 
 `ddf-common-mqtt-client` 解决的是 **「在业务层规范 Topic 命名与结构化消息体，避免散落硬编码字符串 Topic」** 问题。
 
-| 场景       | 典型问题                 | 模块提供的能力                                                                 |
-|----------|----------------------|-------------------------------------------------------------------------|
+| 场景          | 典型问题                   | 模块提供的能力                                                                                                              |
+|-------------|------------------------|----------------------------------------------------------------------------------------------------------------------|
 | 业务 Topic 规范 | 私聊/群聊/通知 Topic 容易拼错或冲突 | 提供 `MqttTopicDefine` 抽象及 `Im2PointMqttTopic`、`ImChatRoomMqttTopic`、`Notice2PointMqttTopic`、`NoticeChatRoomMqttTopic` |
-| 消息体结构化   | 业务层手动拼接 JSON 易出错      | `MqttMessageRequest<T extends MessageBody>` 与 `AbstractMessageBody` / `TextMessageBody` |
-| 统一发布入口   | 外部系统或演示环境经 HTTP 触发发布  | `MqttClientAutoConfiguration` 自动导入 `MqttClientController`（`POST /mqtt/client/publish`） |
+| 消息体结构化      | 业务层手动拼接 JSON 易出错       | `MqttMessageRequest<T extends MessageBody>` 与 `AbstractMessageBody` / `TextMessageBody`                              |
+| 统一发布入口      | 外部系统或演示环境经 HTTP 触发发布   | `MqttClientAutoConfiguration` 自动导入 `MqttClientController`（`POST /mqtt/client/publish`）                               |
 
 ---
 
@@ -100,10 +100,10 @@ public ResponseData<MqttMessageResponse> sendPrivateText(String targetUserId, St
 
 ## 5. 与其他模块协作
 
-| 模块                | 协作方式                                            |
-|-------------------|-------------------------------------------------|
+| 模块                | 协作方式                                                 |
+|-------------------|------------------------------------------------------|
 | `ddf-common-mqtt` | 提供底层 `EmqConnectionProperties` 与 `MqttPublishClient` |
-| `ddf-common-core` | 提供 `BeanCopierUtils`、`JsonUtil` 等工具支撑          |
+| `ddf-common-core` | 提供 `BeanCopierUtils`、`JsonUtil` 等工具支撑                |
 
 ---
 

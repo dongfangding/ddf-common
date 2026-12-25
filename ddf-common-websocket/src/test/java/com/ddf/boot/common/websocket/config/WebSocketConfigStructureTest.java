@@ -68,8 +68,7 @@ import static org.mockito.Mockito.when;
 class WebSocketConfigStructureTest {
 
     private WebApplicationContextRunner newWebSocketContextRunner() {
-        return new WebApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(WebSocketConfig.class))
+        return new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(WebSocketConfig.class))
                 .withInitializer(context -> {
                     if (context.getServletContext() != null) {
                         context.getServletContext().setAttribute("jakarta.websocket.server.ServerContainer",
@@ -110,68 +109,58 @@ class WebSocketConfigStructureTest {
     @Test
     @DisplayName("secretBeanName 配置 RSAEncryptProcessor 与 rsaEncryptProcessor 别名均应在运行期正确解析")
     void shouldResolveBothPrimaryNameAndAliasForRsaEncryptProcessor() {
-        newWebSocketContextRunner()
-                .withPropertyValues("customize.websocket.properties.secret-bean-name=RSAEncryptProcessor")
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    WsSessionRegistry registry = context.getBean(WsSessionRegistry.class);
-                    RSAEncryptProcessor expected = context.getBean(RSAEncryptProcessor.class);
-                    assertSame(expected, registry.resolveEncryptProcessor());
-                });
+        newWebSocketContextRunner().withPropertyValues(
+                "customize.websocket.properties.secret-bean-name=RSAEncryptProcessor").run(context -> {
+            assertThat(context).hasNotFailed();
+            WsSessionRegistry registry = context.getBean(WsSessionRegistry.class);
+            RSAEncryptProcessor expected = context.getBean(RSAEncryptProcessor.class);
+            assertSame(expected, registry.resolveEncryptProcessor());
+        });
 
-        newWebSocketContextRunner()
-                .withPropertyValues("customize.websocket.properties.secret-bean-name=rsaEncryptProcessor")
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    WsSessionRegistry registry = context.getBean(WsSessionRegistry.class);
-                    RSAEncryptProcessor expected = context.getBean(RSAEncryptProcessor.class);
-                    assertSame(expected, registry.resolveEncryptProcessor());
-                });
+        newWebSocketContextRunner().withPropertyValues(
+                "customize.websocket.properties.secret-bean-name=rsaEncryptProcessor").run(context -> {
+            assertThat(context).hasNotFailed();
+            WsSessionRegistry registry = context.getBean(WsSessionRegistry.class);
+            RSAEncryptProcessor expected = context.getBean(RSAEncryptProcessor.class);
+            assertSame(expected, registry.resolveEncryptProcessor());
+        });
     }
 
     @Test
-    @DisplayName("用户自定义 ChannelTransferService 与 HandlerMessageService 时默认 Bean 应通过 ConditionalOnMissingBean 退让")
+    @DisplayName(
+            "用户自定义 ChannelTransferService 与 HandlerMessageService 时默认 Bean 应通过 ConditionalOnMissingBean 退让")
     void shouldBackOffDefaultChannelTransferAndHandlerMessageServicesWhenCustomBeansPresent() {
-        newWebSocketContextRunner()
-                .withUserConfiguration(CustomServiceOverrideConfig.class)
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).hasSingleBean(ChannelTransferService.class);
-                    assertThat(context).hasSingleBean(HandlerMessageService.class);
-                    assertSame(context.getBean("customChannelTransferService"),
-                            context.getBean(ChannelTransferService.class));
-                    assertSame(context.getBean("customHandlerMessageService"),
-                            context.getBean(HandlerMessageService.class));
-                });
+        newWebSocketContextRunner().withUserConfiguration(CustomServiceOverrideConfig.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(ChannelTransferService.class);
+            assertThat(context).hasSingleBean(HandlerMessageService.class);
+            assertSame(context.getBean("customChannelTransferService"), context.getBean(ChannelTransferService.class));
+            assertSame(context.getBean("customHandlerMessageService"), context.getBean(HandlerMessageService.class));
+        });
     }
 
     @Test
     @DisplayName("存在 @Primary ThreadPoolTaskExecutor 时不应劫持 handlerMessagePool 与 batchCmdExecutor")
     void shouldNotBeHijackedByPrimaryThreadPoolTaskExecutor() {
-        newWebSocketContextRunner()
-                .withUserConfiguration(PrimaryThreadPoolConfig.class)
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    ThreadPoolTaskExecutor primaryPool = context.getBean("primaryCustomExecutor",
-                            ThreadPoolTaskExecutor.class);
-                    ThreadPoolTaskExecutor handlerMessagePool = context.getBean("handlerMessagePool",
-                            ThreadPoolTaskExecutor.class);
-                    ThreadPoolTaskExecutor batchCmdExecutor = context.getBean("batchCmdExecutor",
-                            ThreadPoolTaskExecutor.class);
+        newWebSocketContextRunner().withUserConfiguration(PrimaryThreadPoolConfig.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            ThreadPoolTaskExecutor primaryPool = context.getBean("primaryCustomExecutor", ThreadPoolTaskExecutor.class);
+            ThreadPoolTaskExecutor handlerMessagePool = context.getBean("handlerMessagePool",
+                    ThreadPoolTaskExecutor.class);
+            ThreadPoolTaskExecutor batchCmdExecutor = context.getBean("batchCmdExecutor", ThreadPoolTaskExecutor.class);
 
-                    HandlerMessageServiceImpl handlerService = (HandlerMessageServiceImpl) context.getBean(
-                            HandlerMessageService.class);
-                    WsMessageServiceImpl wsMessageService = (WsMessageServiceImpl) context.getBean(
-                            WsMessageService.class);
-                    RedirectCmdListener redirectCmdListener = context.getBean(RedirectCmdListener.class);
+            HandlerMessageServiceImpl handlerService = (HandlerMessageServiceImpl) context.getBean(
+                    HandlerMessageService.class);
+            WsMessageServiceImpl wsMessageService = (WsMessageServiceImpl) context.getBean(WsMessageService.class);
+            RedirectCmdListener redirectCmdListener = context.getBean(RedirectCmdListener.class);
 
-                    assertSame(handlerMessagePool, extractField(handlerService, "handlerMessagePool"));
-                    assertSame(batchCmdExecutor, extractField(wsMessageService, "batchCmdExecutor"));
-                    assertSame(batchCmdExecutor, extractField(redirectCmdListener, "redirectExecutor"));
-                    assertThat(extractField(handlerService, "handlerMessagePool")).isNotSameAs(primaryPool);
-                    assertThat(extractField(wsMessageService, "batchCmdExecutor")).isNotSameAs(primaryPool);
-                    assertThat(extractField(redirectCmdListener, "redirectExecutor")).isNotSameAs(primaryPool);
-                });
+            assertSame(handlerMessagePool, extractField(handlerService, "handlerMessagePool"));
+            assertSame(batchCmdExecutor, extractField(wsMessageService, "batchCmdExecutor"));
+            assertSame(batchCmdExecutor, extractField(redirectCmdListener, "redirectExecutor"));
+            assertThat(extractField(handlerService, "handlerMessagePool")).isNotSameAs(primaryPool);
+            assertThat(extractField(wsMessageService, "batchCmdExecutor")).isNotSameAs(primaryPool);
+            assertThat(extractField(redirectCmdListener, "redirectExecutor")).isNotSameAs(primaryPool);
+        });
     }
 
     @Test
@@ -322,6 +311,7 @@ class WebSocketConfigStructureTest {
         }
     }
 
+
     @Configuration
     static class CustomServiceOverrideConfig {
         @Bean("customChannelTransferService")
@@ -335,6 +325,7 @@ class WebSocketConfigStructureTest {
         }
     }
 
+
     @Configuration
     static class PrimaryThreadPoolConfig {
         @Bean("primaryCustomExecutor")
@@ -343,6 +334,7 @@ class WebSocketConfigStructureTest {
             return new ThreadPoolTaskExecutor();
         }
     }
+
 
     @Configuration
     static class BaseRegistryTestConfig {
@@ -360,11 +352,12 @@ class WebSocketConfigStructureTest {
         WsSessionRegistry wsSessionRegistry(WebSocketProperties webSocketProperties, Environment environment,
                 StringRedisTemplate stringRedisTemplate, ListableBeanFactory beanFactory,
                 Map<String, DistributedLock> distributedLockMap) {
-            return new WebSocketConfig(webSocketProperties, null, null, null, null)
-                    .wsSessionRegistry(webSocketProperties, environment, stringRedisTemplate, Collections.emptyMap(),
-                            beanFactory, distributedLockMap);
+            return new WebSocketConfig(webSocketProperties, null, null, null, null).wsSessionRegistry(
+                    webSocketProperties, environment, stringRedisTemplate, Collections.emptyMap(), beanFactory,
+                    distributedLockMap);
         }
     }
+
 
     @Configuration
     static class DualLockTestConfig extends BaseRegistryTestConfig {
@@ -379,20 +372,23 @@ class WebSocketConfigStructureTest {
         }
     }
 
+
     @Configuration
     static class NoLockTestConfig extends BaseRegistryTestConfig {
     }
+
 
     @Configuration
     static class BaseCmdDispatcherTestConfig extends BaseRegistryTestConfig {
         @Bean
         CmdDispatcher cmdDispatcher(WebSocketProperties webSocketProperties, WsSessionRegistry wsSessionRegistry,
                 ObjectProvider<PlatformTransactionManager> txManagerProvider) {
-            return new WebSocketConfig(webSocketProperties, null, null, null, null)
-                    .cmdDispatcher(Map.of(), mock(ChannelTransferService.class), wsSessionRegistry,
-                            new PendingRequestTracker(webSocketProperties), txManagerProvider);
+            return new WebSocketConfig(webSocketProperties, null, null, null, null).cmdDispatcher(Map.of(),
+                    mock(ChannelTransferService.class), wsSessionRegistry,
+                    new PendingRequestTracker(webSocketProperties), txManagerProvider);
         }
     }
+
 
     @Configuration
     static class DualNonPrimaryTxTestConfig extends BaseCmdDispatcherTestConfig {
@@ -406,6 +402,7 @@ class WebSocketConfigStructureTest {
             return mock(PlatformTransactionManager.class);
         }
     }
+
 
     @Configuration
     static class PrimaryTxTestConfig extends BaseCmdDispatcherTestConfig {

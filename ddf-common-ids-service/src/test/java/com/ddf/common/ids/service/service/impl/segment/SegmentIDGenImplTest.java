@@ -58,10 +58,8 @@ class SegmentIDGenImplTest {
             String id2 = gen.get("order").getId();
             assertThat(Long.parseLong(id2)).isEqualTo(Long.parseLong(id1) + 1);
             assertThat(gen.list("order", 3).getIdList()).hasSize(3).doesNotHaveDuplicates();
-            assertThatThrownBy(() -> gen.get(null))
-                    .isInstanceOf(BusinessException.class)
-                    .extracting("code")
-                    .isEqualTo(IdsErrorCodeEnum.KEY_NOT_EXISTS.getCode());
+            assertThatThrownBy(() -> gen.get(null)).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                    IdsErrorCodeEnum.KEY_NOT_EXISTS.getCode());
         } finally {
             gen.destroy();
         }
@@ -88,13 +86,10 @@ class SegmentIDGenImplTest {
 
         // destroy 后立即标记 initOK=false，并拒绝再次 init()
         assertThat(gen.supports("order")).isFalse();
-        assertThatThrownBy(() -> gen.get("order"))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(IdsErrorCodeEnum.ID_CACHE_INIT_FALSE.getCode());
-        assertThatThrownBy(() -> gen.init(false))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("destroyed");
+        assertThatThrownBy(() -> gen.get("order")).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                IdsErrorCodeEnum.ID_CACHE_INIT_FALSE.getCode());
+        assertThatThrownBy(() -> gen.init(false)).isInstanceOf(IllegalStateException.class).hasMessageContaining(
+                "destroyed");
     }
 
     @Test
@@ -106,9 +101,8 @@ class SegmentIDGenImplTest {
         props.setSegmentEnable(true);
         SegmentIDGenImpl gen = new SegmentIDGenImpl(dao, props);
         try {
-            assertThatThrownBy(() -> gen.init(false))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("db down");
+            assertThatThrownBy(() -> gen.init(false)).isInstanceOf(IllegalStateException.class).hasMessageContaining(
+                    "db down");
             assertThat(gen.supports("order")).isFalse();
         } finally {
             gen.destroy();
@@ -156,8 +150,7 @@ class SegmentIDGenImplTest {
             gen.get("order");
             gen.get("order");
             SegmentBuffer buffer = gen.getCache().get("order");
-            assertThatThrownBy(() -> gen.get("order"))
-                    .isInstanceOf(RejectedExecutionException.class);
+            assertThatThrownBy(() -> gen.get("order")).isInstanceOf(RejectedExecutionException.class);
             // 拒绝后 threadRunning 必须重置为 false，不得永久卡死
             assertThat(buffer.getThreadRunning().get()).isFalse();
             assertThat(buffer.isNextReady()).isFalse();

@@ -6,13 +6,13 @@
 
 ## 核心类
 
-| 类路径 | 功能 |
-|---|---|
-| `com.ddf.boot.zookeeper.ZookeeperAutoConfiguration` | 自动注册 `MonitorRegistryConfig`（注入 `zookeeperDistributedLock`） |
-| `com.ddf.boot.zookeeper.monitor.config.MonitorRegistryConfig` | Curator 客户端生命周期、临时节点注册、`CuratorCache` 监听、定时上报（10s）与定时巡检（6s） |
-| `com.ddf.boot.zookeeper.monitor.properties.MonitorProperties` | 监控配置属性（前缀 `customizer.infra.zookeeper.monitor`） |
-| `com.ddf.boot.zookeeper.monitor.properties.MonitorNode` | 单个监控节点定义（`monitorHost`、`monitorPath`、`useDefaultTimeStampUpload`） |
-| `com.ddf.boot.zookeeper.listener.NodeEventListener` | 节点创建/变更/删除有序回调接口（`getSort()` 越小越先执行） |
+| 类路径                                                           | 功能                                                                |
+|---------------------------------------------------------------|-------------------------------------------------------------------|
+| `com.ddf.boot.zookeeper.ZookeeperAutoConfiguration`           | 自动注册 `MonitorRegistryConfig`（注入 `zookeeperDistributedLock`）       |
+| `com.ddf.boot.zookeeper.monitor.config.MonitorRegistryConfig` | Curator 客户端生命周期、临时节点注册、`CuratorCache` 监听、定时上报（10s）与定时巡检（6s）       |
+| `com.ddf.boot.zookeeper.monitor.properties.MonitorProperties` | 监控配置属性（前缀 `customizer.infra.zookeeper.monitor`）                   |
+| `com.ddf.boot.zookeeper.monitor.properties.MonitorNode`       | 单个监控节点定义（`monitorHost`、`monitorPath`、`useDefaultTimeStampUpload`） |
+| `com.ddf.boot.zookeeper.listener.NodeEventListener`           | 节点创建/变更/删除有序回调接口（`getSort()` 越小越先执行）                              |
 
 ## 配置（前缀 `customizer.infra.zookeeper.monitor`）
 

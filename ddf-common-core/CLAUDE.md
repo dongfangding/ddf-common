@@ -6,23 +6,23 @@
 
 ## 核心类
 
-| 类路径                                                             | 功能                    |
-|-----------------------------------------------------------------|-----------------------|
-| `com.ddf.boot.common.core.config.GlobalProperties`              | 全局配置属性（支持 `@RefreshScope`）                  |
-| `com.ddf.boot.common.core.crypto.GlobalCrypto`                  | 全局加解密器（AES/RSA，支持热刷新）                |
-| `com.ddf.boot.common.core.crypto.RequestSignatureVerifier`      | 请求验签器（时间戳防过期窗口 + 参数平铺摘要验签）          |
-| `com.ddf.boot.common.core.id.LocalIdGenerator`                  | 本地发号器（雪花算法，支持热刷新）                   |
+| 类路径                                                             | 功能                                         |
+|-----------------------------------------------------------------|--------------------------------------------|
+| `com.ddf.boot.common.core.config.GlobalProperties`              | 全局配置属性（支持 `@RefreshScope`）                 |
+| `com.ddf.boot.common.core.crypto.GlobalCrypto`                  | 全局加解密器（AES/RSA，支持热刷新）                      |
+| `com.ddf.boot.common.core.crypto.RequestSignatureVerifier`      | 请求验签器（时间戳防过期窗口 + 参数平铺摘要验签）                 |
+| `com.ddf.boot.common.core.id.LocalIdGenerator`                  | 本地发号器（雪花算法，支持热刷新）                          |
 | `com.ddf.boot.common.core.util.SecureUtil`                      | 纯无状态密码学原语工具（显式传密钥 AES/RSA/HMAC/BCrypt/MD5） |
-| `com.ddf.boot.common.core.util.IdsUtil`                         | 本地雪花 ID 静态入口（动态委托 `LocalIdGenerator`）     |
-| `com.ddf.boot.common.core.helper.ThreadBuilderHelper`           | 线程池构建器                                   |
-| `com.ddf.boot.common.core.helper.SpringContextHolder`           | Spring 上下文持有者                            |
-| `com.ddf.boot.common.core.authentication.TokenGenerator`        | 令牌签发器策略接口                                |
-| `com.ddf.boot.common.core.authentication.DefaultTokenGenerator` | 默认令牌签发器实现（注入 `GlobalCrypto`）           |
-| `com.ddf.boot.common.core.event.LoginSuccessEvent`              | 登录成功事件                                   |
-| `com.ddf.boot.common.core.event.TokenRefreshEvent`              | token 刷新事件                               |
-| `com.ddf.boot.common.core.event.LoginFailureEvent`              | 登录失败事件                                   |
-| `com.ddf.boot.common.core.event.LogErrorEvent`                  | Log4j2 ERROR/FATAL 日志事件                  |
-| `com.ddf.boot.common.core.event.LogErrorEventPayload`           | Log4j2 错误日志事件载荷                          |
+| `com.ddf.boot.common.core.util.IdsUtil`                         | 本地雪花 ID 静态入口（动态委托 `LocalIdGenerator`）      |
+| `com.ddf.boot.common.core.helper.ThreadBuilderHelper`           | 线程池构建器                                     |
+| `com.ddf.boot.common.core.helper.SpringContextHolder`           | Spring 上下文持有者                              |
+| `com.ddf.boot.common.core.authentication.TokenGenerator`        | 令牌签发器策略接口                                  |
+| `com.ddf.boot.common.core.authentication.DefaultTokenGenerator` | 默认令牌签发器实现（注入 `GlobalCrypto`）               |
+| `com.ddf.boot.common.core.event.LoginSuccessEvent`              | 登录成功事件                                     |
+| `com.ddf.boot.common.core.event.TokenRefreshEvent`              | token 刷新事件                                 |
+| `com.ddf.boot.common.core.event.LoginFailureEvent`              | 登录失败事件                                     |
+| `com.ddf.boot.common.core.event.LogErrorEvent`                  | Log4j2 ERROR/FATAL 日志事件                    |
+| `com.ddf.boot.common.core.event.LogErrorEventPayload`           | Log4j2 错误日志事件载荷                            |
 
 ## 使用说明
 

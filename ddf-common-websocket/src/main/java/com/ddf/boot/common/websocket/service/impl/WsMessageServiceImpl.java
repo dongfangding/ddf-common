@@ -50,9 +50,9 @@ public class WsMessageServiceImpl implements WsMessageService {
     private final PendingRequestTracker pendingRequestTracker;
 
     public WsMessageServiceImpl(Optional<ChannelTransferService> channelTransferService,
-            StringRedisTemplate redisTemplate, Environment environment,
-            ThreadPoolTaskExecutor batchCmdExecutor, List<WsMessageFilter> wsMessageFilters,
-            WsSessionRegistry sessionRegistry, PendingRequestTracker pendingRequestTracker) {
+            StringRedisTemplate redisTemplate, Environment environment, ThreadPoolTaskExecutor batchCmdExecutor,
+            List<WsMessageFilter> wsMessageFilters, WsSessionRegistry sessionRegistry,
+            PendingRequestTracker pendingRequestTracker) {
         this.channelTransferService = channelTransferService.orElse(null);
         this.redisTemplate = redisTemplate;
         this.environment = Objects.requireNonNull(environment, "environment must not be null");
@@ -227,8 +227,8 @@ public class WsMessageServiceImpl implements WsMessageService {
             if (WebSocketSessionWrapper.STATUS_OFF_LINE.equals(webSocketSessionWrapper.getStatus())) {
                 return MessageResponse.fastFailure("设备不在线！");
             }
-            if (StringUtils.isBlank(webSocketSessionWrapper.getServerAddress())
-                    || localAddress.equals(webSocketSessionWrapper.getServerAddress())) {
+            if (StringUtils.isBlank(webSocketSessionWrapper.getServerAddress()) || localAddress.equals(
+                    webSocketSessionWrapper.getServerAddress())) {
                 log.warn("Redis 远端记录地址[{}]指向本机或为空，但本机会话不存在，跳过自转发直接返回不在线",
                         webSocketSessionWrapper.getServerAddress());
                 return MessageResponse.fastFailure("设备不在线！");

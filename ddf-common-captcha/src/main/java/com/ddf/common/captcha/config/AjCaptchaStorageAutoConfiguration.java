@@ -18,7 +18,8 @@ public class AjCaptchaStorageAutoConfiguration {
 
     @Bean(name = "AjCaptchaCacheService")
     @ConditionalOnBean(StringRedisTemplate.class)
-    @ConditionalOnProperty(prefix = "customizer.infra.captcha", name = "cache-type", havingValue = "redis", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = "customizer.infra.captcha", name = "cache-type", havingValue = "redis",
+            matchIfMissing = true)
     public CaptchaCacheService captchaCacheService(StringRedisTemplate stringRedisTemplate) {
         CaptchaCacheService captchaCacheService = new AnJiCaptchaCacheService(stringRedisTemplate);
         CaptchaServiceFactory.cacheService.put(captchaCacheService.type(), captchaCacheService);

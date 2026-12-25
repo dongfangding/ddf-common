@@ -12,12 +12,12 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-starter-web` solves the **"quick-start lightweight web services"** problem.
 
-| Scenario                               | Typical Problem                                                             | What This Starter Provides                           |
-|----------------------------------------|-----------------------------------------------------------------------------|------------------------------------------------------|
+| Scenario                               | Typical Problem                                                             | What This Starter Provides                                     |
+|----------------------------------------|-----------------------------------------------------------------------------|----------------------------------------------------------------|
 | Pure web gateway / BFF layer           | Need request forwarding, uniform response format, global exception handling | API protocols (`ResponseData`) + MVC global exception handling |
-| Config-center / registry client        | No persistent storage needed, just management endpoints                     | Core utilities + rate limiting protection            |
-| File processing / compute microservice | Light business logic, no database dependency                                | Thread pools, encryption, ID generation, local cache |
-| Business with independent data layer   | Data layer uses another stack (e.g. MongoDB, PostgreSQL)                    | Web fundamentals, data layer is your choice          |
+| Config-center / registry client        | No persistent storage needed, just management endpoints                     | Core utilities + rate limiting protection                      |
+| File processing / compute microservice | Light business logic, no database dependency                                | Thread pools, encryption, ID generation, local cache           |
+| Business with independent data layer   | Data layer uses another stack (e.g. MongoDB, PostgreSQL)                    | Web fundamentals, data layer is your choice                    |
 
 **Not suitable for**: applications requiring JDBC / MySQL / Druid / MyBatis. Use `ddf-common-starter-default`
 or add `ddf-common-data-mysql-starter` separately.
@@ -42,14 +42,14 @@ or add `ddf-common-data-mysql-starter` separately.
 
 This starter aggregates the following modules. One dependency gives you all:
 
-| Sub-module         | Core Capability                                                                                                                                            | Auto-configuration             |
-|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------|
-| `ddf-common-api`   | Uniform response `ResponseData`, business exception `BusinessException`, error-code interface `BaseCallbackCode`, predefined enums                         | None (pure protocol, no beans) |
-| `ddf-common-core`  | Hutool / Guava / Fastjson2 utilities, Spring context support, AES/MD5/SHA encryption, Snowflake IDs, local cache (Caffeine/Guava/Hutool), thread pools     | `CoreAutoConfiguration`        |
-| `ddf-common-mvc`            | Global exception handling (`GlobalExceptionProcessor`), i18n (`I18nMessageResolver`), `@RequestSign`, request body caching | `MvcAutoConfiguration`            |
-| `ddf-common-authentication` | AES token interceptor, signature verification, `UserContextUtil`, pluggable `TokenCache`                                      | `AuthenticationAutoConfiguration` |
-| `ddf-common-limit`          | Token-bucket / sliding-window / leaky-bucket rate limiting (`@RateLimit`), anti-replay (`@Repeatable`)                      | `LimitAutoConfiguration`          |
-| `ddf-common-log4j`          | Log4j2 + Disruptor async logging + `ErrorInterceptorAppender` (pair with `ddf-common-log4j-bom` for global Logback replacement) | None (dependency replacement)     |
+| Sub-module                  | Core Capability                                                                                                                                        | Auto-configuration                |
+|-----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------|
+| `ddf-common-api`            | Uniform response `ResponseData`, business exception `BusinessException`, error-code interface `BaseCallbackCode`, predefined enums                     | None (pure protocol, no beans)    |
+| `ddf-common-core`           | Hutool / Guava / Fastjson2 utilities, Spring context support, AES/MD5/SHA encryption, Snowflake IDs, local cache (Caffeine/Guava/Hutool), thread pools | `CoreAutoConfiguration`           |
+| `ddf-common-mvc`            | Global exception handling (`GlobalExceptionProcessor`), i18n (`I18nMessageResolver`), `@RequestSign`, request body caching                             | `MvcAutoConfiguration`            |
+| `ddf-common-authentication` | AES token interceptor, signature verification, `UserContextUtil`, pluggable `TokenCache`                                                               | `AuthenticationAutoConfiguration` |
+| `ddf-common-limit`          | Token-bucket / sliding-window / leaky-bucket rate limiting (`@RateLimit`), anti-replay (`@Repeatable`)                                                 | `LimitAutoConfiguration`          |
+| `ddf-common-log4j`          | Log4j2 + Disruptor async logging + `ErrorInterceptorAppender` (pair with `ddf-common-log4j-bom` for global Logback replacement)                        | None (dependency replacement)     |
 
 **Not included**:
 
@@ -228,12 +228,12 @@ And restore the default logging starter:
 
 ## 6. Interplay with Other Modules
 
-| Module                          | How They Cooperate                                                |
-|---------------------------------|-------------------------------------------------------------------|
-| `ddf-common-data-mysql-starter` | Adds database capabilities; complements `starter-web`             |
-| `ddf-common-governance-starter` | Adds Mail + Actuator governance                                   |
-| `ddf-common-starter-default`    | Aggregates `starter-web` + database + governance; the full bundle |
-| `ddf-common-log4j-bom`          | Import first in `<dependencyManagement>` to lock Log4j2 globally  |
+| Module                          | How They Cooperate                                                                                          |
+|---------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `ddf-common-data-mysql-starter` | Adds database capabilities; complements `starter-web`                                                       |
+| `ddf-common-governance-starter` | Adds Mail + Actuator governance                                                                             |
+| `ddf-common-starter-default`    | Aggregates `starter-web` + database + governance; the full bundle                                           |
+| `ddf-common-log4j-bom`          | Import first in `<dependencyManagement>` to lock Log4j2 globally                                            |
 | `ddf-common-distributed-lock`   | Import separately for distributed locking (`ddf-common-redis` is already transitive via `ddf-common-limit`) |
 
 ---

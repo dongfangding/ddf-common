@@ -83,16 +83,16 @@ public class RequestSignAspect {
         Class<?> declaringClass = AopUtil.getJoinPointClass(joinPoint);
         Class<?> targetClass = target != null ? AopProxyUtils.ultimateTargetClass(target) : declaringClass;
         Method signatureMethod = methodSignature.getMethod();
-        Method specificMethod = targetClass != null
-                ? AopUtils.getMostSpecificMethod(signatureMethod, targetClass)
-                : signatureMethod;
+        Method specificMethod = targetClass != null ? AopUtils.getMostSpecificMethod(signatureMethod, targetClass) :
+                signatureMethod;
         RequestSign requestSign = resolveRequestSign(specificMethod, targetClass, signatureMethod, declaringClass);
         if (Objects.isNull(requestSign) || requestSign.ignore()) {
             return;
         }
         Object[] args = joinPoint.getArgs();
         if (args == null || args.length == 0) {
-            log.warn("@RequestSign 验签失败：目标方法无入参，请移除 @RequestSign 或显式声明 @RequestSign(ignore = true), method = {}",
+            log.warn(
+                    "@RequestSign 验签失败：目标方法无入参，请移除 @RequestSign 或显式声明 @RequestSign(ignore = true), method = {}",
                     specificMethod);
             throw new BusinessException(BaseErrorCallbackCode.SIGN_ERROR);
         }
@@ -108,7 +108,8 @@ public class RequestSignAspect {
             }
             String[] parameterNames = methodSignature.getParameterNames();
             if (parameterNames == null || parameterNames.length != args.length) {
-                log.error("@RequestSign 验签失败：存在 BaseSign 以外的入参但无法解析方法参数名（请确保编译已开启 -parameters 参数）, method = {}",
+                log.error(
+                        "@RequestSign 验签失败：存在 BaseSign 以外的入参但无法解析方法参数名（请确保编译已开启 -parameters 参数）, method = {}",
                         specificMethod);
                 throw new BusinessException(BaseErrorCallbackCode.SIGN_ERROR);
             }
@@ -138,7 +139,8 @@ public class RequestSignAspect {
         }
         Map<String, Object> paramMap = AopUtil.getSerializableParamMap(joinPoint);
         if (paramMap.isEmpty()) {
-            log.warn("@RequestSign 验签失败：方法参数全部为不可序列化对象（如 HttpServletRequest/MultipartFile），请移除 @RequestSign 或显式声明 @RequestSign(ignore = true), method = {}",
+            log.warn(
+                    "@RequestSign 验签失败：方法参数全部为不可序列化对象（如 HttpServletRequest/MultipartFile），请移除 @RequestSign 或显式声明 @RequestSign(ignore = true), method = {}",
                     specificMethod);
             throw new BusinessException(BaseErrorCallbackCode.SIGN_ERROR);
         }
@@ -149,8 +151,7 @@ public class RequestSignAspect {
             if (isIntegerNumber(rawTs)) {
                 signatureVerifier.verifyTimestamp(((Number) rawTs).longValue(), maxSkew);
             } else {
-                signatureVerifier.parseAndVerifyTimestamp(
-                        rawTs != null ? String.valueOf(rawTs) : null, maxSkew);
+                signatureVerifier.parseAndVerifyTimestamp(rawTs != null ? String.valueOf(rawTs) : null, maxSkew);
             }
         }
         Object rawSign = paramMap.get(BaseSign.SELF_SIGNATURE_FIELD);
@@ -182,8 +183,8 @@ public class RequestSignAspect {
     }
 
     private boolean isNonSerializableWebArg(Object arg) {
-        return arg instanceof ServletRequest || arg instanceof ServletResponse
-                || arg instanceof MultipartFile || arg instanceof MultipartFile[];
+        return arg instanceof ServletRequest || arg instanceof ServletResponse || arg instanceof MultipartFile
+                || arg instanceof MultipartFile[];
     }
 
     private boolean isIntegerNumber(Object value) {
@@ -199,8 +200,8 @@ public class RequestSignAspect {
 
     private RequestSign resolveRequestSign(Method specificMethod, Class<?> targetClass, Method signatureMethod,
             Class<?> declaringClass) {
-        RequestSign requestSign = specificMethod != null
-                ? AnnotatedElementUtils.findMergedAnnotation(specificMethod, RequestSign.class) : null;
+        RequestSign requestSign = specificMethod != null ? AnnotatedElementUtils.findMergedAnnotation(specificMethod,
+                RequestSign.class) : null;
         if (requestSign == null && targetClass != null) {
             requestSign = AnnotatedElementUtils.findMergedAnnotation(targetClass, RequestSign.class);
         }

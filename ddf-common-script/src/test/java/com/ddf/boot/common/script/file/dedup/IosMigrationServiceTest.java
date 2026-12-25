@@ -208,8 +208,8 @@ class IosMigrationServiceTest {
         Path monthDir = Files.createDirectories(archiveRoot.resolve("202405"));
         Path photo = Files.writeString(monthDir.resolve("IMG_1.jpg"), "photo-data");
         IosMigrationFile file = new IosMigrationFile(photo, Files.size(photo), "202405", FileType.IMAGE);
-        IosMigrationPlan planWithoutSourceDir = new IosMigrationPlan(
-                List.of(file), List.of(new MonthlyStat("202405", 1, file.size())), file.size(), 0, 0);
+        IosMigrationPlan planWithoutSourceDir = new IosMigrationPlan(List.of(file),
+                List.of(new MonthlyStat("202405", 1, file.size())), file.size(), 0, 0);
 
         IosMigrationService service = new IosMigrationService();
         CopyResult result = service.copy(planWithoutSourceDir, archiveRoot, p -> {
@@ -231,10 +231,8 @@ class IosMigrationServiceTest {
         Path validDst = Files.writeString(dstDir.resolve("IMG_VALID.jpg"), "valid-123");
         Path selfFile = Files.writeString(srcDir.resolve("IMG_SELF.jpg"), "self-456");
 
-        List<MigrationEntry> entries = List.of(
-                new MigrationEntry(validSrc, validDst, Files.size(validSrc)),
-                new MigrationEntry(selfFile, selfFile, Files.size(selfFile))
-        );
+        List<MigrationEntry> entries = List.of(new MigrationEntry(validSrc, validDst, Files.size(validSrc)),
+                new MigrationEntry(selfFile, selfFile, Files.size(selfFile)));
 
         DeleteResult result = service.deleteSources(entries);
         assertTrue(result.aborted());

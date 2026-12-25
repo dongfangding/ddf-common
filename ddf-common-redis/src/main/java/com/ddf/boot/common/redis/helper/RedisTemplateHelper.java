@@ -291,9 +291,8 @@ public class RedisTemplateHelper {
             boolean initialized = limiter.trySetRate(RateType.OVERALL, request.getRate(), rateInterval, keepAliveTime);
             if (!initialized) {
                 RateLimiterConfig config = limiter.getConfig();
-                if (Objects.isNull(config)
-                        || !Objects.equals(config.getRate(), request.getRate())
-                        || !Objects.equals(config.getRateInterval(), expectedIntervalMillis)) {
+                if (Objects.isNull(config) || !Objects.equals(config.getRate(), request.getRate()) || !Objects.equals(
+                        config.getRateInterval(), expectedIntervalMillis)) {
                     limiter.setRate(RateType.OVERALL, request.getRate(), rateInterval, keepAliveTime);
                 }
             }
@@ -315,8 +314,8 @@ public class RedisTemplateHelper {
     }
 
     private void cacheLeakyBucketConfig(String key, LeakyBucketRateConfig config) {
-        if (leakyBucketConfigCache.size() < MAX_LEAKY_BUCKET_CONFIG_CACHE_SIZE
-                || leakyBucketConfigCache.containsKey(key)) {
+        if (leakyBucketConfigCache.size() < MAX_LEAKY_BUCKET_CONFIG_CACHE_SIZE || leakyBucketConfigCache.containsKey(
+                key)) {
             leakyBucketConfigCache.put(key, config);
         }
     }
@@ -1045,7 +1044,7 @@ public class RedisTemplateHelper {
         }
     }
 
-/**
+    /**
      * 计算近 N 日起始日期，避免 yyyyMMdd 直接按整数减法导致跨月跨年错误。
      */
     private String calculateRecentDaysStartDay(Integer day, Integer days, Boolean includeToday) {
@@ -1060,7 +1059,7 @@ public class RedisTemplateHelper {
         return currentDay.minusDays(minusDays).format(DateTimeFormatter.BASIC_ISO_DATE);
     }
 
-private int executeSnapshotWrite(String baseKey, String member, String field, double score, String snapshotJson,
+    private int executeSnapshotWrite(String baseKey, String member, String field, double score, String snapshotJson,
             Duration ttl, String mode) {
         if (StringUtils.isBlank(baseKey)) {
             throw new IllegalArgumentException("baseKey must not be blank");
@@ -1085,7 +1084,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
         return Integer.parseInt(result);
     }
 
-/**
+    /**
      * 校验近 N 日汇总增加参数，保证在执行 Redis 脚本前快速失败。
      */
     private void validateZsetRecentDaysAggregateIncreaseParameters(String key, Integer day, Long score, Integer days,
@@ -1094,7 +1093,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
         Objects.requireNonNull(score, "score must not be null");
     }
 
-/**
+    /**
      * 校验近 N 日汇总查询参数，includeToday 不提供默认值，调用方必须明确语义。
      */
     private void validateZsetRecentDaysAggregateQueryParameters(String key, Integer day, Integer days,
@@ -1136,7 +1135,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
         executeSnapshotWrite(baseKey, member, field, score, snapshotJson, ttl, null);
     }
 
-/**
+    /**
      * 新增写入业务快照（member 不存在时才写入），两个 key 原子更新。
      * 用于"重复添加需报错"的名单类场景，与覆盖写 {@link #zSetAddWithSnapshot} 共用同一脚本。
      *
@@ -1157,7 +1156,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
         return executeSnapshotWrite(baseKey, member, field, score, snapshotJson, ttl, "nx") == 1;
     }
 
-/**
+    /**
      * 移除业务快照（zset 成员 + 快照 field 成对原子删除），与写入 {@link #zSetAddWithSnapshot} 对称。
      * 避免"移除与并发重加之间"快照被误删或残留的中间态。
      *
@@ -1179,7 +1178,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
         return Integer.parseInt(result) == 1;
     }
 
-/**
+    /**
      * 分页读取业务快照（按 score 倒序），一次脚本往返返回总成员数与当前页成员快照。
      *
      * @param baseKey zset 基础 key
@@ -1200,8 +1199,8 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
         }
         // 脚本在 Redis 主线程原子执行，页大小不受限会让单次调用退化成整表扫描并长时间阻塞其它请求
         if (end - start + 1 > MAX_SNAPSHOT_PAGE_SIZE) {
-            throw new IllegalArgumentException("page size exceeds limit: " + (end - start + 1)
-                    + ", max: " + MAX_SNAPSHOT_PAGE_SIZE);
+            throw new IllegalArgumentException(
+                    "page size exceeds limit: " + (end - start + 1) + ", max: " + MAX_SNAPSHOT_PAGE_SIZE);
         }
         final String result = stringRedisTemplate.execute(RedisLuaScript.ZSET_SNAPSHOT_READ,
                 java.util.Arrays.asList(baseKey, baseKey + ":snapshot"), String.valueOf(start), String.valueOf(end));
@@ -1209,7 +1208,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
     }
 
 
-/**
+    /**
      * 增加当天分数并返回近 N 日汇总数据。
      *
      * @param key 缓存key
@@ -1235,7 +1234,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
      * @param includeToday 是否包含当天
      * @param maxRetainDays 最大保留天数
      * @param cleanFutureMembers 是否清理晚于当日的成员（时钟超前脏数据）。默认关闭：
-     *                           多实例各自推算业务日期时，时钟靠前的实例会误删他实例刚写入的次日数据
+     * 多实例各自推算业务日期时，时钟靠前的实例会误删他实例刚写入的次日数据
      * @return 近 N 日汇总结果
      */
     public ZsetRecentDaysAggregateResponse zsetRecentDaysAggregateIncrease(String key, Integer day, Long score,
@@ -1245,8 +1244,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
                 Collections.singletonList(key), String.valueOf(day), String.valueOf(score), String.valueOf(days),
                 Boolean.TRUE.equals(includeToday) ? "1" : "0", String.valueOf(maxRetainDays), "0",
                 calculateRecentDaysStartDay(day, days, includeToday),
-                calculateRecentDaysStartDay(day, maxRetainDays, includeToday),
-                cleanFutureMembers ? "1" : "0");
+                calculateRecentDaysStartDay(day, maxRetainDays, includeToday), cleanFutureMembers ? "1" : "0");
         return StringUtils.isNotBlank(execute) ? JsonUtil.toBean(execute, ZsetRecentDaysAggregateResponse.class) :
                 new ZsetRecentDaysAggregateResponse();
     }
@@ -1334,7 +1332,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
         return results;
     }
 
-/**
+    /**
      * 对一个 hash 类型的 key 进行原子全量覆盖：脚本内先删除 key, 再 HSET 写入全部 field/value,
      * 避免外部"先 delete 再 hPutAll"两步之间的并发窗口被其他线程写入脏数据。
      * <p>
@@ -1356,7 +1354,7 @@ private int executeSnapshotWrite(String baseKey, String member, String field, do
                 JsonUtil.toJson(filteredMap));
     }
 
-/**
+    /**
      * 归一化 ttl：null 或非正均视为不过期；正 ttl 不足 1 秒时拒绝，避免被取整静默变成不过期。
      */
     static long normalizeTtlSeconds(Duration ttl) {

@@ -6,14 +6,14 @@
 
 ## 核心类
 
-| 类路径 | 功能 |
-|---|---|
-| `com.ddf.boot.common.lock.DistributedLock` | 分布式锁统一接口（含函数式回调 `BusinessHandler<R>`） |
-| `com.ddf.boot.common.lock.redis.impl.RedisDistributedLock` | Redis 分布式锁实现（Bean 名 `redisDistributedLock`） |
-| `com.ddf.boot.common.lock.redis.config.RedisLockConfiguration` | Redis 锁自动配置（`@ConditionalOnClass` + `@ConditionalOnBean(RedissonClient.class)`） |
-| `com.ddf.boot.common.lock.redis.config.DistributedLockRedisProperties` | Redis 锁配置（`customizer.infra.distributed.lock.redis`） |
-| `com.ddf.boot.common.lock.zk.impl.ZookeeperDistributedLock` | ZK 分布式锁实现（Bean 名 `zookeeperDistributedLock`） |
-| `com.ddf.boot.common.lock.zk.config.DistributedLockZookeeperProperties` | ZK 锁配置（`customizer.infra.distributed.lock.zookeeper`） |
+| 类路径                                                                     | 功能                                                                              |
+|-------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| `com.ddf.boot.common.lock.DistributedLock`                              | 分布式锁统一接口（含函数式回调 `BusinessHandler<R>`）                                           |
+| `com.ddf.boot.common.lock.redis.impl.RedisDistributedLock`              | Redis 分布式锁实现（Bean 名 `redisDistributedLock`）                                     |
+| `com.ddf.boot.common.lock.redis.config.RedisLockConfiguration`          | Redis 锁自动配置（`@ConditionalOnClass` + `@ConditionalOnBean(RedissonClient.class)`） |
+| `com.ddf.boot.common.lock.redis.config.DistributedLockRedisProperties`  | Redis 锁配置（`customizer.infra.distributed.lock.redis`）                            |
+| `com.ddf.boot.common.lock.zk.impl.ZookeeperDistributedLock`             | ZK 分布式锁实现（Bean 名 `zookeeperDistributedLock`）                                    |
+| `com.ddf.boot.common.lock.zk.config.DistributedLockZookeeperProperties` | ZK 锁配置（`customizer.infra.distributed.lock.zookeeper`）                           |
 
 ## 使用说明
 

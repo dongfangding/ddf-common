@@ -50,9 +50,8 @@ class ZkWorkerIdAssignerTest {
         };
 
         assertThat(assigner.assignWorkerId()).isEqualTo(12L);
-        assertThatThrownBy(assigner::assignWorkerId)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("ZK workerId initialization failed");
+        assertThatThrownBy(assigner::assignWorkerId).isInstanceOf(IllegalStateException.class).hasMessageContaining(
+                "ZK workerId initialization failed");
         verify(failedHolder, times(1)).destroy();
 
         assigner.destroy();
@@ -99,18 +98,17 @@ class ZkWorkerIdAssignerTest {
     }
 
     @Test
-    void holderInitShouldBeSynchronizedAndLocalWorkerIdCacheShouldSanitizeNameAndHandleExistingParentDir() throws Exception {
+    void holderInitShouldBeSynchronizedAndLocalWorkerIdCacheShouldSanitizeNameAndHandleExistingParentDir()
+            throws Exception {
         assertThat(Modifier.isSynchronized(SnowflakeZookeeperHolder.class.getMethod("init").getModifiers())).isTrue();
 
         // 文件名清洗应消除路径穿越与非法字符
-        assertThat(SnowflakeZookeeperHolder.sanitizeFileName("../evil/../../name:1"))
-                .doesNotContain("..")
+        assertThat(SnowflakeZookeeperHolder.sanitizeFileName("../evil/../../name:1")).doesNotContain("..")
                 .doesNotContain("/")
                 .doesNotContain("\\")
                 .doesNotContain(":");
         assertThat(SnowflakeZookeeperHolder.sanitizeFileName("...")).isEqualTo("default");
-        assertThat(SnowflakeZookeeperHolder.sanitizeFileName("customizer.infra.ids"))
-                .isEqualTo("customizer.infra.ids");
+        assertThat(SnowflakeZookeeperHolder.sanitizeFileName("customizer.infra.ids")).isEqualTo("customizer.infra.ids");
 
         String uniqueName = "ids-test-" + UUID.randomUUID();
         IdsProperties props = new IdsProperties();

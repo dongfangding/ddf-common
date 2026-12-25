@@ -80,9 +80,8 @@ public class CmdDispatcher {
             log.error("指令码处理失败", e);
             pendingRequestTracker.completeDefaultIfPending(message,
                     MessageResponse.failure(message.getRequestId(), e.getMessage()));
-            Message<String> errorMessage = Message.Type.REQUEST.equals(message.getType())
-                    ? Message.responseReceived(message, "服务端处理失败", MessageResponse.SERVER_CODE_ERROR)
-                    : null;
+            Message<String> errorMessage = Message.Type.REQUEST.equals(message.getType()) ? Message.responseReceived(
+                    message, "服务端处理失败", MessageResponse.SERVER_CODE_ERROR) : null;
             try {
                 channelTransferService.updateToComplete(message, false, ExceptionUtil.stacktraceToString(e),
                         JsonUtil.asString(message), errorMessage == null ? null : JsonUtil.asString(errorMessage));
@@ -103,8 +102,8 @@ public class CmdDispatcher {
                     MessageResponse.success(message.getRequestId(), message.getBody()));
             String response = responseMessage == null ? null : JsonUtil.asString(responseMessage);
             String messageStr = JsonUtil.asString(message);
-            Message<?> textMessage = responseMessage != null && !Objects.equals(response, messageStr)
-                    ? responseMessage : Message.responseSuccess(message);
+            Message<?> textMessage = responseMessage != null && !Objects.equals(response, messageStr) ?
+                    responseMessage : Message.responseSuccess(message);
             String textMessageStr = JsonUtil.asString(textMessage);
             String logResponse = Message.Type.REQUEST.equals(message.getType()) ? textMessageStr : messageStr;
             try {

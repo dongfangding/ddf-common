@@ -34,33 +34,30 @@ class SecureUtilTest {
         String privateKey = rsa.getPrivateKeyBase64();
         String publicKey = rsa.getPublicKeyBase64();
 
-        assertThat(SecureUtil.rsaPublicDecryptStr(SecureUtil.rsaPrivateEncryptHex(DATA, privateKey), publicKey))
-                .isEqualTo(DATA);
-        assertThat(SecureUtil.rsaPrivateDecryptStr(SecureUtil.rsaPublicEncryptHex(DATA, publicKey), privateKey))
-                .isEqualTo(DATA);
-        assertThat(SecureUtil.publicDecryptFromBcd(SecureUtil.privateEncryptBcd(DATA, privateKey), publicKey))
-                .isEqualTo(DATA);
-        assertThat(SecureUtil.privateDecryptFromBcd(SecureUtil.publicEncryptBcd(DATA, publicKey), privateKey))
-                .isEqualTo(DATA);
+        assertThat(
+                SecureUtil.rsaPublicDecryptStr(SecureUtil.rsaPrivateEncryptHex(DATA, privateKey), publicKey)).isEqualTo(
+                DATA);
+        assertThat(
+                SecureUtil.rsaPrivateDecryptStr(SecureUtil.rsaPublicEncryptHex(DATA, publicKey), privateKey)).isEqualTo(
+                DATA);
+        assertThat(
+                SecureUtil.publicDecryptFromBcd(SecureUtil.privateEncryptBcd(DATA, privateKey), publicKey)).isEqualTo(
+                DATA);
+        assertThat(
+                SecureUtil.privateDecryptFromBcd(SecureUtil.publicEncryptBcd(DATA, publicKey), privateKey)).isEqualTo(
+                DATA);
     }
 
     @Test
     @DisplayName("缺失密钥或非法空密文时应抛出 SecureException")
     void blankKeyShouldThrowSecureException() {
-        assertThatThrownBy(() -> SecureUtil.aesEncryptHexWithKey(DATA, ""))
-                .isInstanceOf(SecureException.class);
-        assertThatThrownBy(() -> SecureUtil.aesDecryptStrWithKey("", AES_SECRET))
-                .isInstanceOf(SecureException.class);
-        assertThatThrownBy(() -> SecureUtil.aesDecryptStrWithKey(null, AES_SECRET))
-                .isInstanceOf(SecureException.class);
-        assertThatThrownBy(() -> SecureUtil.rsaPrivateEncryptHex(DATA, null))
-                .isInstanceOf(SecureException.class);
-        assertThatThrownBy(() -> SecureUtil.rsaPublicEncryptHex(DATA, " "))
-                .isInstanceOf(SecureException.class);
-        assertThatThrownBy(() -> SecureUtil.signWithHMac(DATA, null))
-                .isInstanceOf(SecureException.class);
-        assertThatThrownBy(() -> SecureUtil.signWithHMac(DATA, "  "))
-                .isInstanceOf(SecureException.class);
+        assertThatThrownBy(() -> SecureUtil.aesEncryptHexWithKey(DATA, "")).isInstanceOf(SecureException.class);
+        assertThatThrownBy(() -> SecureUtil.aesDecryptStrWithKey("", AES_SECRET)).isInstanceOf(SecureException.class);
+        assertThatThrownBy(() -> SecureUtil.aesDecryptStrWithKey(null, AES_SECRET)).isInstanceOf(SecureException.class);
+        assertThatThrownBy(() -> SecureUtil.rsaPrivateEncryptHex(DATA, null)).isInstanceOf(SecureException.class);
+        assertThatThrownBy(() -> SecureUtil.rsaPublicEncryptHex(DATA, " ")).isInstanceOf(SecureException.class);
+        assertThatThrownBy(() -> SecureUtil.signWithHMac(DATA, null)).isInstanceOf(SecureException.class);
+        assertThatThrownBy(() -> SecureUtil.signWithHMac(DATA, "  ")).isInstanceOf(SecureException.class);
     }
 
     @Test

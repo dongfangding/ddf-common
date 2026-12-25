@@ -26,32 +26,29 @@ class WsNodeAddressHelperTest {
 
     @Test
     void shouldPreferLocalServerPortThenServerPortAndFallbackToDefault8080() {
-        MockEnvironment both = new MockEnvironment()
-                .withProperty("local.server.port", "18080")
-                .withProperty("server.port", "9090");
+        MockEnvironment both = new MockEnvironment().withProperty("local.server.port", "18080").withProperty(
+                "server.port", "9090");
         assertThat(WsNodeAddressHelper.resolvePort(both)).isEqualTo(18080);
         assertThat(WsNodeAddressHelper.resolveLocalAddress(both)).isEqualTo(NetUtils.getLocalAddress(18080));
 
-        MockEnvironment invalidLocal = new MockEnvironment()
-                .withProperty("local.server.port", "not-a-port")
+        MockEnvironment invalidLocal = new MockEnvironment().withProperty("local.server.port", "not-a-port")
                 .withProperty("server.port", "9090");
         assertThat(WsNodeAddressHelper.resolvePort(invalidLocal)).isEqualTo(9090);
 
-        MockEnvironment outOfRange = new MockEnvironment()
-                .withProperty("local.server.port", "0")
-                .withProperty("server.port", "70000");
+        MockEnvironment outOfRange = new MockEnvironment().withProperty("local.server.port", "0").withProperty(
+                "server.port", "70000");
         assertThat(WsNodeAddressHelper.resolvePort(outOfRange)).isEqualTo(WsNodeAddressHelper.DEFAULT_PORT);
 
         MockEnvironment empty = new MockEnvironment();
         assertThat(WsNodeAddressHelper.resolvePort(empty)).isEqualTo(WsNodeAddressHelper.DEFAULT_PORT);
-        assertThat(WsNodeAddressHelper.resolvePort((org.springframework.core.env.Environment) null))
-                .isEqualTo(WsNodeAddressHelper.DEFAULT_PORT);
+        assertThat(WsNodeAddressHelper.resolvePort((org.springframework.core.env.Environment) null)).isEqualTo(
+                WsNodeAddressHelper.DEFAULT_PORT);
     }
 
     @Test
     void shouldResolvePortFromEnvironmentHelperWithoutReflectionAndFallbackSafely() {
-        assertThat(Arrays.stream(WsNodeAddressHelper.class.getDeclaredMethods()).map(Method::getName))
-                .doesNotContain("extractEnvironment");
+        assertThat(Arrays.stream(WsNodeAddressHelper.class.getDeclaredMethods()).map(Method::getName)).doesNotContain(
+                "extractEnvironment");
 
         EnvironmentHelper emptyHelper = new EnvironmentHelper(new MockEnvironment());
         assertThat(WsNodeAddressHelper.resolvePort(emptyHelper)).isEqualTo(8080);
@@ -80,9 +77,8 @@ class WsNodeAddressHelperTest {
 
         // 存在 local.server.port 时优先使用 local.server.port，且仅响应自身 ApplicationContext 的首次 ContextRefreshedEvent
         WsSessionRegistry registry2 = mock(WsSessionRegistry.class);
-        MockEnvironment localPortEnv = new MockEnvironment()
-                .withProperty("local.server.port", "18088")
-                .withProperty("server.port", "0");
+        MockEnvironment localPortEnv = new MockEnvironment().withProperty("local.server.port", "18088").withProperty(
+                "server.port", "0");
         RemoveOfflineKeyListener localPortListener = new RemoveOfflineKeyListener(registry2, localPortEnv);
         ApplicationContext ownContext = mock(ApplicationContext.class);
         ApplicationContext childContext = mock(ApplicationContext.class);

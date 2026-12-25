@@ -102,7 +102,8 @@ class AuthenticateTokenFilterTest {
         DefaultTokenGenerator tokenGenerator = newTokenGenerator();
         String rawToken = tokenGenerator.createToken(UserClaim.mockUser("u-100")).getToken();
 
-        AuthenticateTokenFilter filter = createFilter(props, defaultUserClaimService(), tokenGenerator, new ArrayList<>());
+        AuthenticateTokenFilter filter = createFilter(props, defaultUserClaimService(), tokenGenerator,
+                new ArrayList<>());
         MockHttpServletRequest request = buildSignedRequest("/api/orders", "Bearer " + rawToken, NOW,
                 Map.of("orderId", "ord-9"));
         request.setRemoteAddr("10.1.2.3");
@@ -132,24 +133,24 @@ class AuthenticateTokenFilterTest {
 
         // 过期时间戳
         MockHttpServletRequest expiredReq = buildSignedRequest("/public/ping", null, NOW - 15 * 60_000L, Map.of());
-        assertThatThrownBy(() -> filter.preHandle(expiredReq, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
+        assertThatThrownBy(
+                () -> filter.preHandle(expiredReq, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
 
         // 篡改签名
         MockHttpServletRequest badSignReq = buildSignedRequest("/public/ping", null, NOW, Map.of("k", "v"));
         badSignReq.removeHeader(RequestHeaderEnum.SIGN.getName());
         badSignReq.addHeader(RequestHeaderEnum.SIGN.getName(), "tampered-sign");
-        assertThatThrownBy(() -> filter.preHandle(badSignReq, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        assertThatThrownBy(
+                () -> filter.preHandle(badSignReq, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
 
         // 缺失 token 触发 LoginFailureEvent
         MockHttpServletRequest noTokenReq = buildSignedRequest("/api/private", null, NOW, Map.of());
-        assertThatThrownBy(() -> filter.preHandle(noTokenReq, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(
+                () -> filter.preHandle(noTokenReq, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class);
         assertThat(events).hasSize(1);
         assertThat(events.get(0)).isInstanceOf(LoginFailureEvent.class);
     }
@@ -196,10 +197,8 @@ class AuthenticateTokenFilterTest {
         MockHttpServletRequest request = buildSignedRequest("POST", "/public/bad-ct", null, NOW, Map.of());
         request.setContentType("not-a-valid-media-type");
 
-        assertThatThrownBy(() -> filter.preHandle(request, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.ILLEGAL_REQUEST.getCode());
+        assertThatThrownBy(() -> filter.preHandle(request, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(BaseErrorCallbackCode.ILLEGAL_REQUEST.getCode());
     }
 
     @Test
@@ -243,10 +242,8 @@ class AuthenticateTokenFilterTest {
 
         MockHttpServletRequest request = buildSignedRequest("/api/orders", rawToken, NOW, Map.of());
 
-        assertThatThrownBy(() -> filter.preHandle(request, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo("CUSTOM_AUTH_DENIED");
+        assertThatThrownBy(() -> filter.preHandle(request, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo("CUSTOM_AUTH_DENIED");
         assertThat(events).hasSize(1);
         LoginFailureEvent event = (LoginFailureEvent) events.get(0);
         assertThat(event.getErrorCode()).isEqualTo("CUSTOM_AUTH_DENIED");
@@ -259,8 +256,8 @@ class AuthenticateTokenFilterTest {
         String rawToken = tokenGenerator.createToken(UserClaim.mockUser("u-legacy")).getToken();
         TokenCustomizeCheckService checkService = (request, result) -> result.getUserClaim();
 
-        AuthenticateTokenFilter legacyFilter = new AuthenticateTokenFilter(
-                defaultUserClaimService(), checkService, props, tokenGenerator, null);
+        AuthenticateTokenFilter legacyFilter = new AuthenticateTokenFilter(defaultUserClaimService(), checkService,
+                props, tokenGenerator, null);
 
         long nowMillis = System.currentTimeMillis();
         MockHttpServletRequest request = buildSignedRequest("/api/legacy", rawToken, nowMillis, Map.of("k", "v"));
@@ -270,8 +267,8 @@ class AuthenticateTokenFilterTest {
         legacyFilter.afterCompletion(request, new MockHttpServletResponse(), new Object(), null);
 
         // 7 参构造器中 signatureVerifier 与 localIdGenerator 传 null 时也应安全兜底默认实例
-        AuthenticateTokenFilter fallbackFilter = new AuthenticateTokenFilter(
-                defaultUserClaimService(), checkService, props, tokenGenerator, null, null, null);
+        AuthenticateTokenFilter fallbackFilter = new AuthenticateTokenFilter(defaultUserClaimService(), checkService,
+                props, tokenGenerator, null, null, null);
         MockHttpServletRequest request2 = buildSignedRequest("/api/fallback", rawToken, nowMillis, Map.of("k", "v"));
         assertThat(fallbackFilter.preHandle(request2, new MockHttpServletResponse(), new Object())).isTrue();
         assertThat(MDC.get(AuthenticateConstant.MDC_TRACE_ID)).startsWith("u-legacy-");
@@ -290,10 +287,10 @@ class AuthenticateTokenFilterTest {
 
         // 11 分钟前超出默认 10 分钟窗口，应拒绝
         MockHttpServletRequest expiredReq = buildSignedRequest("/public/ping", null, NOW - 11 * 60_000L, Map.of());
-        assertThatThrownBy(() -> filter.preHandle(expiredReq, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
+        assertThatThrownBy(
+                () -> filter.preHandle(expiredReq, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
     }
 
     @Test
@@ -307,20 +304,18 @@ class AuthenticateTokenFilterTest {
         wildcardReq.addParameter("amount", "999999");
         wildcardReq.setContentType(MediaType.ALL_VALUE);
 
-        assertThatThrownBy(() -> filter.preHandle(wildcardReq, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        assertThatThrownBy(
+                () -> filter.preHandle(wildcardReq, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
 
         // application/* 同样不得走 JSON 分支绕过
         MockHttpServletRequest subWildcardReq = buildSignedRequest("GET", "/public/query", null, NOW, Map.of());
         subWildcardReq.addParameter("amount", "999999");
         subWildcardReq.setContentType("application/*");
 
-        assertThatThrownBy(() -> filter.preHandle(subWildcardReq, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        assertThatThrownBy(
+                () -> filter.preHandle(subWildcardReq, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
     }
 
     @Test
@@ -334,20 +329,18 @@ class AuthenticateTokenFilterTest {
         arrayReq.setContent("[1,2,3]".getBytes(StandardCharsets.UTF_8));
         ContentCachingRequestWrapper arrayWrapper = new ContentCachingRequestWrapper(arrayReq);
         arrayWrapper.getInputStream().readAllBytes();
-        assertThatThrownBy(() -> filter.preHandle(arrayWrapper, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.ILLEGAL_REQUEST.getCode());
+        assertThatThrownBy(
+                () -> filter.preHandle(arrayWrapper, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(BaseErrorCallbackCode.ILLEGAL_REQUEST.getCode());
 
         MockHttpServletRequest badJsonReq = buildSignedRequest("POST", "/public/json", null, NOW, Map.of());
         badJsonReq.setContentType("application/problem+json");
         badJsonReq.setContent("{bad".getBytes(StandardCharsets.UTF_8));
         ContentCachingRequestWrapper badWrapper = new ContentCachingRequestWrapper(badJsonReq);
         badWrapper.getInputStream().readAllBytes();
-        assertThatThrownBy(() -> filter.preHandle(badWrapper, new MockHttpServletResponse(), new Object()))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.ILLEGAL_REQUEST.getCode());
+        assertThatThrownBy(
+                () -> filter.preHandle(badWrapper, new MockHttpServletResponse(), new Object())).isInstanceOf(
+                BusinessException.class).extracting("code").isEqualTo(BaseErrorCallbackCode.ILLEGAL_REQUEST.getCode());
 
         // signEnabled=false 跳过验签与 body 解析（保留必传客户端头，但即使篡改 SIGN 与传入非法 JSON 也放行）
         props.setSignEnabled(false);
@@ -388,8 +381,8 @@ class AuthenticateTokenFilterTest {
         TokenCustomizeCheckService checkService = (request, result) -> result.getUserClaim();
         RequestSignatureVerifier verifier = new RequestSignatureVerifier(
                 Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC));
-        return new AuthenticateTokenFilter(userClaimService, checkService, props, tokenGenerator,
-                events::add, verifier, new LocalIdGenerator(1L, 1L));
+        return new AuthenticateTokenFilter(userClaimService, checkService, props, tokenGenerator, events::add, verifier,
+                new LocalIdGenerator(1L, 1L));
     }
 
     private MockHttpServletRequest buildSignedRequest(String path, String tokenHeader, long nonce,

@@ -260,11 +260,11 @@ private DistributedLock zkLock;
 
 ## 6. 与其他模块协作
 
-| 模块                           | 协作方式                                                                                |
-|------------------------------|-------------------------------------------------------------------------------------|
-| `ddf-common-redis`           | 启用 Redis 锁时需显式引入以提供 `RedissonClient` Bean（`redisson` 为可选依赖）                      |
-| `ddf-common-zookeeper`       | ZK 锁依赖 Curator 客户端；若已引入 `ddf-common-zookeeper` 可复用其 `CuratorFramework`              |
-| `ddf-common-starter-default` | 不包含本模块；常规业务若需分布式锁，可在 `starter-default` 基础上叠加本模块                                   |
+| 模块                           | 协作方式                                                                   |
+|------------------------------|------------------------------------------------------------------------|
+| `ddf-common-redis`           | 启用 Redis 锁时需显式引入以提供 `RedissonClient` Bean（`redisson` 为可选依赖）            |
+| `ddf-common-zookeeper`       | ZK 锁依赖 Curator 客户端；若已引入 `ddf-common-zookeeper` 可复用其 `CuratorFramework` |
+| `ddf-common-starter-default` | 不包含本模块；常规业务若需分布式锁，可在 `starter-default` 基础上叠加本模块                        |
 
 ---
 

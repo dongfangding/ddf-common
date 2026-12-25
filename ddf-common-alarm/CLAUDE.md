@@ -6,25 +6,25 @@
 
 ## 核心类
 
-| 类路径                                                              | 功能                                                              |
-|------------------------------------------------------------------|-----------------------------------------------------------------|
-| `com.ddf.boot.common.alarm.dispatcher.AlarmDispatcher`           | 统一告警分发器（静默窗口、多渠道扇出、故障隔离、同步/异步执行）                               |
-| `com.ddf.boot.common.alarm.model.AlarmMessage`                   | 平台无关不可变结构化告警消息（场景、级别、路由键、文本行/概览/分段区块、去重键，自动防御性拷贝并过滤空元素）        |
-| `com.ddf.boot.common.alarm.enums.AlarmScene`                     | 告警场景（`CODE_EXCEPTION` / `BIZ_RESOURCE`）                         |
-| `com.ddf.boot.common.alarm.enums.AlarmLevel`                     | 告警级别（`INFO` / `WARNING` / `CRITICAL`）                          |
-| `com.ddf.boot.common.alarm.channel.AlarmChannel`                 | 告警渠道策略接口（`getChannelType`、`isEnabled(scene, routeKey)`、`send`）  |
-| `com.ddf.boot.common.alarm.channel.DingTalkAlarmChannel`         | 钉钉渠道深适配器（按场景路由、UTF-8 字节预算截断 Markdown、HmacSHA256 加签、机器人维度每日配额）   |
-| `com.ddf.boot.common.alarm.channel.LarkAlarmChannel`             | Lark 渠道深适配器（按场景路由、UTF-8 字节预算截断 Post/Interactive 卡片、加签）         |
-| `com.ddf.boot.common.alarm.channel.AlarmFrequencyControl`        | 跨渠道静默窗口策略（默认 `RedisAlarmFrequencyControl`，含应用名命名空间前缀隔离）         |
-| `com.ddf.boot.common.alarm.channel.ChannelQuotaControl`          | 渠道每日配额策略（默认 `RedisChannelQuotaControl`，按渠道+场景+机器人令牌摘要维度计数）     |
-| `com.ddf.boot.common.alarm.transport.DingTalkTransport`          | 钉钉底层传输 seam（默认 `DefaultDingTalkClient`，禁用 SDK 日志、显式超时与 `errcode==0` 校验、凭据脱敏与响应体截断） |
-| `com.ddf.boot.common.alarm.transport.LarkTransport`              | Lark 底层传输 seam（默认 JDK `HttpClient`，Webhook/userInfo 脱敏与响应体截断）   |
-| `com.ddf.boot.common.alarm.notify.CodeExceptionNotify`           | `GlobalExceptionEvent` 监听入口（错误码精确匹配、异常消息子串匹配、Ant 风格 URL 忽略）    |
-| `com.ddf.boot.common.alarm.notify.LogErrorNotify`                | `LogErrorEvent` 监听入口（承接 `ddf-common-log4j` 事件）                 |
-| `com.ddf.boot.common.alarm.notify.TableNotifyImpl`               | 分表巡检告警构造入口（凭据脱敏连接串，经由 `AlarmDispatcher` 全渠道扇出）                 |
-| `com.ddf.boot.common.alarm.config.AlarmProperties`               | 通用静默窗口、日志告警开关/窗口与 `biz-resource-mapping-code` 配置              |
-| `com.ddf.boot.common.alarm.config.ExceptionAlarmProperties`      | 异常告警开关与忽略规则配置                                                   |
-| `com.ddf.boot.common.alarm.enums.AlarmRedisKeyEnum`              | 静默窗口与渠道每日配额 Redis Key 定义                                         |
+| 类路径                                                         | 功能                                                                                 |
+|-------------------------------------------------------------|------------------------------------------------------------------------------------|
+| `com.ddf.boot.common.alarm.dispatcher.AlarmDispatcher`      | 统一告警分发器（静默窗口、多渠道扇出、故障隔离、同步/异步执行）                                                   |
+| `com.ddf.boot.common.alarm.model.AlarmMessage`              | 平台无关不可变结构化告警消息（场景、级别、路由键、文本行/概览/分段区块、去重键，自动防御性拷贝并过滤空元素）                            |
+| `com.ddf.boot.common.alarm.enums.AlarmScene`                | 告警场景（`CODE_EXCEPTION` / `BIZ_RESOURCE`）                                            |
+| `com.ddf.boot.common.alarm.enums.AlarmLevel`                | 告警级别（`INFO` / `WARNING` / `CRITICAL`）                                              |
+| `com.ddf.boot.common.alarm.channel.AlarmChannel`            | 告警渠道策略接口（`getChannelType`、`isEnabled(scene, routeKey)`、`send`）                     |
+| `com.ddf.boot.common.alarm.channel.DingTalkAlarmChannel`    | 钉钉渠道深适配器（按场景路由、UTF-8 字节预算截断 Markdown、HmacSHA256 加签、机器人维度每日配额）                      |
+| `com.ddf.boot.common.alarm.channel.LarkAlarmChannel`        | Lark 渠道深适配器（按场景路由、UTF-8 字节预算截断 Post/Interactive 卡片、加签）                             |
+| `com.ddf.boot.common.alarm.channel.AlarmFrequencyControl`   | 跨渠道静默窗口策略（默认 `RedisAlarmFrequencyControl`，含应用名命名空间前缀隔离）                            |
+| `com.ddf.boot.common.alarm.channel.ChannelQuotaControl`     | 渠道每日配额策略（默认 `RedisChannelQuotaControl`，按渠道+场景+机器人令牌摘要维度计数）                         |
+| `com.ddf.boot.common.alarm.transport.DingTalkTransport`     | 钉钉底层传输 seam（默认 `DefaultDingTalkClient`，禁用 SDK 日志、显式超时与 `errcode==0` 校验、凭据脱敏与响应体截断） |
+| `com.ddf.boot.common.alarm.transport.LarkTransport`         | Lark 底层传输 seam（默认 JDK `HttpClient`，Webhook/userInfo 脱敏与响应体截断）                      |
+| `com.ddf.boot.common.alarm.notify.CodeExceptionNotify`      | `GlobalExceptionEvent` 监听入口（错误码精确匹配、异常消息子串匹配、Ant 风格 URL 忽略）                        |
+| `com.ddf.boot.common.alarm.notify.LogErrorNotify`           | `LogErrorEvent` 监听入口（承接 `ddf-common-log4j` 事件）                                     |
+| `com.ddf.boot.common.alarm.notify.TableNotifyImpl`          | 分表巡检告警构造入口（凭据脱敏连接串，经由 `AlarmDispatcher` 全渠道扇出）                                     |
+| `com.ddf.boot.common.alarm.config.AlarmProperties`          | 通用静默窗口、日志告警开关/窗口与 `biz-resource-mapping-code` 配置                                   |
+| `com.ddf.boot.common.alarm.config.ExceptionAlarmProperties` | 异常告警开关与忽略规则配置                                                                      |
+| `com.ddf.boot.common.alarm.enums.AlarmRedisKeyEnum`         | 静默窗口与渠道每日配额 Redis Key 定义                                                           |
 
 ## 使用说明
 

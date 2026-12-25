@@ -40,23 +40,16 @@ class RedisCaptchaStorageTest {
         storage.putAnswer(key, "Ab3D", 300);
         verify(valueOperations).set(key, "ab3d", Duration.ofSeconds(300));
 
-        assertThatThrownBy(() -> storage.putAnswer("user:1", "Ab3D", 300))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> storage.putAnswer("RUNNING:CAPTCHA:abc:verification", "Ab3D", 300))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putAnswer("user:1", "Ab3D", 300)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putAnswer("RUNNING:CAPTCHA:abc:verification", "Ab3D", 300)).isInstanceOf(
+                IllegalArgumentException.class);
     }
 
     @Test
     void getDeleteConsumeShouldRejectArbitraryOrVerificationKeysWithoutTouchingRedis() {
-        String[] illegalKeys = {
-                null,
-                "",
-                "user:token:999",
-                "RUNNING:CAPTCHA",
-                "RUNNING:CAPTCHA:",
-                "RUNNING:CAPTCHA:   ",
-                "RUNNING:CAPTCHA:token-1:verification"
-        };
+        String[] illegalKeys =
+                {null, "", "user:token:999", "RUNNING:CAPTCHA", "RUNNING:CAPTCHA:", "RUNNING:CAPTCHA:   ",
+                        "RUNNING:CAPTCHA:token-1:verification"};
         for (String key : illegalKeys) {
             assertThat(storage.getAnswer(key)).isNull();
             storage.deleteAnswer(key);
@@ -92,22 +85,18 @@ class RedisCaptchaStorageTest {
         storage.putVerification(prefixedUuid, "v-token", 120);
         verify(valueOperations).set("RUNNING:CAPTCHA:u-prefixed:verification", "v-token", Duration.ofSeconds(120));
 
-        when(redisTemplateHelper.stringDeleteWithCheckValue("RUNNING:CAPTCHA:u-prefixed:verification", "v-token"))
-                .thenReturn(true, false);
+        when(redisTemplateHelper.stringDeleteWithCheckValue("RUNNING:CAPTCHA:u-prefixed:verification",
+                "v-token")).thenReturn(true, false);
         assertThat(storage.consumeVerification(prefixedUuid, "v-token")).isTrue();
         assertThat(storage.consumeVerification(prefixedUuid, "v-token")).isFalse();
     }
 
     @Test
     void verificationMethodsShouldValidateBlankInputsWithoutTouchingRedis() {
-        assertThatThrownBy(() -> storage.putVerification(null, "v1", 60))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> storage.putVerification("  ", "v1", 60))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> storage.putVerification("u1", null, 60))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> storage.putVerification("u1", " ", 60))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putVerification(null, "v1", 60)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putVerification("  ", "v1", 60)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putVerification("u1", null, 60)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putVerification("u1", " ", 60)).isInstanceOf(IllegalArgumentException.class);
 
         assertThat(storage.consumeVerification(null, "v1")).isFalse();
         assertThat(storage.consumeVerification("  ", "v1")).isFalse();
@@ -118,8 +107,8 @@ class RedisCaptchaStorageTest {
         storage.putVerification("u1", "v1", 120);
         verify(valueOperations).set("RUNNING:CAPTCHA:u1:verification", "v1", Duration.ofSeconds(120));
 
-        when(redisTemplateHelper.stringDeleteWithCheckValue("RUNNING:CAPTCHA:u1:verification", "v1"))
-                .thenReturn(true, false);
+        when(redisTemplateHelper.stringDeleteWithCheckValue("RUNNING:CAPTCHA:u1:verification", "v1")).thenReturn(true,
+                false);
         assertThat(storage.consumeVerification("u1", "v1")).isTrue();
         assertThat(storage.consumeVerification("u1", "v1")).isFalse();
     }

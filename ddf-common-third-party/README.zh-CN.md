@@ -11,11 +11,11 @@
 
 `ddf-common-third-party` 解决的是 **"阿里云 OSS / SMS 接入的重复样板代码"** 问题。
 
-| 场景          | 典型问题                                    | 模块提供的能力                                                           |
-|-------------|-----------------------------------------|-------------------------------------------------------------------|
-| 阿里云 OSS/STS | 重复初始化 OSSClient / STS AssumeRole 与域名拼接 | `OssHelper`、`OssProperties`、`OssBeanAutoConfiguration`           |
-| 短信验证码/通知    | 短信签名、模板与阿里云 SDK 调用散落在各业务中               | `SmsApi`、`AliYunSmsApiImpl`、`AliYunSmsHelper`、`AliYunSmsProperties` |
-| 密文密钥管理      | 配置文件中保存密文 AK/SK                         | 基于 `GlobalCrypto` 的原子幂等 AES 解密                                   |
+| 场景          | 典型问题                                   | 模块提供的能力                                                             |
+|-------------|----------------------------------------|---------------------------------------------------------------------|
+| 阿里云 OSS/STS | 重复初始化 OSSClient / STS AssumeRole 与域名拼接 | `OssHelper`、`OssProperties`、`OssBeanAutoConfiguration`              |
+| 短信验证码/通知    | 短信签名、模板与阿里云 SDK 调用散落在各业务中              | `SmsApi`、`AliYunSmsApiImpl`、`AliYunSmsHelper`、`AliYunSmsProperties` |
+| 密文密钥管理      | 配置文件中保存密文 AK/SK                        | 基于 `GlobalCrypto` 的原子幂等 AES 解密                                      |
 
 > 若需多云兼容的 S3 协议对象存储（MinIO / AWS S3 / OSS），请参考 `ddf-common-s3`。
 
@@ -118,9 +118,9 @@ public class SmsService {
 
 ## 6. 与其他模块协作
 
-| 模块                | 协作方式                                                    |
-|-------------------|---------------------------------------------------------|
-| `ddf-common-core` | `GlobalCrypto`（AES 密钥解密）、`ResourceUrlUtil`、`PreconditionUtil` |
+| 模块                | 协作方式                                                           |
+|-------------------|----------------------------------------------------------------|
+| `ddf-common-core` | `GlobalCrypto`（AES 密钥解密）、`ResourceUrlUtil`、`PreconditionUtil`  |
 | `ddf-common-api`  | 统一异常体系（`BusinessException`、`ServerErrorException`）与 `JsonUtil` |
 
 ---

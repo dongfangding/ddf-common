@@ -6,10 +6,10 @@ Canal `FlatMessage` 业务分发模块（仅包含分发器与处理器 SPI，�
 
 ## 核心类
 
-| 类路径 | 功能 |
-|---|---|
+| 类路径                                           | 功能                                                               |
+|-----------------------------------------------|------------------------------------------------------------------|
 | `com.ddf.common.canal.CanalMessageDispatcher` | 按表名路由并缓存 `CanalMessageHandler`，将 `FlatMessage` 反序列化为实体列表并同步/异步分发 |
-| `com.ddf.common.canal.CanalMessageHandler` | 表级业务处理接口（`match`、`getEntityClass`、`handle`、`getExecutor`） |
+| `com.ddf.common.canal.CanalMessageHandler`    | 表级业务处理接口（`match`、`getEntityClass`、`handle`、`getExecutor`）        |
 
 ## 使用说明
 

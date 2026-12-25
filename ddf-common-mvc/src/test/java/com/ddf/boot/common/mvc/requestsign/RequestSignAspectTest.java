@@ -35,16 +35,16 @@ class RequestSignAspectTest {
 
     private static final long NOW = 1_700_000_000_000L;
     private static final String SECRET = "abcdefghijklmnopqrstuvwxyz123456";
-    private final RequestSignatureVerifier fixedVerifier =
-            new RequestSignatureVerifier(Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC));
+    private final RequestSignatureVerifier fixedVerifier = new RequestSignatureVerifier(
+            Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC));
 
     @Test
     @DisplayName("无 RequestSign 注解时应直接放行")
     void shouldPassWhenNoRequestSignAnnotation() throws Exception {
         RequestSignAspect aspect = newAspect();
         JoinPoint jp = buildJoinPoint(DemoController.class,
-                DemoController.class.getDeclaredMethod("plain", SignedPayload.class),
-                new String[] {"payload"}, new SignedPayload(null, null, "demo"));
+                DemoController.class.getDeclaredMethod("plain", SignedPayload.class), new String[] {"payload"},
+                new SignedPayload(null, null, "demo"));
 
         assertThatCode(() -> aspect.verify(jp)).doesNotThrowAnyException();
     }
@@ -54,13 +54,11 @@ class RequestSignAspectTest {
     void shouldThrowWhenSignIsMissing() throws Exception {
         RequestSignAspect aspect = newAspect();
         JoinPoint jp = buildJoinPoint(DemoController.class,
-                DemoController.class.getDeclaredMethod("signed", SignedPayload.class),
-                new String[] {"payload"}, new SignedPayload(null, null, "demo"));
+                DemoController.class.getDeclaredMethod("signed", SignedPayload.class), new String[] {"payload"},
+                new SignedPayload(null, null, "demo"));
 
-        assertThatThrownBy(() -> aspect.verify(jp))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        assertThatThrownBy(() -> aspect.verify(jp)).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_ERROR.getCode());
     }
 
     @Test
@@ -72,10 +70,8 @@ class RequestSignAspectTest {
                 DemoController.class.getDeclaredMethod("signedWithNonce", SignedPayload.class),
                 new String[] {"payload"}, payload);
 
-        assertThatThrownBy(() -> aspect.verify(jp))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
+        assertThatThrownBy(() -> aspect.verify(jp)).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
     }
 
     @Test
@@ -91,8 +87,8 @@ class RequestSignAspectTest {
         assertThatCode(() -> aspect.verify(methodJp)).doesNotThrowAnyException();
 
         JoinPoint classJp = buildJoinPoint(ClassSignedController.class,
-                ClassSignedController.class.getDeclaredMethod("submit", SignedPayload.class),
-                new String[] {"payload"}, payload);
+                ClassSignedController.class.getDeclaredMethod("submit", SignedPayload.class), new String[] {"payload"},
+                payload);
         assertThatCode(() -> aspect.verify(classJp)).doesNotThrowAnyException();
     }
 
@@ -117,27 +113,21 @@ class RequestSignAspectTest {
         Method ifaceMethod = ProxyEndpoint.class.getDeclaredMethod("handle", SignedPayload.class);
 
         // 实现类方法级 @RequestSign：缺签必须拦截
-        JoinPoint methodAnnotatedJp = buildJoinPointWithTarget(new MethodAnnotatedEndpointImpl(),
-                ProxyEndpoint.class, ifaceMethod, new String[] {"payload"},
-                new SignedPayload(null, null, "demo"));
-        assertThatThrownBy(() -> aspect.verify(methodAnnotatedJp))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        JoinPoint methodAnnotatedJp = buildJoinPointWithTarget(new MethodAnnotatedEndpointImpl(), ProxyEndpoint.class,
+                ifaceMethod, new String[] {"payload"}, new SignedPayload(null, null, "demo"));
+        assertThatThrownBy(() -> aspect.verify(methodAnnotatedJp)).isInstanceOf(BusinessException.class).extracting(
+                "code").isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
 
         // 实现类类级 @RequestSign：缺签必须拦截，合法签名通过
-        JoinPoint classAnnotatedFailJp = buildJoinPointWithTarget(new ClassAnnotatedEndpointImpl(),
-                ProxyEndpoint.class, ifaceMethod, new String[] {"payload"},
-                new SignedPayload(null, null, "demo"));
-        assertThatThrownBy(() -> aspect.verify(classAnnotatedFailJp))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        JoinPoint classAnnotatedFailJp = buildJoinPointWithTarget(new ClassAnnotatedEndpointImpl(), ProxyEndpoint.class,
+                ifaceMethod, new String[] {"payload"}, new SignedPayload(null, null, "demo"));
+        assertThatThrownBy(() -> aspect.verify(classAnnotatedFailJp)).isInstanceOf(BusinessException.class).extracting(
+                "code").isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
 
         SignedPayload validPayload = new SignedPayload(null, NOW, "demo");
         validPayload.setSign(SignatureUtil.genSelfSignature(SECRET, validPayload));
-        JoinPoint classAnnotatedPassJp = buildJoinPointWithTarget(new ClassAnnotatedEndpointImpl(),
-                ProxyEndpoint.class, ifaceMethod, new String[] {"payload"}, validPayload);
+        JoinPoint classAnnotatedPassJp = buildJoinPointWithTarget(new ClassAnnotatedEndpointImpl(), ProxyEndpoint.class,
+                ifaceMethod, new String[] {"payload"}, validPayload);
         assertThatCode(() -> aspect.verify(classAnnotatedPassJp)).doesNotThrowAnyException();
     }
 
@@ -157,15 +147,13 @@ class RequestSignAspectTest {
         validPayload.setSign(SignatureUtil.genSelfSignature(SECRET, validPayload));
 
         JoinPoint validJp = buildJoinPoint(DemoController.class,
-                DemoController.class.getDeclaredMethod("signedWithNonce", SignedPayload.class),
-                null, validPayload);
+                DemoController.class.getDeclaredMethod("signedWithNonce", SignedPayload.class), null, validPayload);
         assertThatCode(() -> aspect.verify(validJp)).doesNotThrowAnyException();
 
         JoinPoint invalidJp = buildJoinPoint(DemoController.class,
-                DemoController.class.getDeclaredMethod("signed", SignedPayload.class),
-                null, new SignedPayload(null, null, "demo"));
-        assertThatThrownBy(() -> aspect.verify(invalidJp))
-                .isInstanceOf(BusinessException.class)
+                DemoController.class.getDeclaredMethod("signed", SignedPayload.class), null,
+                new SignedPayload(null, null, "demo"));
+        assertThatThrownBy(() -> aspect.verify(invalidJp)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
     }
@@ -175,27 +163,22 @@ class RequestSignAspectTest {
     void shouldFailClosedWhenMethodHasArgsButParameterNamesAreNull() throws Exception {
         RequestSignAspect aspect = newAspect();
         JoinPoint jp = buildJoinPoint(DemoController.class,
-                DemoController.class.getDeclaredMethod("signedPlain", String.class, String.class),
-                null, "some-sign", "codex");
+                DemoController.class.getDeclaredMethod("signedPlain", String.class, String.class), null, "some-sign",
+                "codex");
 
-        assertThatThrownBy(() -> aspect.verify(jp))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        assertThatThrownBy(() -> aspect.verify(jp)).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_ERROR.getCode());
     }
 
     @Test
     @DisplayName("生效的 @RequestSign 无参方法应 fail-closed 抛出 SIGN_ERROR")
     void shouldFailClosedWhenNoArgMethodHasActiveRequestSign() throws Exception {
         RequestSignAspect aspect = newAspect();
-        JoinPoint jp = buildJoinPoint(DemoController.class,
-                DemoController.class.getDeclaredMethod("signedNoArg"),
+        JoinPoint jp = buildJoinPoint(DemoController.class, DemoController.class.getDeclaredMethod("signedNoArg"),
                 null);
 
-        assertThatThrownBy(() -> aspect.verify(jp))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        assertThatThrownBy(() -> aspect.verify(jp)).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_ERROR.getCode());
     }
 
     @Test
@@ -206,10 +189,8 @@ class RequestSignAspectTest {
                 DemoController.class.getDeclaredMethod("signedOnlyRequest", HttpServletRequest.class),
                 new String[] {"request"}, new MockHttpServletRequest());
 
-        assertThatThrownBy(() -> aspect.verify(jp))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
+        assertThatThrownBy(() -> aspect.verify(jp)).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_ERROR.getCode());
     }
 
     @Test
@@ -217,13 +198,11 @@ class RequestSignAspectTest {
     void shouldSkipVerificationWhenRequestSignIgnoreIsTrue() throws Exception {
         RequestSignAspect aspect = newAspect();
         JoinPoint methodIgnoreJp = buildJoinPoint(DemoController.class,
-                DemoController.class.getDeclaredMethod("ignoredNoArg"),
-                null);
+                DemoController.class.getDeclaredMethod("ignoredNoArg"), null);
         assertThatCode(() -> aspect.verify(methodIgnoreJp)).doesNotThrowAnyException();
 
         JoinPoint classMethodIgnoreJp = buildJoinPoint(ClassSignedController.class,
-                ClassSignedController.class.getDeclaredMethod("health"),
-                null);
+                ClassSignedController.class.getDeclaredMethod("health"), null);
         assertThatCode(() -> aspect.verify(classMethodIgnoreJp)).doesNotThrowAnyException();
     }
 
@@ -246,8 +225,7 @@ class RequestSignAspectTest {
         JoinPoint tamperedJp = buildJoinPoint(DemoController.class,
                 DemoController.class.getDeclaredMethod("signedWithPojo", String.class, OrderDto.class),
                 new String[] {"sign", "order"}, sign, tampered);
-        assertThatThrownBy(() -> aspect.verify(tamperedJp))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> aspect.verify(tamperedJp)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
     }
@@ -272,8 +250,7 @@ class RequestSignAspectTest {
         JoinPoint tamperedJp = buildJoinPoint(DemoController.class,
                 DemoController.class.getDeclaredMethod("signedBaseSignWithOrderId", Long.class, SignedPayload.class),
                 new String[] {"orderId", "payload"}, 99L, payload);
-        assertThatThrownBy(() -> aspect.verify(tamperedJp))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> aspect.verify(tamperedJp)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
 
@@ -281,8 +258,7 @@ class RequestSignAspectTest {
         JoinPoint missingNamesJp = buildJoinPoint(DemoController.class,
                 DemoController.class.getDeclaredMethod("signedBaseSignWithOrderId", Long.class, SignedPayload.class),
                 null, 42L, payload);
-        assertThatThrownBy(() -> aspect.verify(missingNamesJp))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> aspect.verify(missingNamesJp)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_ERROR.getCode());
 
@@ -291,8 +267,7 @@ class RequestSignAspectTest {
         onlyBasePayload.setSign(SignatureUtil.genSelfSignature(SECRET, onlyBasePayload));
         JoinPoint withRequestJp = buildJoinPoint(DemoController.class,
                 DemoController.class.getDeclaredMethod("signedBaseSignWithRequest", SignedPayload.class,
-                        HttpServletRequest.class),
-                null, onlyBasePayload, new MockHttpServletRequest());
+                        HttpServletRequest.class), null, onlyBasePayload, new MockHttpServletRequest());
         assertThatCode(() -> aspect.verify(withRequestJp)).doesNotThrowAnyException();
     }
 
@@ -304,19 +279,17 @@ class RequestSignAspectTest {
         JoinPoint missingBothJp = buildJoinPoint(DemoController.class,
                 DemoController.class.getDeclaredMethod("signedPlainWithObjectTs", String.class, Object.class),
                 new String[] {"name", BaseSign.SELF_TIMESTAMP_FIELD}, "codex", NOW - 60_000L);
-        assertThatThrownBy(() -> aspect.verify(missingBothJp))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> aspect.verify(missingBothJp)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
 
         // Double / Float / BigDecimal 小数不能直接按 Number.longValue() 截断，应抛 SIGN_TIMESTAMP_ERROR
-        for (Object invalidTs : new Object[] {Double.valueOf(NOW + 0.5), Float.valueOf(1000.5f),
-                new BigDecimal(NOW + ".5")}) {
+        for (Object invalidTs : new Object[] {Double.valueOf(NOW + 0.5), Float.valueOf(1000.5f), new BigDecimal(
+                NOW + ".5")}) {
             JoinPoint floatTsJp = buildJoinPoint(DemoController.class,
                     DemoController.class.getDeclaredMethod("signedPlainWithObjectTs", String.class, Object.class),
                     new String[] {"name", BaseSign.SELF_TIMESTAMP_FIELD}, "codex", invalidTs);
-            assertThatThrownBy(() -> aspect.verify(floatTsJp))
-                    .isInstanceOf(BusinessException.class)
+            assertThatThrownBy(() -> aspect.verify(floatTsJp)).isInstanceOf(BusinessException.class)
                     .extracting("code")
                     .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
         }
@@ -333,10 +306,8 @@ class RequestSignAspectTest {
                 DemoController.class.getDeclaredMethod("signedBaseSignWithExtraTs", SignedPayload.class, Long.class),
                 new String[] {"payload", BaseSign.SELF_TIMESTAMP_FIELD}, payload, NOW);
 
-        assertThatThrownBy(() -> aspect.verify(jp))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
+        assertThatThrownBy(() -> aspect.verify(jp)).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                BaseErrorCallbackCode.SIGN_TIMESTAMP_ERROR.getCode());
     }
 
     @Test
@@ -349,8 +320,9 @@ class RequestSignAspectTest {
         String sign = SignatureUtil.genSelfSignature(SECRET, signSource);
 
         JoinPoint jp = buildJoinPoint(DemoController.class,
-                DemoController.class.getDeclaredMethod("signedPlainWithNonce", String.class, String.class, String.class),
-                new String[] {"sign", "name", BaseSign.SELF_TIMESTAMP_FIELD}, sign, "codex", String.valueOf(NOW));
+                DemoController.class.getDeclaredMethod("signedPlainWithNonce", String.class, String.class,
+                        String.class), new String[] {"sign", "name", BaseSign.SELF_TIMESTAMP_FIELD}, sign, "codex",
+                String.valueOf(NOW));
 
         assertThatCode(() -> aspect.verify(jp)).doesNotThrowAnyException();
     }
@@ -382,6 +354,7 @@ class RequestSignAspectTest {
         void handle(SignedPayload payload);
     }
 
+
     static class MethodAnnotatedEndpointImpl implements ProxyEndpoint {
         @Override
         @RequestSign
@@ -389,12 +362,14 @@ class RequestSignAspectTest {
         }
     }
 
+
     @RequestSign
     static class ClassAnnotatedEndpointImpl implements ProxyEndpoint {
         @Override
         public void handle(SignedPayload payload) {
         }
     }
+
 
     static class DemoController {
         public void plain(SignedPayload payload) {
@@ -449,6 +424,7 @@ class RequestSignAspectTest {
         }
     }
 
+
     @RequestSign
     static class ClassSignedController {
         public void submit(SignedPayload payload) {
@@ -458,6 +434,7 @@ class RequestSignAspectTest {
         public void health() {
         }
     }
+
 
     static class OrderDto {
         private Long orderId;
@@ -484,6 +461,7 @@ class RequestSignAspectTest {
             this.item = item;
         }
     }
+
 
     static class SignedPayload implements BaseSign {
         private String sign;

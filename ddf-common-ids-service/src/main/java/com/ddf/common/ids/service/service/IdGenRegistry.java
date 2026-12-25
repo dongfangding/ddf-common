@@ -19,8 +19,8 @@ public class IdGenRegistry {
     private final List<IDGen> idGens;
 
     public IdGenRegistry(List<IDGen> idGens) {
-        this.idGens = idGens == null ? List.of()
-                : idGens.stream().filter(IDGen::supportsKey).collect(Collectors.toList());
+        this.idGens = idGens == null ? List.of() : idGens.stream().filter(IDGen::supportsKey).collect(
+                Collectors.toList());
     }
 
     /**

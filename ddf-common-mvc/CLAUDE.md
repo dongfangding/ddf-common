@@ -6,14 +6,14 @@
 
 ## 核心类
 
-| 类路径                                                                     | 功能            |
-|-------------------------------------------------------------------------|---------------|
-| `com.ddf.boot.common.mvc.config.CoreWebConfig`                          | Web 核心配置      |
-| `com.ddf.boot.common.mvc.exception200.GlobalExceptionProcessor`         | 全局异常核心处理引擎    |
-| `com.ddf.boot.common.mvc.exception200.AbstractExceptionHandler`         | 异常处理器薄外壳      |
-| `com.ddf.boot.common.mvc.i18n.I18nMessageResolver`                      | 国际化消息解析器      |
-| `com.ddf.boot.common.mvc.requestsign.RequestSignAspect`                 | `@RequestSign` 验签切面 |
-| `com.ddf.boot.common.mvc.filter.CachingRequestBodyFilter`               | 请求体缓存过滤器      |
+| 类路径                                                             | 功能                  |
+|-----------------------------------------------------------------|---------------------|
+| `com.ddf.boot.common.mvc.config.CoreWebConfig`                  | Web 核心配置            |
+| `com.ddf.boot.common.mvc.exception200.GlobalExceptionProcessor` | 全局异常核心处理引擎          |
+| `com.ddf.boot.common.mvc.exception200.AbstractExceptionHandler` | 异常处理器薄外壳            |
+| `com.ddf.boot.common.mvc.i18n.I18nMessageResolver`              | 国际化消息解析器            |
+| `com.ddf.boot.common.mvc.requestsign.RequestSignAspect`         | `@RequestSign` 验签切面 |
+| `com.ddf.boot.common.mvc.filter.CachingRequestBodyFilter`       | 请求体缓存过滤器            |
 
 ## 功能说明
 

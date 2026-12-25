@@ -29,8 +29,7 @@ class OssPropertiesTest {
         when(failingCrypto.aesDecryptStr("enc-ak")).thenReturn("plain-ak");
         when(failingCrypto.aesDecryptStr("enc-sk")).thenThrow(new IllegalStateException("decrypt sk failed"));
 
-        assertThatThrownBy(() -> props.decryptSecretsIfNeeded(failingCrypto))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> props.decryptSecretsIfNeeded(failingCrypto)).isInstanceOf(IllegalStateException.class)
                 .hasMessage("decrypt sk failed");
 
         // 原子性保障：accessKeyId 未被提前覆盖为明文，且可安全重试
@@ -54,10 +53,10 @@ class OssPropertiesTest {
     @Test
     @DisplayName("不得暴露 setDecrypted/isDecrypted 防止配置属性外部绑定绕过，且 toString 不应泄露密钥")
     void shouldHideDecryptedFromLombokAndExcludeSecretsFromToString() {
-        assertThatThrownBy(() -> OssProperties.class.getMethod("setDecrypted", boolean.class))
-                .isInstanceOf(NoSuchMethodException.class);
-        assertThatThrownBy(() -> OssProperties.class.getMethod("isDecrypted"))
-                .isInstanceOf(NoSuchMethodException.class);
+        assertThatThrownBy(() -> OssProperties.class.getMethod("setDecrypted", boolean.class)).isInstanceOf(
+                NoSuchMethodException.class);
+        assertThatThrownBy(() -> OssProperties.class.getMethod("isDecrypted")).isInstanceOf(
+                NoSuchMethodException.class);
 
         OssProperties props = new OssProperties();
         props.setEndpoint("https://oss-cn-hangzhou.aliyuncs.com");
@@ -87,8 +86,7 @@ class OssPropertiesTest {
         encrypted.setSecret(true);
         encrypted.setAccessKeyId("enc-ak");
         encrypted.setAccessKeySecret("enc-sk");
-        assertThatThrownBy(() -> encrypted.decryptSecretsIfNeeded(null))
-                .isInstanceOf(NullPointerException.class)
+        assertThatThrownBy(() -> encrypted.decryptSecretsIfNeeded(null)).isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("GlobalCrypto");
     }
 }

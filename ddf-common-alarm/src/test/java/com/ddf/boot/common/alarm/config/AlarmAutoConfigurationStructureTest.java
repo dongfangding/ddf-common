@@ -46,9 +46,9 @@ import static org.mockito.Mockito.mock;
  */
 class AlarmAutoConfigurationStructureTest {
 
-    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(AlarmAutoConfiguration.class))
-            .withBean(EnvironmentHelper.class, () -> mock(EnvironmentHelper.class));
+    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner().withConfiguration(
+            AutoConfigurations.of(AlarmAutoConfiguration.class)).withBean(EnvironmentHelper.class,
+            () -> mock(EnvironmentHelper.class));
 
     @Test
     @DisplayName("AlarmAutoConfiguration 不再使用 ComponentScan")
@@ -73,38 +73,31 @@ class AlarmAutoConfigurationStructureTest {
         assertThat(annotation).isNotNull();
         assertThat(annotation.afterName()).containsExactlyInAnyOrder(
                 "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
-                "com.ddf.boot.common.redis.config.RedisCustomizeAutoConfiguration"
-        );
+                "com.ddf.boot.common.redis.config.RedisCustomizeAutoConfiguration");
     }
 
     @Test
     @DisplayName("与 Redis 自动配置同时加载时能正常装配 Redis 静默窗口与配额控制 Bean")
     void shouldAutoConfigureRedisControlsWhenRedisAutoConfigurationsPresent() {
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(
-                        AlarmAutoConfiguration.class,
-                        RedisAutoConfiguration.class,
-                        RedisCustomizeAutoConfiguration.class))
-                .withBean(EnvironmentHelper.class, () -> mock(EnvironmentHelper.class))
-                .withBean(RedisConnectionFactory.class, () -> mock(RedisConnectionFactory.class))
-                .withBean(RedissonClient.class, () -> mock(RedissonClient.class))
-                .run(context -> {
-                    assertThat(context).hasSingleBean(AlarmDispatcher.class);
-                    assertThat(context).hasSingleBean(AlarmFrequencyControl.class);
-                    assertThat(context).getBean(AlarmFrequencyControl.class)
-                            .isInstanceOf(RedisAlarmFrequencyControl.class);
-                    assertThat(context).hasSingleBean(ChannelQuotaControl.class);
-                    assertThat(context).getBean(ChannelQuotaControl.class)
-                            .isInstanceOf(RedisChannelQuotaControl.class);
-                });
+        new ApplicationContextRunner().withConfiguration(
+                AutoConfigurations.of(AlarmAutoConfiguration.class, RedisAutoConfiguration.class,
+                        RedisCustomizeAutoConfiguration.class)).withBean(EnvironmentHelper.class,
+                () -> mock(EnvironmentHelper.class)).withBean(RedisConnectionFactory.class,
+                () -> mock(RedisConnectionFactory.class)).withBean(RedissonClient.class,
+                () -> mock(RedissonClient.class)).run(context -> {
+            assertThat(context).hasSingleBean(AlarmDispatcher.class);
+            assertThat(context).hasSingleBean(AlarmFrequencyControl.class);
+            assertThat(context).getBean(AlarmFrequencyControl.class).isInstanceOf(RedisAlarmFrequencyControl.class);
+            assertThat(context).hasSingleBean(ChannelQuotaControl.class);
+            assertThat(context).getBean(ChannelQuotaControl.class).isInstanceOf(RedisChannelQuotaControl.class);
+        });
     }
 
     @Test
     @DisplayName("容器存在多个 ThreadPoolTaskExecutor 时按 Qualifier 注入 globalExceptionExecutor")
     void shouldQualifyGlobalExceptionExecutorWhenMultipleExecutorsExist() {
-        contextRunner
-                .withBean("customTaskExecutor", ThreadPoolTaskExecutor.class, ThreadPoolTaskExecutor::new)
-                .run(context -> {
+        contextRunner.withBean("customTaskExecutor", ThreadPoolTaskExecutor.class, ThreadPoolTaskExecutor::new).run(
+                context -> {
                     assertThat(context).hasSingleBean(AlarmDispatcher.class);
                     assertThat(context.getBeansOfType(ThreadPoolTaskExecutor.class)).hasSize(2);
                 });
@@ -130,8 +123,8 @@ class AlarmAutoConfigurationStructureTest {
         contextRunner.run(context -> {
             ThreadPoolTaskExecutor executor = context.getBean("globalExceptionExecutor", ThreadPoolTaskExecutor.class);
             ThreadPoolExecutor underlying = executor.getThreadPoolExecutor();
-            assertThat(underlying.getRejectedExecutionHandler())
-                    .isNotInstanceOf(ThreadPoolExecutor.CallerRunsPolicy.class);
+            assertThat(underlying.getRejectedExecutionHandler()).isNotInstanceOf(
+                    ThreadPoolExecutor.CallerRunsPolicy.class);
 
             AtomicBoolean ranInCallerThread = new AtomicBoolean(false);
             underlying.getRejectedExecutionHandler().rejectedExecution(() -> ranInCallerThread.set(true), underlying);
@@ -142,9 +135,8 @@ class AlarmAutoConfigurationStructureTest {
     @Test
     @DisplayName("AlarmProperties.bizResourceMappingCode 应正确绑定")
     void shouldBindBizResourceMappingCodeProperty() {
-        contextRunner
-                .withPropertyValues("customizer.infra.alarm.biz-resource-mapping-code=dba-tablescan")
-                .run(context -> {
+        contextRunner.withPropertyValues("customizer.infra.alarm.biz-resource-mapping-code=dba-tablescan").run(
+                context -> {
                     AlarmProperties properties = context.getBean(AlarmProperties.class);
                     assertThat(properties.getBizResourceMappingCode()).isEqualTo("dba-tablescan");
                     assertThat(context).hasSingleBean(TableNotify.class);
@@ -162,27 +154,23 @@ class AlarmAutoConfigurationStructureTest {
     @Test
     @DisplayName("类路径缺失 Redis 与 spring-cloud-context 时仍能正常启动装配核心告警链路")
     void shouldStartCleanlyWithoutRedisAndSpringCloudContextClasses() {
-        new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader(
-                        "org.springframework.data.redis",
-                        "com.ddf.boot.common.redis",
-                        "org.springframework.cloud.context"))
-                .withConfiguration(AutoConfigurations.of(AlarmAutoConfiguration.class))
-                .withBean(EnvironmentHelper.class, () -> mock(EnvironmentHelper.class))
-                .withPropertyValues("customizer.infra.alarm.biz-resource-mapping-code=dba-scan")
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).hasSingleBean(AlarmDispatcher.class);
-                    assertThat(context).hasSingleBean(DingTalkAlarmChannel.class);
-                    assertThat(context).hasSingleBean(LarkAlarmChannel.class);
-                    assertThat(context).hasSingleBean(CodeExceptionNotify.class);
-                    assertThat(context).hasSingleBean(LogErrorNotify.class);
-                    assertThat(context).hasSingleBean(TableNotify.class);
-                    assertThat(context).doesNotHaveBean(AlarmFrequencyControl.class);
-                    assertThat(context).doesNotHaveBean(ChannelQuotaControl.class);
-                    assertThat(context.getBean(AlarmProperties.class).getBizResourceMappingCode())
-                            .isEqualTo("dba-scan");
-                });
+        new ApplicationContextRunner().withClassLoader(
+                new FilteredClassLoader("org.springframework.data.redis", "com.ddf.boot.common.redis",
+                        "org.springframework.cloud.context")).withConfiguration(
+                AutoConfigurations.of(AlarmAutoConfiguration.class)).withBean(EnvironmentHelper.class,
+                () -> mock(EnvironmentHelper.class)).withPropertyValues(
+                "customizer.infra.alarm.biz-resource-mapping-code=dba-scan").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(AlarmDispatcher.class);
+            assertThat(context).hasSingleBean(DingTalkAlarmChannel.class);
+            assertThat(context).hasSingleBean(LarkAlarmChannel.class);
+            assertThat(context).hasSingleBean(CodeExceptionNotify.class);
+            assertThat(context).hasSingleBean(LogErrorNotify.class);
+            assertThat(context).hasSingleBean(TableNotify.class);
+            assertThat(context).doesNotHaveBean(AlarmFrequencyControl.class);
+            assertThat(context).doesNotHaveBean(ChannelQuotaControl.class);
+            assertThat(context.getBean(AlarmProperties.class).getBizResourceMappingCode()).isEqualTo("dba-scan");
+        });
     }
 
     @Test
@@ -195,45 +183,40 @@ class AlarmAutoConfigurationStructureTest {
         LogErrorNotify customLogNotify = mock(LogErrorNotify.class);
         TableScan customTableScan = mock(TableScan.class);
 
-        contextRunner
-                .withPropertyValues("customizer.infra.alarm.tablescan.enabled=true")
-                .withBean("globalExceptionExecutor", ThreadPoolTaskExecutor.class, () -> customExecutor)
-                .withBean("myDingTalk", DingTalkAlarmChannel.class, () -> customDingTalk)
-                .withBean("myLark", LarkAlarmChannel.class, () -> customLark)
-                .withBean("myCodeNotify", CodeExceptionNotify.class, () -> customCodeNotify)
-                .withBean("myLogNotify", LogErrorNotify.class, () -> customLogNotify)
-                .withBean("myTableScan", TableScan.class, () -> customTableScan)
-                .run(context -> {
-                    assertThat(context.getBean("globalExceptionExecutor")).isSameAs(customExecutor);
-                    assertThat(context.getBean(DingTalkAlarmChannel.class)).isSameAs(customDingTalk);
-                    assertThat(context.getBean(LarkAlarmChannel.class)).isSameAs(customLark);
-                    assertThat(context.getBean(CodeExceptionNotify.class)).isSameAs(customCodeNotify);
-                    assertThat(context.getBean(LogErrorNotify.class)).isSameAs(customLogNotify);
-                    assertThat(context.getBean(TableScan.class)).isSameAs(customTableScan);
-                });
+        contextRunner.withPropertyValues("customizer.infra.alarm.tablescan.enabled=true").withBean(
+                "globalExceptionExecutor", ThreadPoolTaskExecutor.class, () -> customExecutor).withBean("myDingTalk",
+                DingTalkAlarmChannel.class, () -> customDingTalk).withBean("myLark", LarkAlarmChannel.class,
+                () -> customLark).withBean("myCodeNotify", CodeExceptionNotify.class, () -> customCodeNotify).withBean(
+                "myLogNotify", LogErrorNotify.class, () -> customLogNotify).withBean("myTableScan", TableScan.class,
+                () -> customTableScan).run(context -> {
+            assertThat(context.getBean("globalExceptionExecutor")).isSameAs(customExecutor);
+            assertThat(context.getBean(DingTalkAlarmChannel.class)).isSameAs(customDingTalk);
+            assertThat(context.getBean(LarkAlarmChannel.class)).isSameAs(customLark);
+            assertThat(context.getBean(CodeExceptionNotify.class)).isSameAs(customCodeNotify);
+            assertThat(context.getBean(LogErrorNotify.class)).isSameAs(customLogNotify);
+            assertThat(context.getBean(TableScan.class)).isSameAs(customTableScan);
+        });
 
         // 注册第三方自定义 AlarmChannel 不应关闭内置 DingTalk/Lark 渠道
-        contextRunner
-                .withBean("wecomChannel", AlarmChannel.class, () -> new AlarmChannel() {
-                    @Override
-                    public String getChannelType() {
-                        return "wecom";
-                    }
+        contextRunner.withBean("wecomChannel", AlarmChannel.class, () -> new AlarmChannel() {
+            @Override
+            public String getChannelType() {
+                return "wecom";
+            }
 
-                    @Override
-                    public boolean isEnabled(AlarmScene scene, String routeKey) {
-                        return false;
-                    }
+            @Override
+            public boolean isEnabled(AlarmScene scene, String routeKey) {
+                return false;
+            }
 
-                    @Override
-                    public void send(AlarmMessage message) {
-                    }
-                })
-                .run(context -> {
-                    assertThat(context).hasSingleBean(DingTalkAlarmChannel.class);
-                    assertThat(context).hasSingleBean(LarkAlarmChannel.class);
-                    assertThat(context.getBeansOfType(AlarmChannel.class)).hasSize(3);
-                });
+            @Override
+            public void send(AlarmMessage message) {
+            }
+        }).run(context -> {
+            assertThat(context).hasSingleBean(DingTalkAlarmChannel.class);
+            assertThat(context).hasSingleBean(LarkAlarmChannel.class);
+            assertThat(context.getBeansOfType(AlarmChannel.class)).hasSize(3);
+        });
     }
 
     private void assertNotAnnotatedWithComponent(Class<?> type) {

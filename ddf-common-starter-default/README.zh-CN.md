@@ -46,23 +46,23 @@
 
 ### 3.1 `ddf-common-starter-web`（Web 基础层）
 
-| 子模块                         | 核心能力                                                                                  |
-|-----------------------------|---------------------------------------------------------------------------------------|
-| `ddf-common-api`            | 统一响应体 `ResponseData`、业务异常 `BusinessException`、错误码体系                                  |
+| 子模块                         | 核心能力                                                                                |
+|-----------------------------|-------------------------------------------------------------------------------------|
+| `ddf-common-api`            | 统一响应体 `ResponseData`、业务异常 `BusinessException`、错误码体系                                 |
 | `ddf-common-core`           | 工具集（Hutool/Guava/Fastjson2）、加密、雪花 ID、本地缓存、线程池                                       |
-| `ddf-common-mvc`            | 全局异常处理（`GlobalExceptionProcessor`）、国际化（`I18nMessageResolver`）、`@RequestSign`、请求体缓存 |
+| `ddf-common-mvc`            | 全局异常处理（`GlobalExceptionProcessor`）、国际化（`I18nMessageResolver`）、`@RequestSign`、请求体缓存  |
 | `ddf-common-authentication` | AES Token 认证拦截器、防重放验签、`UserContextUtil`、可替换 `TokenCache`（需显式 `@EnableAuthenticate`） |
-| `ddf-common-limit`          | 令牌桶/滑动窗口/漏桶限流 `@RateLimit`、防重复提交 `@Repeatable`（传递引入 `ddf-common-redis`）           |
+| `ddf-common-limit`          | 令牌桶/滑动窗口/漏桶限流 `@RateLimit`、防重复提交 `@Repeatable`（传递引入 `ddf-common-redis`）             |
 | `ddf-common-log4j`          | Log4j2 + Disruptor 异步日志（与 `ddf-common-log4j-bom` 配合可全局彻底替换 Logback）                 |
 
 ### 3.2 `ddf-common-data-mysql-starter`（数据接入层）
 
-| 能力              | 说明                                                                |
-|-----------------|-------------------------------------------------------------------|
-| JDBC + MySQL 驱动 | `spring-boot-starter-jdbc` + `mysql-connector-j`                  |
+| 能力              | 说明                                                               |
+|-----------------|------------------------------------------------------------------|
+| JDBC + MySQL 驱动 | `spring-boot-starter-jdbc` + `mysql-connector-j`                 |
 | Druid 连接池       | `druid-spring-boot-3-starter`，默认关闭 `usePingMethod`（`false`）兼容性修复 |
-| MyBatis         | `mybatis-spring-boot-starter`                                     |
-| PageHelper 分页   | `pagehelper-spring-boot-starter` + `PageHelperUtil` 分页桥接工具        |
+| MyBatis         | `mybatis-spring-boot-starter`                                    |
+| PageHelper 分页   | `pagehelper-spring-boot-starter` + `PageHelperUtil` 分页桥接工具       |
 
 ### 3.3 `ddf-common-governance-starter`（治理扩展层）
 
@@ -275,14 +275,14 @@ customizer:
 
 ## 6. 与其他模块协作
 
-| 模块                              | 协作方式                                              |
-|---------------------------------|---------------------------------------------------|
-| `ddf-common-starter-web`        | `starter-default` 的底层 Web 基础层（已含认证、限流与 Log4j2）    |
+| 模块                              | 协作方式                                                        |
+|---------------------------------|-------------------------------------------------------------|
+| `ddf-common-starter-web`        | `starter-default` 的底层 Web 基础层（已含认证、限流与 Log4j2）              |
 | `ddf-common-data-mysql-starter` | `starter-default` 的数据层（JDBC/MySQL/Druid/MyBatis/PageHelper） |
-| `ddf-common-governance-starter` | `starter-default` 的治理层（Mail + Actuator 线程池指标）     |
-| `ddf-common-log4j-bom`          | 在 `<dependencyManagement>` 最前 import，全局锁定 Log4j2  |
-| `ddf-common-distributed-lock`   | 按需叠加，提供 Redisson / Zookeeper 分布式锁                 |
-| `ddf-common-ids-service`        | 按需叠加，提供雪花 / 号段分布式发号服务                             |
+| `ddf-common-governance-starter` | `starter-default` 的治理层（Mail + Actuator 线程池指标）               |
+| `ddf-common-log4j-bom`          | 在 `<dependencyManagement>` 最前 import，全局锁定 Log4j2            |
+| `ddf-common-distributed-lock`   | 按需叠加，提供 Redisson / Zookeeper 分布式锁                           |
+| `ddf-common-ids-service`        | 按需叠加，提供雪花 / 号段分布式发号服务                                       |
 
 ---
 

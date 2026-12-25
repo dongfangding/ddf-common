@@ -113,7 +113,7 @@ public class StompWebSocketConfig implements WebSocketMessageBrokerConfigurer {
      */
     @Bean
     public StompMessageHelper stompMessageHelper(SimpMessagingTemplate messagingTemplate,
-                                                  RedissonClient redissonClient) {
+            RedissonClient redissonClient) {
         return new StompMessageHelper(messagingTemplate, redissonClient);
     }
 }

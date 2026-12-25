@@ -19,32 +19,30 @@ class RedisAlarmFrequencyControlTest {
     @Test
     void shouldUseAlarmRedisKeyEnumAndProvidedDuration() {
         StringRedisTemplate template = mock(StringRedisTemplate.class);
-        @SuppressWarnings("unchecked")
-        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        @SuppressWarnings("unchecked") ValueOperations<String, String> valueOps = mock(ValueOperations.class);
         when(template.opsForValue()).thenReturn(valueOps);
-        when(valueOps.setIfAbsent("alarm:silence:exception:500", "1", Duration.ofMinutes(3)))
-                .thenReturn(Boolean.TRUE, Boolean.FALSE);
+        when(valueOps.setIfAbsent("alarm:silence:exception:500", "1", Duration.ofMinutes(3))).thenReturn(Boolean.TRUE,
+                Boolean.FALSE);
 
         RedisAlarmFrequencyControl control = new RedisAlarmFrequencyControl(template);
 
         assertThat(control.tryAcquire("exception:500", Duration.ofMinutes(3))).isTrue();
         assertThat(control.tryAcquire("exception:500", Duration.ofMinutes(3))).isFalse();
-        verify(valueOps, org.mockito.Mockito.times(2))
-                .setIfAbsent("alarm:silence:exception:500", "1", Duration.ofMinutes(3));
+        verify(valueOps, org.mockito.Mockito.times(2)).setIfAbsent("alarm:silence:exception:500", "1",
+                Duration.ofMinutes(3));
     }
 
     @Test
     void shouldPrefixApplicationNameToIsolateCustomDedupKeysAcrossApplications() {
         StringRedisTemplate template = mock(StringRedisTemplate.class);
-        @SuppressWarnings("unchecked")
-        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        @SuppressWarnings("unchecked") ValueOperations<String, String> valueOps = mock(ValueOperations.class);
         when(template.opsForValue()).thenReturn(valueOps);
-        when(valueOps.setIfAbsent("order-app:alarm:silence:biz:pay-timeout", "1", Duration.ofMinutes(5)))
-                .thenReturn(Boolean.TRUE, Boolean.FALSE);
-        when(valueOps.setIfAbsent("pay-app:alarm:silence:biz:pay-timeout", "1", Duration.ofMinutes(5)))
-                .thenReturn(Boolean.TRUE);
-        when(valueOps.setIfAbsent("alarm:silence:biz:pay-timeout", "1", Duration.ofMinutes(5)))
-                .thenReturn(Boolean.TRUE);
+        when(valueOps.setIfAbsent("order-app:alarm:silence:biz:pay-timeout", "1", Duration.ofMinutes(5))).thenReturn(
+                Boolean.TRUE, Boolean.FALSE);
+        when(valueOps.setIfAbsent("pay-app:alarm:silence:biz:pay-timeout", "1", Duration.ofMinutes(5))).thenReturn(
+                Boolean.TRUE);
+        when(valueOps.setIfAbsent("alarm:silence:biz:pay-timeout", "1", Duration.ofMinutes(5))).thenReturn(
+                Boolean.TRUE);
 
         RedisAlarmFrequencyControl orderControl = new RedisAlarmFrequencyControl(template, "order-app");
         RedisAlarmFrequencyControl payControl = new RedisAlarmFrequencyControl(template, "pay-app");
@@ -55,8 +53,8 @@ class RedisAlarmFrequencyControlTest {
         assertThat(payControl.tryAcquire("biz:pay-timeout", Duration.ofMinutes(5))).isTrue();
         assertThat(blankAppControl.tryAcquire("biz:pay-timeout", Duration.ofMinutes(5))).isTrue();
 
-        verify(valueOps, org.mockito.Mockito.times(2))
-                .setIfAbsent("order-app:alarm:silence:biz:pay-timeout", "1", Duration.ofMinutes(5));
+        verify(valueOps, org.mockito.Mockito.times(2)).setIfAbsent("order-app:alarm:silence:biz:pay-timeout", "1",
+                Duration.ofMinutes(5));
         verify(valueOps).setIfAbsent("pay-app:alarm:silence:biz:pay-timeout", "1", Duration.ofMinutes(5));
         verify(valueOps).setIfAbsent("alarm:silence:biz:pay-timeout", "1", Duration.ofMinutes(5));
     }

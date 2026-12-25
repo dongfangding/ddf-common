@@ -12,12 +12,12 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-netty-broker` solves **"building custom-protocol Netty NIO TCP long-lived connections"**.
 
-| Scenario                   | Typical Problem                                        | What This Module Provides                                                     |
-|----------------------------|--------------------------------------------------------|-------------------------------------------------------------------------------|
-| Proprietary TCP protocols  | HTTP is unsuitable for full-duplex binary/custom links | `BrokerServer`, `TCPClient`, and `RequestContent<T>`                          |
-| Custom framing & metadata  | Packet fragmentation and header propagation            | `RequestContentCodec` with `extra` key-value metadata headers                 |
-| Encrypted transport        | Public-network eavesdropping                           | `KeyManagerFactoryHelper` loading server JKS keystores                        |
-| Graceful resource shutdown | Leaked Netty EventLoopGroups or schedulers on stop     | `BrokerServer#close()` cleanly stops `syncExecutor` and `EventLoopGroup`s     |
+| Scenario                   | Typical Problem                                        | What This Module Provides                                                 |
+|----------------------------|--------------------------------------------------------|---------------------------------------------------------------------------|
+| Proprietary TCP protocols  | HTTP is unsuitable for full-duplex binary/custom links | `BrokerServer`, `TCPClient`, and `RequestContent<T>`                      |
+| Custom framing & metadata  | Packet fragmentation and header propagation            | `RequestContentCodec` with `extra` key-value metadata headers             |
+| Encrypted transport        | Public-network eavesdropping                           | `KeyManagerFactoryHelper` loading server JKS keystores                    |
+| Graceful resource shutdown | Leaked Netty EventLoopGroups or schedulers on stop     | `BrokerServer#close()` cleanly stops `syncExecutor` and `EventLoopGroup`s |
 
 > **Note**: Excluded from Maven Central deployment (`excludeArtifacts` in root `pom.xml`). Build locally if needed.
 
@@ -104,11 +104,11 @@ request.setExtra("traceId: " + UUID.randomUUID());
 
 ## 6. Interplay with Other Modules
 
-| Module                 | How They Cooperate                                                                     |
-|------------------------|----------------------------------------------------------------------------------------|
-| `ddf-common-api`       | Supplies `JsonUtil`                                                                    |
-| `ddf-common-core`      | Supplies `IdsUtil` for `requestId` generation                                          |
-| `ddf-common-websocket` | Prefer `ddf-common-websocket` / `stomp` for browsers; use this module for native TCP   |
+| Module                 | How They Cooperate                                                                   |
+|------------------------|--------------------------------------------------------------------------------------|
+| `ddf-common-api`       | Supplies `JsonUtil`                                                                  |
+| `ddf-common-core`      | Supplies `IdsUtil` for `requestId` generation                                        |
+| `ddf-common-websocket` | Prefer `ddf-common-websocket` / `stomp` for browsers; use this module for native TCP |
 
 ---
 

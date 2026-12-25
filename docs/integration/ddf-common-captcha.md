@@ -4,14 +4,14 @@
 
 ## 核心能力
 
-| 能力           | 说明                                                   | 关键类 / 入口                                                      |
-|--------------|------------------------------------------------------|---------------------------------------------------------------|
-| 统一入口         | 生成 / 校验 / 二次校验                                       | `helper.CaptchaHelper`                                        |
-| 验证码处理器 SPI   | 按 `CaptchaType` 对称承担生成与校验                             | `handler.CaptchaHandler`                                      |
-| 内置处理器        | 字符 / 数学 / 滑块 / 点选验证码默认实现                             | `TextCaptchaHandler` / `MathCaptchaHandler` / `AjCaptchaHandler` |
-| 验证码存储 SPI    | 写入、原子消费、二次校验凭证存储（Redis / Local 双实现）                  | `storage.CaptchaStorage` / `RedisCaptchaStorage` / `LocalCaptchaStorage` |
-| 校验事件         | 校验成功 / 失败时发布                                         | `event.CaptchaVerifyEvent`                                    |
-| 配置属性         | 缓存类型、有效期、Kaptcha 与 AJ 样式                             | `properties.CaptchaProperties`                                |
+| 能力         | 说明                                  | 关键类 / 入口                                                                 |
+|------------|-------------------------------------|--------------------------------------------------------------------------|
+| 统一入口       | 生成 / 校验 / 二次校验                      | `helper.CaptchaHelper`                                                   |
+| 验证码处理器 SPI | 按 `CaptchaType` 对称承担生成与校验           | `handler.CaptchaHandler`                                                 |
+| 内置处理器      | 字符 / 数学 / 滑块 / 点选验证码默认实现            | `TextCaptchaHandler` / `MathCaptchaHandler` / `AjCaptchaHandler`         |
+| 验证码存储 SPI  | 写入、原子消费、二次校验凭证存储（Redis / Local 双实现） | `storage.CaptchaStorage` / `RedisCaptchaStorage` / `LocalCaptchaStorage` |
+| 校验事件       | 校验成功 / 失败时发布                        | `event.CaptchaVerifyEvent`                                               |
+| 配置属性       | 缓存类型、有效期、Kaptcha 与 AJ 样式            | `properties.CaptchaProperties`                                           |
 
 ## 接入方式
 

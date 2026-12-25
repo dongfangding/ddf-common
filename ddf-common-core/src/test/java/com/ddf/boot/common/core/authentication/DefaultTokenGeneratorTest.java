@@ -46,14 +46,12 @@ class DefaultTokenGeneratorTest {
 
         // 新登录覆写缓存后，旧 token 应失效
         String token2 = generator.createToken(UserClaim.mockUser("10086")).getToken();
-        assertThatThrownBy(() -> generator.checkToken(token1))
-                .isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> generator.checkToken(token1)).isInstanceOf(UnauthorizedException.class);
         assertThat(generator.checkToken(token2).getUserClaim().getUserId()).isEqualTo("10086");
 
         // 缓存清空后应提示过期
         cache.clear();
-        assertThatThrownBy(() -> generator.checkToken(token2))
-                .isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> generator.checkToken(token2)).isInstanceOf(UnauthorizedException.class);
     }
 
     @Test
@@ -62,16 +60,13 @@ class DefaultTokenGeneratorTest {
         props.setAesSecret(AES_SECRET);
         DefaultTokenGenerator generator = new DefaultTokenGenerator(new GlobalCrypto(props), null, null);
 
-        assertThatThrownBy(() -> generator.getUserClaim("not-a-valid-token"))
-                .isInstanceOf(UnauthorizedException.class);
-        assertThatThrownBy(() -> generator.checkToken("not-a-valid-token"))
-                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> generator.getUserClaim("not-a-valid-token")).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> generator.checkToken("not-a-valid-token")).isInstanceOf(BusinessException.class);
 
         String oldToken = generator.createToken(UserClaim.mockUser("u1")).getToken();
         // 模拟 @RefreshScope 密钥热刷新
         props.setAesSecret("fedcba9876543210fedcba9876543210");
-        assertThatThrownBy(() -> generator.getUserClaim(oldToken))
-                .isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> generator.getUserClaim(oldToken)).isInstanceOf(UnauthorizedException.class);
 
         String newToken = generator.createToken(UserClaim.mockUser("u1")).getToken();
         assertThat(generator.checkToken(newToken).getUserClaim().getUserId()).isEqualTo("u1");
@@ -86,14 +81,12 @@ class DefaultTokenGeneratorTest {
 
         // 构造解密出空白 userId 的合法 AES 令牌
         String blankUserToken = generator.createToken(UserClaim.mockUser("   ")).getToken();
-        assertThatThrownBy(() -> generator.checkToken(blankUserToken))
-                .isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> generator.checkToken(blankUserToken)).isInstanceOf(UnauthorizedException.class);
 
         // 构造解密出 JSON "null" 的合法 AES 令牌（userClaim == null）
-        String nullClaimToken = AuthenticateToken.of(
-                crypto.aesEncryptHex("u"), crypto.aesEncryptHex("null")).getToken();
-        assertThatThrownBy(() -> generator.checkToken(nullClaimToken))
-                .isInstanceOf(UnauthorizedException.class);
+        String nullClaimToken = AuthenticateToken.of(crypto.aesEncryptHex("u"), crypto.aesEncryptHex("null"))
+                .getToken();
+        assertThatThrownBy(() -> generator.checkToken(nullClaimToken)).isInstanceOf(UnauthorizedException.class);
     }
 
     private static class InMemoryTokenCache implements TokenCache {

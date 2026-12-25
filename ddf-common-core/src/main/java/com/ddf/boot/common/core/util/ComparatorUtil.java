@@ -178,13 +178,10 @@ public class ComparatorUtil {
         if (StringUtils.isBlank(originStr)) {
             return "";
         }
-        Set<String> finalToRemove = toRemove.stream()
-                .map(ComparatorUtil::normalizeSplitValue)
-                .filter(StringUtils::isNotEmpty)
-                .collect(Collectors.toSet());
-        return Arrays.stream(originStr.split(","))
-                .filter(s -> !finalToRemove.contains(normalizeSplitValue(s)))
-                .collect(Collectors.joining(","));
+        Set<String> finalToRemove = toRemove.stream().map(ComparatorUtil::normalizeSplitValue).filter(
+                StringUtils::isNotEmpty).collect(Collectors.toSet());
+        return Arrays.stream(originStr.split(",")).filter(s -> !finalToRemove.contains(normalizeSplitValue(s))).collect(
+                Collectors.joining(","));
     }
 
     /**

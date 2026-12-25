@@ -46,11 +46,9 @@ class StompMessageHelperTest {
         SimpMessagingTemplate template = mock(SimpMessagingTemplate.class);
         RedissonClient redisson = mock(RedissonClient.class);
 
-        assertThatThrownBy(() -> new StompMessageHelper(template, null))
-                .isInstanceOf(NullPointerException.class)
+        assertThatThrownBy(() -> new StompMessageHelper(template, null)).isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("redissonClient must not be null");
-        assertThatThrownBy(() -> new StompMessageHelper(null, redisson))
-                .isInstanceOf(NullPointerException.class)
+        assertThatThrownBy(() -> new StompMessageHelper(null, redisson)).isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("messagingTemplate must not be null");
     }
 
@@ -88,8 +86,10 @@ class StompMessageHelperTest {
         when(redissonA.getTopic("unknown:stomp:broadcast")).thenReturn(topicA);
         when(redissonB.getTopic("unknown:stomp:broadcast")).thenReturn(topicB);
 
-        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptorA = ArgumentCaptor.forClass(MessageListener.class);
-        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptorB = ArgumentCaptor.forClass(MessageListener.class);
+        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptorA = ArgumentCaptor.forClass(
+                MessageListener.class);
+        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptorB = ArgumentCaptor.forClass(
+                MessageListener.class);
 
         StompMessageHelper helperA = new StompMessageHelper(templateA, redissonA);
         StompMessageHelper helperB = new StompMessageHelper(templateB, redissonB);
@@ -134,7 +134,8 @@ class StompMessageHelperTest {
         RTopic topic = mock(RTopic.class);
         when(redisson.getTopic("unknown:stomp:broadcast")).thenReturn(topic);
 
-        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptor = ArgumentCaptor.forClass(MessageListener.class);
+        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptor = ArgumentCaptor.forClass(
+                MessageListener.class);
         StompMessageHelper helper = new StompMessageHelper(template, redisson);
         verify(topic).addListener(eq(RedisBroadcastMsg.class), listenerCaptor.capture());
 
@@ -163,7 +164,8 @@ class StompMessageHelperTest {
         RTopic topic = mock(RTopic.class);
         when(redisson.getTopic("unknown:stomp:broadcast")).thenReturn(topic);
 
-        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptor = ArgumentCaptor.forClass(MessageListener.class);
+        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptor = ArgumentCaptor.forClass(
+                MessageListener.class);
         new StompMessageHelper(template, redisson);
         verify(topic).addListener(eq(RedisBroadcastMsg.class), listenerCaptor.capture());
 
@@ -193,7 +195,8 @@ class StompMessageHelperTest {
         RTopic topic = mock(RTopic.class);
         when(redisson.getTopic("unknown:stomp:broadcast")).thenReturn(topic);
 
-        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptor = ArgumentCaptor.forClass(MessageListener.class);
+        ArgumentCaptor<MessageListener<RedisBroadcastMsg>> listenerCaptor = ArgumentCaptor.forClass(
+                MessageListener.class);
         new StompMessageHelper(template, redisson);
         verify(topic).addListener(eq(RedisBroadcastMsg.class), listenerCaptor.capture());
 
@@ -202,8 +205,8 @@ class StompMessageHelperTest {
         malformedMsg.setExcludeDelegate(true);
         malformedMsg.setMsg("{invalid-json");
 
-        assertThatCode(() -> listenerCaptor.getValue().onMessage("unknown:stomp:broadcast", malformedMsg))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> listenerCaptor.getValue()
+                .onMessage("unknown:stomp:broadcast", malformedMsg)).doesNotThrowAnyException();
         verify(template, never()).convertAndSend(anyString(), anyString());
     }
 }

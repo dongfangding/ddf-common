@@ -221,12 +221,10 @@ public class ComparatorUtilTest {
     @DisplayName("测试 containsSplitValueExact - 相对路径与绝对 URL 应归一为同一形式")
     public void testContainsSplitValueExact_RelativePathMatchesAbsoluteUrl() {
         // 相对路径（无协议）此前会被 hutool 按"当前工作目录"解析成 file URL，导致与绝对 URL 的 path 不可比
-        Assertions.assertTrue(
-                ComparatorUtil.containsSplitValueExact("https://cdn.example.com/img/a.png", "img/a.png"));
+        Assertions.assertTrue(ComparatorUtil.containsSplitValueExact("https://cdn.example.com/img/a.png", "img/a.png"));
         Assertions.assertTrue(
                 ComparatorUtil.containsSplitValueExact("https://cdn.example.com/img/a.png", "/img/a.png"));
-        Assertions.assertTrue(
-                ComparatorUtil.containsSplitValueExact("img/a.png", "https://cdn.example.com/img/a.png"));
+        Assertions.assertTrue(ComparatorUtil.containsSplitValueExact("img/a.png", "https://cdn.example.com/img/a.png"));
         // host-only URL 的两种写法应归一为同一形式
         Assertions.assertTrue(ComparatorUtil.containsSplitValueExact("http://host", "http://host/"));
     }
@@ -234,10 +232,8 @@ public class ComparatorUtilTest {
     @Test
     @DisplayName("测试 containsSplitValueExact - URL path 归一化匹配")
     public void testContainsSplitValueExact_UrlNormalized() {
-        Assertions.assertTrue(
-                ComparatorUtil.containsSplitValueExact("https://cdn.example.com/a.png,/b.png", "/a.png"));
-        Assertions.assertTrue(
-                ComparatorUtil.containsSplitValueExact("/a.png,/b.png", "https://cdn.example.com/b.png"));
+        Assertions.assertTrue(ComparatorUtil.containsSplitValueExact("https://cdn.example.com/a.png,/b.png", "/a.png"));
+        Assertions.assertTrue(ComparatorUtil.containsSplitValueExact("/a.png,/b.png", "https://cdn.example.com/b.png"));
         Assertions.assertFalse(
                 ComparatorUtil.containsSplitValueExact("/a.png,/b.png", "https://cdn.example.com/c.png"));
     }

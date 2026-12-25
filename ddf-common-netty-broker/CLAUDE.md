@@ -6,15 +6,15 @@
 
 ## 核心类
 
-| 类路径 | 功能 |
-|---|---|
-| `com.ddf.boot.netty.broker.config.NettyBrokerAutoConfiguration` | 自动绑定 `BrokerProperties` |
-| `com.ddf.boot.netty.broker.server.properties.BrokerProperties` | 服务端配置属性（前缀 `netty-broker`） |
-| `com.ddf.boot.netty.broker.server.BrokerServer` | Netty TCP 服务端（含优雅停机 `close()`） |
-| `com.ddf.boot.netty.broker.client.TCPClient` | Netty TCP 客户端 |
-| `com.ddf.boot.netty.broker.codec.RequestContentCodec` | 自定义协议编解码器 |
-| `com.ddf.boot.netty.broker.message.RequestContent` | 通道传输报文模型 |
-| `com.ddf.boot.netty.broker.ssl.KeyManagerFactoryHelper` | SSL JKS 证书加载辅助类 |
+| 类路径                                                             | 功能                             |
+|-----------------------------------------------------------------|--------------------------------|
+| `com.ddf.boot.netty.broker.config.NettyBrokerAutoConfiguration` | 自动绑定 `BrokerProperties`        |
+| `com.ddf.boot.netty.broker.server.properties.BrokerProperties`  | 服务端配置属性（前缀 `netty-broker`）     |
+| `com.ddf.boot.netty.broker.server.BrokerServer`                 | Netty TCP 服务端（含优雅停机 `close()`） |
+| `com.ddf.boot.netty.broker.client.TCPClient`                    | Netty TCP 客户端                  |
+| `com.ddf.boot.netty.broker.codec.RequestContentCodec`           | 自定义协议编解码器                      |
+| `com.ddf.boot.netty.broker.message.RequestContent`              | 通道传输报文模型                       |
+| `com.ddf.boot.netty.broker.ssl.KeyManagerFactoryHelper`         | SSL JKS 证书加载辅助类                |
 
 ## 配置（`BrokerProperties`，前缀 `netty-broker`）
 

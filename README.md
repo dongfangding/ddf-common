@@ -72,13 +72,13 @@ It is not a runnable business application template. It is intended to be a reusa
 
 ### Core Foundation Layer
 
-| Module                      | Description                                                                                                                     |
-|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------|
-| `ddf-common-api`            | Shared constants, context models, validation contracts, common enums, base interfaces, and reusable DTO conventions.            |
-| `ddf-common-core`           | Core utilities, cache and crypto support, global properties, event models, and foundational supporting components.              |
+| Module                      | Description                                                                                                                 |
+|-----------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`            | Shared constants, context models, validation contracts, common enums, base interfaces, and reusable DTO conventions.        |
+| `ddf-common-core`           | Core utilities, cache and crypto support, global properties, event models, and foundational supporting components.          |
 | `ddf-common-mvc`            | MVC auto-configuration, global exception handling, i18n, `@RequestSign` verification, filters, and repeatable body caching. |
-| `ddf-common-authentication` | Authentication filters, token validation extension points, authentication properties, and login-state cache integration.        |
-| `ddf-common-limit`          | Rate limiting and repeat-submission protection, including annotations, aspects, key generators, and related configuration.      |
+| `ddf-common-authentication` | Authentication filters, token validation extension points, authentication properties, and login-state cache integration.    |
+| `ddf-common-limit`          | Rate limiting and repeat-submission protection, including annotations, aspects, key generators, and related configuration.  |
 
 ### Infrastructure Layer
 
@@ -87,7 +87,7 @@ It is not a runnable business application template. It is intended to be a reusa
 | `ddf-common-redis`              | Redis and Redisson auto-configuration, cache manager support, local cache support, and Redis helper utilities.                          |
 | `ddf-common-distributed-lock`   | Distributed lock implementations based on Redis and Zookeeper.                                                                          |
 | `ddf-common-log4j`              | Log4j2 logging integration support.                                                                                                     |
-| `ddf-common-data-mysql-starter` | Aggregates JDBC, MySQL, Druid, MyBatis, PageHelper, and `PageHelperUtil` as the MySQL data-access starter. |
+| `ddf-common-data-mysql-starter` | Aggregates JDBC, MySQL, Druid, MyBatis, PageHelper, and `PageHelperUtil` as the MySQL data-access starter.                              |
 | `ddf-common-governance-starter` | Aggregates Mail, Actuator, and Prometheus registry support as the entry point for governance, alerting, and observability capabilities. |
 | `ddf-common-sharding`           | Sharding auto-configuration and rule packaging.                                                                                         |
 | `ddf-common-zookeeper`          | Zookeeper listeners, monitoring support, and related helpers.                                                                           |
@@ -117,12 +117,12 @@ It is not a runnable business application template. It is intended to be a reusa
 
 ### Aggregation And Dependency Management Layer
 
-| Module                       | Description                                                                                        |
-|------------------------------|----------------------------------------------------------------------------------------------------|
-| `ddf-common-dependency`      | Centralized dependency version management suitable for BOM import.                                 |
+| Module                       | Description                                                                                                        |
+|------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-dependency`      | Centralized dependency version management suitable for BOM import.                                                 |
 | `ddf-common-log4j-bom`       | Optional pure-POM BOM imported before the main BOM to exclude Logback across all `spring-boot-starter-*` globally. |
-| `ddf-common-starter-web`     | Aggregates common web foundation modules as the starting point for lightweight web services.       |
-| `ddf-common-starter-default` | Aggregates web, MySQL, governance, and other baseline capabilities for standard business services. |
+| `ddf-common-starter-web`     | Aggregates common web foundation modules as the starting point for lightweight web services.                       |
+| `ddf-common-starter-default` | Aggregates web, MySQL, governance, and other baseline capabilities for standard business services.                 |
 
 ## Recommended Integration Patterns
 

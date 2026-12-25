@@ -46,8 +46,8 @@ for i = 1, #members, 2 do
     -- 保留窗口之前的成员在写路径清理
     if not queryOnly and member < retainStartDay then
         table.insert(expired, member)
-    -- 晚于当日的成员（时钟超前脏数据）仅在显式开启 cleanFutureMembers 时才清理，
-    -- 否则多实例场景下时钟靠前的实例会误删他实例刚写入的次日数据
+        -- 晚于当日的成员（时钟超前脏数据）仅在显式开启 cleanFutureMembers 时才清理，
+        -- 否则多实例场景下时钟靠前的实例会误删他实例刚写入的次日数据
     elseif not queryOnly and cleanFutureMembers and member > day then
         table.insert(expired, member)
     end

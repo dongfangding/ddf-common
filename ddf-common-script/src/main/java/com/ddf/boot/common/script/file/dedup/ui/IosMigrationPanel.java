@@ -4,8 +4,8 @@ import com.ddf.boot.common.script.file.dedup.IosMigrationService;
 import com.ddf.boot.common.script.file.dedup.IosMigrationService.CopyResult;
 import com.ddf.boot.common.script.file.dedup.IosMigrationService.DeleteResult;
 import com.ddf.boot.common.script.file.dedup.IosMigrationService.IosMigrationPlan;
-import com.ddf.boot.common.script.file.dedup.IosMigrationService.MonthlyStat;
 import com.ddf.boot.common.script.file.dedup.IosMigrationService.MigrationEntry;
+import com.ddf.boot.common.script.file.dedup.IosMigrationService.MonthlyStat;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -45,14 +45,13 @@ import javafx.stage.Window;
 
 /**
  * iOS 照片 / 视频迁移面板。
- *
  * <p>必须先【预览】看到文件数、总大小与每月分布，按钮才变为【迁移】；迁移完成后再由用户显式点击【删除源文件】，
  * 删除前会逐个校验目标文件是否存在，任一缺失则整体终止。</p>
  */
 public class IosMigrationPanel extends VBox {
 
-    private static final DateTimeFormatter DATE_FMT =
-            DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(
+            ResolverStyle.STRICT);
     private static final long PROGRESS_THROTTLE_NANOS = 50_000_000L;
 
     private final TextField sourceDirField = new TextField();
@@ -76,9 +75,13 @@ public class IosMigrationPanel extends VBox {
 
     private IosMigrationPlan currentPlan;
     private List<MigrationEntry> migratedEntries = List.of();
-    /** 每次筛选条件变化自增，用于丢弃扫描期间条件被改动作废的预览结果。 */
+    /**
+     * 每次筛选条件变化自增，用于丢弃扫描期间条件被改动作废的预览结果。
+     */
     private int planGeneration;
-    /** 任一后台任务（预览 / 迁移 / 删除）运行期间为 true，统一互斥并禁用控件。 */
+    /**
+     * 任一后台任务（预览 / 迁移 / 删除）运行期间为 true，统一互斥并禁用控件。
+     */
     private boolean busy;
 
     public IosMigrationPanel() {
@@ -336,8 +339,8 @@ public class IosMigrationPanel extends VBox {
 
         startDaemonThread("ios-migration-preview", () -> {
             try {
-                IosMigrationPlan plan = service.scan(sourceDir, startTime, endTime, useImages, useVideos,
-                        excludeRoot, throttledProgress);
+                IosMigrationPlan plan = service.scan(sourceDir, startTime, endTime, useImages, useVideos, excludeRoot,
+                        throttledProgress);
                 Platform.runLater(() -> {
                     if (generation != planGeneration) {
                         // 扫描期间筛选条件被改动，本次结果作废
@@ -351,9 +354,8 @@ public class IosMigrationPanel extends VBox {
                     deleteButton.setManaged(false);
                     monthlyStats.setAll(plan.monthlyStats());
                     summaryLabel.setText(String.format("本次任务共 %d 个文件（图片 %d / 视频 %d），总大小 %s；"
-                            + "跳过非目标类型 %d 个、超出时间范围 %d 个",
-                            plan.fileCount(), plan.imageCount(), plan.videoCount(), formatSize(plan.totalSize()),
-                            plan.typeSkipped(), plan.rangeSkipped()));
+                                    + "跳过非目标类型 %d 个、超出时间范围 %d 个", plan.fileCount(), plan.imageCount(),
+                            plan.videoCount(), formatSize(plan.totalSize()), plan.typeSkipped(), plan.rangeSkipped()));
                     if (plan.fileCount() == 0) {
                         currentPlan = null;
                         actionButton.setText("预览");
@@ -402,7 +404,8 @@ public class IosMigrationPanel extends VBox {
         Path sourceDir;
         try {
             targetRoot = parsePath(tgtText, "目标文件夹");
-            sourceDir = plan.sourceDir() != null ? plan.sourceDir() : parsePath(sourceDirField.getText().trim(), "源文件夹");
+            sourceDir = plan.sourceDir() != null ? plan.sourceDir() : parsePath(sourceDirField.getText().trim(),
+                    "源文件夹");
             IosMigrationService.validateTargetDirectory(sourceDir, targetRoot);
         } catch (IllegalArgumentException e) {
             showAlert("错误", e.getMessage());
@@ -437,9 +440,9 @@ public class IosMigrationPanel extends VBox {
                         deleteButton.setManaged(true);
                     }
                     setBusy(false);
-                    statusLabel.setText("迁移完成: " + migratedEntries.size() + " 个文件, "
-                            + formatSize(result.copiedSize()) + (result.failures().isEmpty() ? ""
-                            : ", 失败 " + result.failures().size() + " 个"));
+                    statusLabel.setText(
+                            "迁移完成: " + migratedEntries.size() + " 个文件, " + formatSize(result.copiedSize()) + (
+                                    result.failures().isEmpty() ? "" : ", 失败 " + result.failures().size() + " 个"));
                     if (!result.failures().isEmpty()) {
                         showAlert("部分文件迁移失败", String.join("\n", result.failures()));
                     }
@@ -474,7 +477,8 @@ public class IosMigrationPanel extends VBox {
         }
         confirm.setTitle("确认删除源文件");
         confirm.setHeaderText("将删除本次迁移的 " + migratedEntries.size() + " 个源文件");
-        confirm.setContentText("删除前会逐个校验对应目标文件是否存在及大小是否一致，任一不通过则整体终止、不会删除任何文件。");
+        confirm.setContentText(
+                "删除前会逐个校验对应目标文件是否存在及大小是否一致，任一不通过则整体终止、不会删除任何文件。");
         Optional<ButtonType> choice = confirm.showAndWait();
         if (choice.isPresent() && choice.get() == ButtonType.OK) {
             doDelete();
@@ -495,8 +499,9 @@ public class IosMigrationPanel extends VBox {
                 Platform.runLater(() -> {
                     progressBar.setProgress(1);
                     if (result.aborted()) {
-                        showAlert("已终止删除", "以下源文件对应的目标文件校验未通过，本次未删除任何文件：\n"
-                                + String.join("\n", result.missingTargets()));
+                        showAlert("已终止删除",
+                                "以下源文件对应的目标文件校验未通过，本次未删除任何文件：\n" + String.join("\n",
+                                        result.missingTargets()));
                         statusLabel.setText("删除已终止");
                     } else {
                         migratedEntries = List.copyOf(result.remainingEntries());
@@ -513,8 +518,9 @@ public class IosMigrationPanel extends VBox {
                             deleteButton.setVisible(true);
                             deleteButton.setManaged(true);
                         }
-                        statusLabel.setText("已删除 " + result.deleted() + " 个源文件"
-                                + (result.failures().isEmpty() ? "" : ", 失败 " + result.failures().size() + " 个"));
+                        statusLabel.setText(
+                                "已删除 " + result.deleted() + " 个源文件" + (result.failures().isEmpty() ? "" :
+                                        ", 失败 " + result.failures().size() + " 个"));
                         if (!result.failures().isEmpty()) {
                             showAlert("部分源文件删除失败", String.join("\n", result.failures()));
                         }

@@ -55,12 +55,8 @@ class CaptchaHelperTest {
         when(mathKaptcha.createImage("2+3=?")).thenReturn(new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB));
 
         List<Object> events = new ArrayList<>();
-        CaptchaHelper helper = new CaptchaHelper(
-                List.of(
-                        new TextCaptchaHandler(textKaptcha, props, storage, idGen),
-                        new MathCaptchaHandler(mathKaptcha, props, storage, idGen)
-                ),
-                storage, props, idGen, events::add);
+        CaptchaHelper helper = new CaptchaHelper(List.of(new TextCaptchaHandler(textKaptcha, props, storage, idGen),
+                new MathCaptchaHandler(mathKaptcha, props, storage, idGen)), storage, props, idGen, events::add);
 
         // TEXT 生成并验证单冒号 Key
         CaptchaResult textRes = helper.generate(CaptchaRequest.builder().captchaType(CaptchaType.TEXT).build());
@@ -68,11 +64,8 @@ class CaptchaHelperTest {
         assertThat(textRes.getOriginalImageBase64()).isNotBlank();
 
         // 一次校验（忽略大小写）成功并签发二次凭证
-        CaptchaCheckRequest checkReq = CaptchaCheckRequest.builder()
-                .captchaType(CaptchaType.TEXT)
-                .uuid(textRes.getUuid())
-                .verifyCode("ab3d")
-                .build();
+        CaptchaCheckRequest checkReq = CaptchaCheckRequest.builder().captchaType(CaptchaType.TEXT).uuid(
+                textRes.getUuid()).verifyCode("ab3d").build();
         CaptchaCheckResult checkRes = helper.check(checkReq);
         assertThat(checkRes.getCaptchaVerification()).isNotBlank();
 
@@ -123,54 +116,46 @@ class CaptchaHelperTest {
 
         InMemoryCaptchaStorage storage = new InMemoryCaptchaStorage();
         CaptchaHelper helper = new CaptchaHelper(
-                List.of(
-                        new AjCaptchaHandler(CaptchaType.CLICK_WORDS, CaptchaTypeEnum.CLICKWORD, ajService),
-                        new AjCaptchaHandler(CaptchaType.PIC_SLIDE, CaptchaTypeEnum.BLOCKPUZZLE, ajService)
-                ),
-                storage, new CaptchaProperties(), new LocalIdGenerator(1L, 1L), null);
+                List.of(new AjCaptchaHandler(CaptchaType.CLICK_WORDS, CaptchaTypeEnum.CLICKWORD, ajService),
+                        new AjCaptchaHandler(CaptchaType.PIC_SLIDE, CaptchaTypeEnum.BLOCKPUZZLE, ajService)), storage,
+                new CaptchaProperties(), new LocalIdGenerator(1L, 1L), null);
 
         CaptchaResult generated = helper.generate(CaptchaRequest.builder().captchaType(CaptchaType.PIC_SLIDE).build());
         assertThat(generated.getUuid()).isEqualTo("aj-token-1");
 
-        CaptchaCheckResult ok = helper.check(CaptchaCheckRequest.builder()
-                .captchaType(CaptchaType.PIC_SLIDE).uuid("aj-token-1").verifyCode("{x:10}").build());
+        CaptchaCheckResult ok = helper.check(CaptchaCheckRequest.builder().captchaType(CaptchaType.PIC_SLIDE).uuid(
+                "aj-token-1").verifyCode("{x:10}").build());
         assertThat(ok.getCaptchaVerification()).isNotBlank();
 
-        assertThatThrownBy(() -> helper.check(CaptchaCheckRequest.builder()
-                .captchaType(CaptchaType.CLICK_WORDS).uuid("aj-token-1").verifyCode("bad").build()))
-                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> helper.check(CaptchaCheckRequest.builder().captchaType(CaptchaType.CLICK_WORDS).uuid(
+                "aj-token-1").verifyCode("bad").build())).isInstanceOf(BusinessException.class);
     }
 
     @Test
     void kaptchaVerifyShouldRejectIllegalUuidPrefixAndVerificationSuffix() {
         CaptchaStorage storage = mock(CaptchaStorage.class);
         DefaultKaptcha kaptcha = mock(DefaultKaptcha.class);
-        TextCaptchaHandler handler = new TextCaptchaHandler(kaptcha, new CaptchaProperties(),
-                storage, new LocalIdGenerator(1L, 1L));
+        TextCaptchaHandler handler = new TextCaptchaHandler(kaptcha, new CaptchaProperties(), storage,
+                new LocalIdGenerator(1L, 1L));
 
-        List<String> illegalUuids = List.of(
-                "",
-                "   ",
-                "user:session:1",
-                CaptchaStorage.CAPTCHA_KEY_PREFIX,
-                CaptchaStorage.CAPTCHA_KEY_PREFIX + ":",
-                CaptchaStorage.CAPTCHA_KEY_PREFIX + ":   ",
-                CaptchaStorage.CAPTCHA_KEY_PREFIX + ":abc:verification"
-        );
+        List<String> illegalUuids = List.of("", "   ", "user:session:1", CaptchaStorage.CAPTCHA_KEY_PREFIX,
+                CaptchaStorage.CAPTCHA_KEY_PREFIX + ":", CaptchaStorage.CAPTCHA_KEY_PREFIX + ":   ",
+                CaptchaStorage.CAPTCHA_KEY_PREFIX + ":abc:verification");
         for (String illegalUuid : illegalUuids) {
             CaptchaCheckRequest req = CaptchaCheckRequest.builder()
                     .captchaType(CaptchaType.TEXT)
                     .uuid(illegalUuid)
                     .verifyCode("abcd")
                     .build();
-            assertThatThrownBy(() -> handler.verify(req))
-                    .isInstanceOf(BusinessException.class)
+            assertThatThrownBy(() -> handler.verify(req)).isInstanceOf(BusinessException.class)
                     .extracting("code")
                     .isEqualTo(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getCode());
         }
         assertThatThrownBy(() -> handler.verify(CaptchaCheckRequest.builder()
-                .captchaType(CaptchaType.TEXT).uuid(null).verifyCode("abcd").build()))
-                .isInstanceOf(BusinessException.class);
+                .captchaType(CaptchaType.TEXT)
+                .uuid(null)
+                .verifyCode("abcd")
+                .build())).isInstanceOf(BusinessException.class);
     }
 
     @Test
@@ -179,27 +164,23 @@ class CaptchaHelperTest {
         AjCaptchaHandler handler = new AjCaptchaHandler(CaptchaType.PIC_SLIDE, CaptchaTypeEnum.BLOCKPUZZLE, ajService);
 
         when(ajService.get(any())).thenReturn(null);
-        assertThatThrownBy(handler::generate)
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getCode());
+        assertThatThrownBy(handler::generate).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getCode());
 
         ResponseModel errorResp = new ResponseModel();
         errorResp.setRepCode("6111");
         errorResp.setRepMsg("底图加载失败");
         when(ajService.get(any())).thenReturn(errorResp);
-        assertThatThrownBy(handler::generate)
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("底图加载失败");
+        assertThatThrownBy(handler::generate).isInstanceOf(BusinessException.class).hasMessageContaining(
+                "底图加载失败");
 
         ResponseModel emptyDataResp = new ResponseModel();
         emptyDataResp.setRepCode("0000");
         emptyDataResp.setRepData(null);
         emptyDataResp.setRepMsg("响应数据为空");
         when(ajService.get(any())).thenReturn(emptyDataResp);
-        assertThatThrownBy(handler::generate)
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("响应数据为空");
+        assertThatThrownBy(handler::generate).isInstanceOf(BusinessException.class).hasMessageContaining(
+                "响应数据为空");
     }
 
     @Test
@@ -213,9 +194,8 @@ class CaptchaHelperTest {
         CaptchaHandler builtinHandler = mock(CaptchaHandler.class);
         when(builtinHandler.getCaptchaType()).thenReturn(CaptchaType.TEXT);
 
-        CaptchaHelper helper = new CaptchaHelper(
-                List.of(customHandler, builtinHandler),
-                new InMemoryCaptchaStorage(), new CaptchaProperties(), new LocalIdGenerator(1L, 1L), null);
+        CaptchaHelper helper = new CaptchaHelper(List.of(customHandler, builtinHandler), new InMemoryCaptchaStorage(),
+                new CaptchaProperties(), new LocalIdGenerator(1L, 1L), null);
 
         CaptchaResult result = helper.generate(CaptchaRequest.builder().captchaType(CaptchaType.TEXT).build());
         assertThat(result.getUuid()).isEqualTo("custom-uuid");
@@ -231,8 +211,7 @@ class CaptchaHelperTest {
         when(textKaptcha.createText()).thenReturn("Ab3D");
         when(textKaptcha.createImage("Ab3D")).thenReturn(new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB));
 
-        CaptchaHelper helper = new CaptchaHelper(
-                List.of(new TextCaptchaHandler(textKaptcha, props, storage, idGen)),
+        CaptchaHelper helper = new CaptchaHelper(List.of(new TextCaptchaHandler(textKaptcha, props, storage, idGen)),
                 storage, props, idGen, null);
 
         CaptchaResult generated = helper.generate(CaptchaRequest.builder().captchaType(CaptchaType.TEXT).build());
@@ -246,19 +225,14 @@ class CaptchaHelperTest {
 
     @Test
     void checkAndServerSecondCheckShouldRejectNullRequestWithBusinessException() {
-        CaptchaHelper helper = new CaptchaHelper(
-                List.of(),
-                new InMemoryCaptchaStorage(), new CaptchaProperties(), new LocalIdGenerator(1L, 1L), null);
+        CaptchaHelper helper = new CaptchaHelper(List.of(), new InMemoryCaptchaStorage(), new CaptchaProperties(),
+                new LocalIdGenerator(1L, 1L), null);
 
-        assertThatThrownBy(() -> helper.check(null))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getCode());
+        assertThatThrownBy(() -> helper.check(null)).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getCode());
 
-        assertThatThrownBy(() -> helper.serverSecondCheck(null))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getCode());
+        assertThatThrownBy(() -> helper.serverSecondCheck(null)).isInstanceOf(BusinessException.class).extracting(
+                "code").isEqualTo(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getCode());
     }
 
     @Test
@@ -271,24 +245,20 @@ class CaptchaHelperTest {
         when(textKaptcha.createText()).thenReturn("Ab3D");
         when(textKaptcha.createImage("Ab3D")).thenReturn(new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB));
 
-        CaptchaHelper helper = new CaptchaHelper(
-                List.of(new TextCaptchaHandler(textKaptcha, props, storage, idGen)),
+        CaptchaHelper helper = new CaptchaHelper(List.of(new TextCaptchaHandler(textKaptcha, props, storage, idGen)),
                 storage, props, idGen, null);
 
         CaptchaResult generated = helper.generate(CaptchaRequest.builder().captchaType(CaptchaType.TEXT).build());
         // 首次输入错误即销毁答案，防暴力穷举
-        assertThatThrownBy(() -> helper.check(CaptchaCheckRequest.builder()
-                .captchaType(CaptchaType.TEXT).uuid(generated.getUuid()).verifyCode("WRONG").build()))
-                .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> helper.check(CaptchaCheckRequest.builder()
-                .captchaType(CaptchaType.TEXT).uuid(generated.getUuid()).verifyCode("Ab3D").build()))
-                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> helper.check(CaptchaCheckRequest.builder().captchaType(CaptchaType.TEXT).uuid(
+                generated.getUuid()).verifyCode("WRONG").build())).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> helper.check(CaptchaCheckRequest.builder().captchaType(CaptchaType.TEXT).uuid(
+                generated.getUuid()).verifyCode("Ab3D").build())).isInstanceOf(BusinessException.class);
 
         // AjCaptchaHandler.verify(null) 应抛出业务异常而非 NPE
-        AjCaptchaHandler ajHandler = new AjCaptchaHandler(
-                CaptchaType.PIC_SLIDE, CaptchaTypeEnum.BLOCKPUZZLE, mock(CaptchaService.class));
-        assertThatThrownBy(() -> ajHandler.verify(null))
-                .isInstanceOf(BusinessException.class)
+        AjCaptchaHandler ajHandler = new AjCaptchaHandler(CaptchaType.PIC_SLIDE, CaptchaTypeEnum.BLOCKPUZZLE,
+                mock(CaptchaService.class));
+        assertThatThrownBy(() -> ajHandler.verify(null)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getCode());
     }

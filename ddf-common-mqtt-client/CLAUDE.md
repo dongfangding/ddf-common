@@ -6,13 +6,13 @@
 
 ## 核心类
 
-| 类路径 | 功能 |
-|---|---|
-| `com.ddf.common.boot.mqttclient.config.MqttClientAutoConfiguration` | 自动导入 `MqttClientController` |
-| `com.ddf.common.boot.mqttclient.controller.MqttClientController` | `POST /mqtt/client/publish` 示例发布端点 |
-| `com.ddf.common.boot.mqttclient.model.request.MqttMessageRequest` | 强类型业务消息发布请求（持 `MqttTopicDefine` 与 `MessageBody`） |
+| 类路径                                                                  | 功能                                                                                                         |
+|----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| `com.ddf.common.boot.mqttclient.config.MqttClientAutoConfiguration`  | 自动导入 `MqttClientController`                                                                                |
+| `com.ddf.common.boot.mqttclient.controller.MqttClientController`     | `POST /mqtt/client/publish` 示例发布端点                                                                         |
+| `com.ddf.common.boot.mqttclient.model.request.MqttMessageRequest`    | 强类型业务消息发布请求（持 `MqttTopicDefine` 与 `MessageBody`）                                                           |
 | `com.ddf.common.boot.mqttclient.model.support.topic.MqttTopicDefine` | Topic 规范接口（内置 `Im2PointMqttTopic`、`ImChatRoomMqttTopic`、`Notice2PointMqttTopic`、`NoticeChatRoomMqttTopic`） |
-| `com.ddf.common.boot.mqttclient.model.support.body.TextMessageBody` | 默认文本消息体（继承 `AbstractMessageBody`） |
+| `com.ddf.common.boot.mqttclient.model.support.body.TextMessageBody`  | 默认文本消息体（继承 `AbstractMessageBody`）                                                                          |
 
 ## 使用说明
 

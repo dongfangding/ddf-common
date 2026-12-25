@@ -418,8 +418,7 @@ public class DateUtils {
      * @param calibration 0 当前小时, -1 前一小时, 1 后一小时
      */
     public static Integer currentYearMonthDayHour(int calibration) {
-        return Integer.parseInt(
-                HOUR_INTEGER_FORMATTER.format(LocalDateTime.now(CLOCK).plusHours(calibration)));
+        return Integer.parseInt(HOUR_INTEGER_FORMATTER.format(LocalDateTime.now(CLOCK).plusHours(calibration)));
     }
 
     /**
@@ -495,8 +494,7 @@ public class DateUtils {
      * @param calibration 0 当月, -1 上月, 1 下月
      */
     public static Integer currentYearMonth(int calibration) {
-        return Integer.parseInt(
-                MONTH_INTEGER_FORMATTER.format(LocalDate.now(CLOCK).plusMonths(calibration)));
+        return Integer.parseInt(MONTH_INTEGER_FORMATTER.format(LocalDate.now(CLOCK).plusMonths(calibration)));
     }
 
     /**
@@ -596,8 +594,9 @@ public class DateUtils {
      * 获取前后指定小时的秒时间戳
      */
     public static long assignDateSeconds(int day, int hour) {
-        return LocalDateTime.of(LocalDate.now(CLOCK).plusDays(day), LocalTime.of(hour, 0)).atZone(
-                GLOBAL_ZONE_ID).toEpochSecond();
+        return LocalDateTime.of(LocalDate.now(CLOCK).plusDays(day), LocalTime.of(hour, 0))
+                .atZone(GLOBAL_ZONE_ID)
+                .toEpochSecond();
     }
 
     /**

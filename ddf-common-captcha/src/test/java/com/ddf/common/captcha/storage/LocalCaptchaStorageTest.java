@@ -49,17 +49,14 @@ class LocalCaptchaStorageTest {
         AtomicLong now = new AtomicLong(1_700_000_000_000L);
         LocalCaptchaStorage storage = new LocalCaptchaStorage(mutableClock(now));
 
-        assertThatThrownBy(() -> storage.putAnswer("user:1", "abcd", 60))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> storage.putAnswer("RUNNING:CAPTCHA:1:verification", "abcd", 60))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putAnswer("user:1", "abcd", 60)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putAnswer("RUNNING:CAPTCHA:1:verification", "abcd", 60)).isInstanceOf(
+                IllegalArgumentException.class);
         assertThat(storage.getAnswer("user:1")).isNull();
         assertThat(storage.consumeAnswer("user:1", "abcd")).isFalse();
 
-        assertThatThrownBy(() -> storage.putVerification(" ", "v1", 60))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> storage.putVerification("u1", null, 60))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putVerification(" ", "v1", 60)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> storage.putVerification("u1", null, 60)).isInstanceOf(IllegalArgumentException.class);
         assertThat(storage.consumeVerification("", "v1")).isFalse();
         assertThat(storage.consumeVerification("u1", "  ")).isFalse();
 

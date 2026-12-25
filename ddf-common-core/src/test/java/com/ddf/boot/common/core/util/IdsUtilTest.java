@@ -213,8 +213,7 @@ public class IdsUtilTest {
         ApplicationContext ctx = mock(ApplicationContext.class);
         LocalIdGenerator realGen = mock(LocalIdGenerator.class);
         when(realGen.nextLongId()).thenReturn(9001L, 9002L);
-        when(ctx.getBean(LocalIdGenerator.class))
-                .thenThrow(new NoSuchBeanDefinitionException(LocalIdGenerator.class))
+        when(ctx.getBean(LocalIdGenerator.class)).thenThrow(new NoSuchBeanDefinitionException(LocalIdGenerator.class))
                 .thenReturn(realGen);
 
         new SpringUtil().setApplicationContext(ctx);

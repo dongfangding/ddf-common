@@ -38,8 +38,8 @@ class ErrorInterceptorAppenderTest {
     @Test
     void shouldPublishLogErrorEventForErrorAndFatalLevelsOnly() {
         List<LogErrorEvent> captured = new ArrayList<>();
-        ErrorInterceptorAppender appender = new ErrorInterceptorAppender(
-                "test", null, captured::add, () -> "order-service", () -> "10.0.0.8");
+        ErrorInterceptorAppender appender = new ErrorInterceptorAppender("test", null, captured::add,
+                () -> "order-service", () -> "10.0.0.8");
 
         appender.append(null);
         LogEvent nullLevelEvent = mock(LogEvent.class);
@@ -65,14 +65,16 @@ class ErrorInterceptorAppenderTest {
     @Test
     void shouldSuppressGlobalExceptionMarkerAndAlarmLoggers() {
         List<LogErrorEvent> captured = new ArrayList<>();
-        ErrorInterceptorAppender appender = new ErrorInterceptorAppender(
-                "test", null, captured::add, () -> "app", () -> "127.0.0.1");
+        ErrorInterceptorAppender appender = new ErrorInterceptorAppender("test", null, captured::add, () -> "app",
+                () -> "127.0.0.1");
 
         appender.append(buildEvent(Level.ERROR, "com.example.Web", "全局异常捕获到请求异常: NPE", null));
         appender.append(buildEvent(Level.ERROR, "com.example.Web", "全局异常捕获到告警异常: timeout", null));
         appender.append(buildEvent(Level.ERROR, "ALARM_FILE", "alarm file log", null));
-        appender.append(buildEvent(Level.ERROR, "com.ddf.boot.common.alarm.dispatcher.AlarmDispatcher", "send fail", null));
-        appender.append(buildEvent(Level.ERROR, "com.ddf.boot.common.log4j.appender.ErrorInterceptorAppender", "self", null));
+        appender.append(
+                buildEvent(Level.ERROR, "com.ddf.boot.common.alarm.dispatcher.AlarmDispatcher", "send fail", null));
+        appender.append(
+                buildEvent(Level.ERROR, "com.ddf.boot.common.log4j.appender.ErrorInterceptorAppender", "self", null));
 
         assertThat(captured).isEmpty();
     }
@@ -128,20 +130,16 @@ class ErrorInterceptorAppenderTest {
     @Test
     void shouldSuppressErrorLoggedInsideAlarmDispatchingContext() {
         List<LogErrorEvent> captured = new ArrayList<>();
-        ErrorInterceptorAppender appender = new ErrorInterceptorAppender(
-                "test", null, captured::add, () -> "app", () -> "127.0.0.1");
+        ErrorInterceptorAppender appender = new ErrorInterceptorAppender("test", null, captured::add, () -> "app",
+                () -> "127.0.0.1");
 
         SortedArrayStringMap contextData = new SortedArrayStringMap();
         contextData.putValue(ErrorInterceptorAppender.ALARM_DISPATCHING_MDC_KEY, "true");
         MutableInstant instant = new MutableInstant();
         instant.initFromEpochSecond(1_700_000_000L, 0);
-        LogEvent event = Log4jLogEvent.newBuilder()
-                .setLevel(Level.ERROR)
-                .setLoggerName("com.example.ThirdPartyHttpClient")
-                .setMessage(new SimpleMessage("http failed"))
-                .setContextData(contextData)
-                .setInstant(instant)
-                .build();
+        LogEvent event = Log4jLogEvent.newBuilder().setLevel(Level.ERROR).setLoggerName(
+                "com.example.ThirdPartyHttpClient").setMessage(new SimpleMessage("http failed")).setContextData(
+                contextData).setInstant(instant).build();
 
         appender.append(event);
 
@@ -163,15 +161,12 @@ class ErrorInterceptorAppenderTest {
 
     @Test
     void shouldSwallowErrorLikeNoClassDefFoundErrorInAppend() {
-        ErrorInterceptorAppender appender = new ErrorInterceptorAppender(
-                "test", null,
-                event -> {
-                    throw new NoClassDefFoundError("com/ddf/boot/common/core/event/LogErrorEvent");
-                },
-                () -> "app", () -> "127.0.0.1");
+        ErrorInterceptorAppender appender = new ErrorInterceptorAppender("test", null, event -> {
+            throw new NoClassDefFoundError("com/ddf/boot/common/core/event/LogErrorEvent");
+        }, () -> "app", () -> "127.0.0.1");
 
-        assertThatCode(() -> appender.append(buildEvent(Level.ERROR, "com.example.Order", "boom", null)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> appender.append(
+                buildEvent(Level.ERROR, "com.example.Order", "boom", null))).doesNotThrowAnyException();
     }
 
     @Test
@@ -209,7 +204,8 @@ class ErrorInterceptorAppenderTest {
         assertThat(lookupCount.get()).isEqualTo(1);
 
         // 当 Spring 容器已激活但应用名为空时，应缓存空字符串，避免每次 ERROR 日志重复查询容器
-        ErrorInterceptorAppender emptyAppNameAppender = ErrorInterceptorAppender.createAppender("test-empty-cache", null, null);
+        ErrorInterceptorAppender emptyAppNameAppender = ErrorInterceptorAppender.createAppender("test-empty-cache",
+                null, null);
         AtomicInteger emptyLookupCount = new AtomicInteger();
         assertThat(emptyAppNameAppender.resolveApplicationName(false, () -> {
             emptyLookupCount.incrementAndGet();
@@ -279,18 +275,14 @@ class ErrorInterceptorAppenderTest {
         AtomicBoolean messageFormatted = new AtomicBoolean();
         List<LogErrorEvent> captured = new ArrayList<>();
 
-        ErrorInterceptorAppender appender = new ErrorInterceptorAppender(
-                "test-inactive", null, null,
-                captured::add,
+        ErrorInterceptorAppender appender = new ErrorInterceptorAppender("test-inactive", null, null, captured::add,
                 () -> {
                     appLookupCalls.incrementAndGet();
                     return "app";
-                },
-                () -> {
-                    hostLookupCalls.incrementAndGet();
-                    return "127.0.0.1";
-                },
-                () -> false);
+                }, () -> {
+            hostLookupCalls.incrementAndGet();
+            return "127.0.0.1";
+        }, () -> false);
 
         Throwable trackedThrowable = new RuntimeException("boom") {
             @Override
@@ -327,8 +319,8 @@ class ErrorInterceptorAppenderTest {
 
     @Test
     void shouldCapOversizedStackTraceWithoutSplittingSurrogatePairs() {
-        String hugeMessage = "x".repeat(ErrorInterceptorAppender.MAX_STACK_TRACE_LENGTH - 40)
-                + "\uD83D\uDD25".repeat(200);
+        String hugeMessage = "x".repeat(ErrorInterceptorAppender.MAX_STACK_TRACE_LENGTH - 40) + "\uD83D\uDD25".repeat(
+                200);
         RuntimeException hugeException = new RuntimeException(hugeMessage);
 
         String formatted = ErrorInterceptorAppender.formatStackTrace(hugeException);

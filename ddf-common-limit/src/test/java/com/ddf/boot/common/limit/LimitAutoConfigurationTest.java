@@ -20,8 +20,8 @@ import static org.mockito.Mockito.mock;
  */
 class LimitAutoConfigurationTest {
 
-    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(LimitAutoConfiguration.class));
+    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner().withConfiguration(
+            AutoConfigurations.of(LimitAutoConfiguration.class));
 
     @Test
     void shouldBackOffCleanlyWhenRedisTemplateHelperIsAbsent() {
@@ -33,27 +33,23 @@ class LimitAutoConfigurationTest {
 
     @Test
     void shouldRegisterThreeBuiltInAlgorithmsWhenRedisTemplateHelperIsPresent() {
-        contextRunner
-                .withBean(RedisTemplateHelper.class, () -> mock(RedisTemplateHelper.class))
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).hasBean(TokenBucketRateLimitAlgorithm.ALGORITHM);
-                    assertThat(context).hasBean(SlidingWindowRateLimitAlgorithm.ALGORITHM);
-                    assertThat(context).hasBean(LeakyBucketRateLimitAlgorithm.ALGORITHM);
-                });
+        contextRunner.withBean(RedisTemplateHelper.class, () -> mock(RedisTemplateHelper.class)).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasBean(TokenBucketRateLimitAlgorithm.ALGORITHM);
+            assertThat(context).hasBean(SlidingWindowRateLimitAlgorithm.ALGORITHM);
+            assertThat(context).hasBean(LeakyBucketRateLimitAlgorithm.ALGORITHM);
+        });
     }
 
     @Test
     void shouldYieldToCustomAlgorithmBean() {
         RateLimitAlgorithm custom = mock(RateLimitAlgorithm.class);
-        contextRunner
-                .withBean(RedisTemplateHelper.class, () -> mock(RedisTemplateHelper.class))
-                .withBean(TokenBucketRateLimitAlgorithm.ALGORITHM, RateLimitAlgorithm.class, () -> custom)
-                .run(context -> {
-                    assertThat(context.getBean(TokenBucketRateLimitAlgorithm.ALGORITHM)).isSameAs(custom);
-                    assertThat(context).hasBean(SlidingWindowRateLimitAlgorithm.ALGORITHM);
-                    assertThat(context).hasBean(LeakyBucketRateLimitAlgorithm.ALGORITHM);
-                });
+        contextRunner.withBean(RedisTemplateHelper.class, () -> mock(RedisTemplateHelper.class)).withBean(
+                TokenBucketRateLimitAlgorithm.ALGORITHM, RateLimitAlgorithm.class, () -> custom).run(context -> {
+            assertThat(context.getBean(TokenBucketRateLimitAlgorithm.ALGORITHM)).isSameAs(custom);
+            assertThat(context).hasBean(SlidingWindowRateLimitAlgorithm.ALGORITHM);
+            assertThat(context).hasBean(LeakyBucketRateLimitAlgorithm.ALGORITHM);
+        });
     }
 
     @Test

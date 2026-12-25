@@ -10,12 +10,12 @@
 
 `ddf-common-netty-broker` 解决的是 **「应用基于 Netty NIO 自建自定义协议 TCP 长连接通道」** 问题。
 
-| 场景       | 典型问题                | 模块提供的能力                                           |
-|----------|---------------------|---------------------------------------------------|
-| 私有协议接入   | HTTP 无法满足长连接双向通信    | `BrokerServer` + `TCPClient` + `RequestContent<T>` |
-| 自定义二进制编解码 | 需粘包/拆包与扩展头传递        | `RequestContentCodec` 编解码与 `extra` 键值对扩展头         |
-| 加密传输     | 需 TLS/SSL 加密通信      | `KeyManagerFactoryHelper` 加载服务端 JKS 证书            |
-| 资源优雅释放   | 停机时需要释放 Netty 线程与任务 | `BrokerServer#close()` 优雅关闭 `syncExecutor` 与 `EventLoopGroup` |
+| 场景        | 典型问题                | 模块提供的能力                                                       |
+|-----------|---------------------|---------------------------------------------------------------|
+| 私有协议接入    | HTTP 无法满足长连接双向通信    | `BrokerServer` + `TCPClient` + `RequestContent<T>`            |
+| 自定义二进制编解码 | 需粘包/拆包与扩展头传递        | `RequestContentCodec` 编解码与 `extra` 键值对扩展头                     |
+| 加密传输      | 需 TLS/SSL 加密通信      | `KeyManagerFactoryHelper` 加载服务端 JKS 证书                        |
+| 资源优雅释放    | 停机时需要释放 Netty 线程与任务 | `BrokerServer#close()` 优雅关闭 `syncExecutor` 与 `EventLoopGroup` |
 
 > **注意**：本模块默认不在 Maven Central 发布集合中（见根 `pom.xml` 的 `excludeArtifacts`），如需使用请在本地构建。
 
@@ -102,10 +102,10 @@ request.setExtra("traceId: " + UUID.randomUUID());
 
 ## 6. 与其他模块协作
 
-| 模块                     | 协作方式                                        |
-|------------------------|---------------------------------------------|
-| `ddf-common-api`       | 提供 `JsonUtil` 等公共协议工具                       |
-| `ddf-common-core`      | 提供 `IdsUtil` 生成 `requestId`                 |
+| 模块                     | 协作方式                                                        |
+|------------------------|-------------------------------------------------------------|
+| `ddf-common-api`       | 提供 `JsonUtil` 等公共协议工具                                       |
+| `ddf-common-core`      | 提供 `IdsUtil` 生成 `requestId`                                 |
 | `ddf-common-websocket` | 浏览器端长连接推荐 `ddf-common-websocket` / `stomp`；原生 TCP 设备接入可选本模块 |
 
 ---

@@ -56,9 +56,8 @@ class RSAEncryptProcessorTest {
     void shouldFailClosedWhenDecryptMessageNotImplementedOnEncryptProcessor() {
         EncryptProcessor processor = new EncryptProcessor() {
         };
-        assertThatThrownBy(() -> processor.decryptMessage("{\"cmd\":\"PING\"}"))
-                .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageContaining("decryptMessage");
+        assertThatThrownBy(() -> processor.decryptMessage("{\"cmd\":\"PING\"}")).isInstanceOf(
+                UnsupportedOperationException.class).hasMessageContaining("decryptMessage");
     }
 
     @Test

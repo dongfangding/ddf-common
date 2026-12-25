@@ -66,8 +66,8 @@ public class AlarmDispatcher {
         this.alarmChannels = alarmChannels == null ? Collections.emptyList() : List.copyOf(alarmChannels);
         this.frequencyControl = frequencyControl;
         this.asyncExecutor = asyncExecutor;
-        this.defaultSilenceDurationSupplier = defaultSilenceDurationSupplier != null
-                ? defaultSilenceDurationSupplier : () -> FALLBACK_SILENCE_DURATION;
+        this.defaultSilenceDurationSupplier = defaultSilenceDurationSupplier != null ? defaultSilenceDurationSupplier :
+                () -> FALLBACK_SILENCE_DURATION;
     }
 
     /**
@@ -94,8 +94,8 @@ public class AlarmDispatcher {
                 } catch (Exception e) {
                     String channelType = safeChannelType(channel);
                     recordFailure(failed, channelType, e);
-                    log.error("检查告警渠道启用状态失败, channel={}, scene={}, title={}",
-                            channelType, message.getScene(), message.getTitle(), e);
+                    log.error("检查告警渠道启用状态失败, channel={}, scene={}, title={}", channelType,
+                            message.getScene(), message.getTitle(), e);
                 }
             }
             if (enabledChannels.isEmpty()) {
@@ -105,9 +105,8 @@ public class AlarmDispatcher {
                 return new AlarmDispatchResult(false, Collections.emptyList(), Collections.unmodifiableMap(failed));
             }
             if (shouldSilence(message)) {
-                return failed.isEmpty()
-                        ? AlarmDispatchResult.silencedResult()
-                        : new AlarmDispatchResult(true, Collections.emptyList(), Collections.unmodifiableMap(failed));
+                return failed.isEmpty() ? AlarmDispatchResult.silencedResult() : new AlarmDispatchResult(true,
+                        Collections.emptyList(), Collections.unmodifiableMap(failed));
             }
             List<String> succeeded = new ArrayList<>();
             for (AlarmChannel channel : enabledChannels) {
@@ -117,8 +116,8 @@ public class AlarmDispatcher {
                 } catch (Exception e) {
                     String channelType = safeChannelType(channel);
                     recordFailure(failed, channelType, e);
-                    log.error("发送告警失败, channel={}, scene={}, title={}",
-                            channelType, message.getScene(), message.getTitle(), e);
+                    log.error("发送告警失败, channel={}, scene={}, title={}", channelType, message.getScene(),
+                            message.getTitle(), e);
                 }
             }
             return new AlarmDispatchResult(false, Collections.unmodifiableList(succeeded),
@@ -145,8 +144,8 @@ public class AlarmDispatcher {
             try {
                 asyncExecutor.execute(() -> dispatch(message));
             } catch (RejectedExecutionException e) {
-                log.warn("告警异步线程池已满，降级丢弃告警, scene={}, title={}, dedupKey={}",
-                        message.getScene(), message.getTitle(), message.getDedupKey(), e);
+                log.warn("告警异步线程池已满，降级丢弃告警, scene={}, title={}, dedupKey={}", message.getScene(),
+                        message.getTitle(), message.getDedupKey(), e);
             }
         } else {
             dispatch(message);
@@ -158,15 +157,15 @@ public class AlarmDispatcher {
             return false;
         }
         try {
-            Duration window = message.getSilenceDuration() != null
-                    ? message.getSilenceDuration() : defaultSilenceDurationSupplier.get();
+            Duration window = message.getSilenceDuration() != null ? message.getSilenceDuration() :
+                    defaultSilenceDurationSupplier.get();
             if (window == null || window.isZero() || window.isNegative()) {
                 return false;
             }
             return !frequencyControl.tryAcquire(message.getDedupKey(), window);
         } catch (Exception e) {
-            log.warn("静默窗口检查异常，降级放行告警, dedupKey={}, scene={}, title={}",
-                    message.getDedupKey(), message.getScene(), message.getTitle(), e);
+            log.warn("静默窗口检查异常，降级放行告警, dedupKey={}, scene={}, title={}", message.getDedupKey(),
+                    message.getScene(), message.getTitle(), e);
             return false;
         }
     }

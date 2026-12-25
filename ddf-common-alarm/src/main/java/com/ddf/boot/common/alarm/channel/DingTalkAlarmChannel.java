@@ -34,7 +34,8 @@ public class DingTalkAlarmChannel implements AlarmChannel {
     private static final String DEFAULT_TITLE = "告警通知";
     private static final String DEFAULT_CONTENT = "无告警内容";
     private static final String TRUNCATION_NOTICE = "\n>内容过长已截断 \n";
-    private static final String DINGTALK_ROBOT_URL = "https://oapi.dingtalk.com/robot/send?sign=%s&timestamp=%s&access_token=%s";
+    private static final String DINGTALK_ROBOT_URL =
+            "https://oapi.dingtalk.com/robot/send?sign=%s&timestamp=%s&access_token=%s";
 
     private final DingTalkProperties properties;
     private final String applicationName;
@@ -50,8 +51,8 @@ public class DingTalkAlarmChannel implements AlarmChannel {
      * @param transport 钉钉消息传输器
      * @param quotaControl 可选每日配额控制器
      */
-    public DingTalkAlarmChannel(DingTalkProperties properties, String applicationName,
-            DingTalkTransport transport, ChannelQuotaControl quotaControl) {
+    public DingTalkAlarmChannel(DingTalkProperties properties, String applicationName, DingTalkTransport transport,
+            ChannelQuotaControl quotaControl) {
         this(properties, applicationName, transport, quotaControl, Clock.systemDefaultZone());
     }
 
@@ -64,8 +65,8 @@ public class DingTalkAlarmChannel implements AlarmChannel {
      * @param quotaControl 可选每日配额控制器
      * @param clock 时钟实例
      */
-    public DingTalkAlarmChannel(DingTalkProperties properties, String applicationName,
-            DingTalkTransport transport, ChannelQuotaControl quotaControl, Clock clock) {
+    public DingTalkAlarmChannel(DingTalkProperties properties, String applicationName, DingTalkTransport transport,
+            ChannelQuotaControl quotaControl, Clock clock) {
         this.properties = Objects.requireNonNull(properties, "properties");
         this.applicationName = applicationName;
         this.transport = Objects.requireNonNull(transport, "transport");
@@ -81,8 +82,8 @@ public class DingTalkAlarmChannel implements AlarmChannel {
     @Override
     public boolean isEnabled(AlarmScene scene, String routeKey) {
         DingTalkProperties.Properties p = resolveProperties(scene, routeKey);
-        return p != null && p.isEnabled() && StringUtils.isNotBlank(p.getAccessToken())
-                && StringUtils.isNotBlank(p.getSecret());
+        return p != null && p.isEnabled() && StringUtils.isNotBlank(p.getAccessToken()) && StringUtils.isNotBlank(
+                p.getSecret());
     }
 
     @Override
@@ -92,8 +93,8 @@ public class DingTalkAlarmChannel implements AlarmChannel {
         }
         AlarmScene scene = message.getScene() != null ? message.getScene() : AlarmScene.CODE_EXCEPTION;
         DingTalkProperties.Properties p = resolveProperties(scene, message.getRouteKey());
-        if (p == null || !p.isEnabled() || StringUtils.isBlank(p.getAccessToken())
-                || StringUtils.isBlank(p.getSecret())) {
+        if (p == null || !p.isEnabled() || StringUtils.isBlank(p.getAccessToken()) || StringUtils.isBlank(
+                p.getSecret())) {
             return;
         }
         enforceDailyQuota(scene, p.getAccessToken());
@@ -151,8 +152,8 @@ public class DingTalkAlarmChannel implements AlarmChannel {
         int[] usedBytes = new int[] {0};
         boolean truncated = false;
         if (message.isStructured()) {
-            if (StringUtils.isNotBlank(message.getTitle())
-                    && !appendChunk(sb, usedBytes, "# " + message.getTitle() + ": \n")) {
+            if (StringUtils.isNotBlank(message.getTitle()) && !appendChunk(sb, usedBytes,
+                    "# " + message.getTitle() + ": \n")) {
                 truncated = true;
             }
             if (!truncated && message.getOverview() != null && !message.getOverview().isEmpty()) {
@@ -175,8 +176,8 @@ public class DingTalkAlarmChannel implements AlarmChannel {
                     if (section == null) {
                         continue;
                     }
-                    if (StringUtils.isNotBlank(section.getTitle())
-                            && !appendChunk(sb, usedBytes, "### " + section.getTitle() + " \n")) {
+                    if (StringUtils.isNotBlank(section.getTitle()) && !appendChunk(sb, usedBytes,
+                            "### " + section.getTitle() + " \n")) {
                         truncated = true;
                         break;
                     }

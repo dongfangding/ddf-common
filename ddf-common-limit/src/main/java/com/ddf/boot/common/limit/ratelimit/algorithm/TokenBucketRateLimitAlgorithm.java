@@ -23,7 +23,6 @@ public class TokenBucketRateLimitAlgorithm implements RateLimitAlgorithm {
 
     @Override
     public boolean tryAcquire(RateLimitContext context) {
-        return redisTemplateHelper.tokenBucketRateLimitAcquire(
-                context.getKey(), context.getMax(), context.getRate());
+        return redisTemplateHelper.tokenBucketRateLimitAcquire(context.getKey(), context.getMax(), context.getRate());
     }
 }

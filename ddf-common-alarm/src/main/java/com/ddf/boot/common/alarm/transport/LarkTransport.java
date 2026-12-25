@@ -16,7 +16,7 @@ public interface LarkTransport {
      * 发送 Lark 机器人请求；网络失败或返回非 0 状态码时抛出 {@link AlarmSendException}。
      *
      * @param webhookUrl Webhook 地址
-     * @param payload    完整请求体（含 timestamp、sign、msg_type 及内容）
+     * @param payload 完整请求体（含 timestamp、sign、msg_type 及内容）
      */
     void send(String webhookUrl, Map<String, Object> payload);
 

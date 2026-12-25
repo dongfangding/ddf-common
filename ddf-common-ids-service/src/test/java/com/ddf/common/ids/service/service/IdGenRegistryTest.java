@@ -101,12 +101,10 @@ class IdGenRegistryTest {
         when(primary.supports("missing")).thenReturn(false);
 
         IdGenRegistry registry = new IdGenRegistry(List.of(primary));
-        assertThatThrownBy(() -> registry.get("missing"))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> registry.get("missing")).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(IdsErrorCodeEnum.KEY_NOT_EXISTS.getCode());
-        assertThatThrownBy(() -> registry.list("missing", 2))
-                .isInstanceOf(BusinessException.class)
+        assertThatThrownBy(() -> registry.list("missing", 2)).isInstanceOf(BusinessException.class)
                 .extracting("code")
                 .isEqualTo(IdsErrorCodeEnum.KEY_NOT_EXISTS.getCode());
 

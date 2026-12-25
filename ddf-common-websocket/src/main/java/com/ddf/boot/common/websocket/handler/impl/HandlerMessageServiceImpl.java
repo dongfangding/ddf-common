@@ -99,13 +99,11 @@ public class HandlerMessageServiceImpl implements HandlerMessageService {
                 int code = channelTransferService.recordResponse(authPrincipal, message.getRequestId(), messageStr,
                         message);
                 if (code == -1) {
-                    sessionRegistry.sendMessage(webSocketSessionWrapper,
-                            Message.responseNotMatchRequest(message));
+                    sessionRegistry.sendMessage(webSocketSessionWrapper, Message.responseNotMatchRequest(message));
                     log.warn("请求不匹配，requestId={}", message.getRequestId());
                     return;
                 } else if (code == 1) {
-                    sessionRegistry.sendMessage(webSocketSessionWrapper,
-                            Message.responseRepeatRequest(message));
+                    sessionRegistry.sendMessage(webSocketSessionWrapper, Message.responseRepeatRequest(message));
                     log.warn("重复请求，requestId={}", message.getRequestId());
                     return;
                 }

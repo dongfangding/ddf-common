@@ -10,12 +10,12 @@
 
 `ddf-common-vps` 解决的是 **「FastDFS 文件存储与图片缩略图 / 视频封面截取」** 问题。
 
-| 场景        | 典型问题               | 模块提供的能力                                           |
-|-----------|--------------------|---------------------------------------------------|
-| 图片上传与缩略图  | 上传原图后需要同步生成指定尺寸缩略图 | `VpsClient` 基于 `fastdfs-client` 自动识别图片扩展名并生成缩略图 |
-| 批量文件上传    | 一次表单提交多张图片或附件      | `VpsClient#batchUploadFile(MultipartFile[])`      |
-| 视频上传与封面截帧 | 上传视频后需自动提取封面图      | `VpsClient#uploadFile(file, true)` + `VpsUtil#cutVideoCover` |
-| 安全边界防护    | 本地文件上传与 FFmpeg 调用存在安全隐患 | 限制本地上传目录防路径遍历；`VpsUtil` 拒绝远程 URL 防 SSRF 且使用参数数组防命令注入 |
+| 场景        | 典型问题                    | 模块提供的能力                                                      |
+|-----------|-------------------------|--------------------------------------------------------------|
+| 图片上传与缩略图  | 上传原图后需要同步生成指定尺寸缩略图      | `VpsClient` 基于 `fastdfs-client` 自动识别图片扩展名并生成缩略图              |
+| 批量文件上传    | 一次表单提交多张图片或附件           | `VpsClient#batchUploadFile(MultipartFile[])`                 |
+| 视频上传与封面截帧 | 上传视频后需自动提取封面图           | `VpsClient#uploadFile(file, true)` + `VpsUtil#cutVideoCover` |
+| 安全边界防护    | 本地文件上传与 FFmpeg 调用存在安全隐患 | 限制本地上传目录防路径遍历；`VpsUtil` 拒绝远程 URL 防 SSRF 且使用参数数组防命令注入         |
 
 ---
 
@@ -114,11 +114,11 @@ String coverPath = VpsUtil.cutVideoCover("/data/fastdfs/00/00/demo.mp4", "/opt/f
 
 ## 6. 与其他模块协作
 
-| 模块                       | 协作方式                                                      |
-|--------------------------|-----------------------------------------------------------|
+| 模块                       | 协作方式                                                               |
+|--------------------------|--------------------------------------------------------------------|
 | `ddf-common-s3`          | 如需接入 MinIO / AWS S3 / 阿里云 OSS / 腾讯云 COS 等对象存储，推荐使用 `ddf-common-s3` |
-| `ddf-common-third-party` | 如需直接使用阿里云 OSS 原生 SDK，可引入 `ddf-common-third-party`            |
-| `ddf-common-core`        | 提供 `EnvironmentHelper` 与 `PreconditionUtil` 支撑             |
+| `ddf-common-third-party` | 如需直接使用阿里云 OSS 原生 SDK，可引入 `ddf-common-third-party`                  |
+| `ddf-common-core`        | 提供 `EnvironmentHelper` 与 `PreconditionUtil` 支撑                     |
 
 ---
 

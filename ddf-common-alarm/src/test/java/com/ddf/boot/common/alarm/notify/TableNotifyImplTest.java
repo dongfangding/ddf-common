@@ -54,9 +54,8 @@ class TableNotifyImplTest {
         assertThat(harness.customMessages).hasSize(1);
 
         String markdown = markdownText(harness.dingTalkRequests.get(0));
-        assertThat(markdown).contains("数据库: biz", "所属连接: jdbc:mysql://db/biz",
-                "当月表名: history_202607", "下月表名: history_202608",
-                "CREATE TABLE history_202608", "创建成功");
+        assertThat(markdown).contains("数据库: biz", "所属连接: jdbc:mysql://db/biz", "当月表名: history_202607",
+                "下月表名: history_202608", "CREATE TABLE history_202608", "创建成功");
         assertThat(markdown).doesNotContain("useUnicode=true");
 
         String lark = String.valueOf(harness.larkPayloads.get(0));
@@ -79,8 +78,8 @@ class TableNotifyImplTest {
         assertThat(harness.customMessages).hasSize(1);
 
         String markdown = markdownText(harness.dingTalkRequests.get(0));
-        assertThat(markdown).contains("数据库: biz", "所属连接: jdbc:mysql://db/biz",
-                "下月待检查表: 2 个", "下月不存在的表列表(2)", "t_a", "t_b");
+        assertThat(markdown).contains("数据库: biz", "所属连接: jdbc:mysql://db/biz", "下月待检查表: 2 个",
+                "下月不存在的表列表(2)", "t_a", "t_b");
         assertThat(markdown).doesNotContain("useUnicode=true");
     }
 
@@ -96,13 +95,12 @@ class TableNotifyImplTest {
         assertThat(harness.customMessages).hasSize(1);
 
         String markdown = markdownText(harness.dingTalkRequests.get(0));
-        assertThat(markdown).contains("biz", "jdbc:mysql://db/biz", "history_202607", "history_202608",
-                "缺失字段(1)", "nickname", "多余字段(1)", "legacy", "定义不一致字段(1)", "amount",
-                "DECIMAL(12,2)", "DECIMAL(10,2)");
+        assertThat(markdown).contains("biz", "jdbc:mysql://db/biz", "history_202607", "history_202608", "缺失字段(1)",
+                "nickname", "多余字段(1)", "legacy", "定义不一致字段(1)", "amount", "DECIMAL(12,2)", "DECIMAL(10,2)");
 
         String interactive = String.valueOf(harness.larkPayloads.get(0));
-        assertThat(interactive).contains("分表结构不一致", "orange", "fields",
-                "缺失字段(1)", "多余字段(1)", "定义不一致字段(1)");
+        assertThat(interactive).contains("分表结构不一致", "orange", "fields", "缺失字段(1)", "多余字段(1)",
+                "定义不一致字段(1)");
     }
 
     @Test
@@ -139,28 +137,21 @@ class TableNotifyImplTest {
         dtTableMapping.setEnabled(true);
         dtTableMapping.setAccessToken("table-map-token");
         dtTableMapping.setSecret("table-map-secret");
-        dtProps.setMappingException(Map.of(
-                "order-app", dtAppMapping,
-                "dba-tablescan", dtTableMapping
-        ));
+        dtProps.setMappingException(Map.of("order-app", dtAppMapping, "dba-tablescan", dtTableMapping));
 
         LarkProperties larkProps = new LarkProperties();
         larkProps.setBizResource(new LarkProperties.Properties(true, "https://open.larksuite.com/biz", "biz-sec"));
-        larkProps.setMappingException(Map.of(
-                "order-app", new LarkProperties.Properties(true, "https://open.larksuite.com/app-map", "app-sec"),
-                "dba-tablescan", new LarkProperties.Properties(true, "https://open.larksuite.com/table-map", "table-sec")
-        ));
+        larkProps.setMappingException(Map.of("order-app",
+                new LarkProperties.Properties(true, "https://open.larksuite.com/app-map", "app-sec"), "dba-tablescan",
+                new LarkProperties.Properties(true, "https://open.larksuite.com/table-map", "table-sec")));
 
         List<String> dingTalkUrls = new ArrayList<>();
         List<String> larkUrls = new ArrayList<>();
         AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(
-                        new DingTalkAlarmChannel(dtProps, "order-app", (url, req) -> dingTalkUrls.add(url), null, FIXED_CLOCK),
-                        new LarkAlarmChannel(larkProps, "order-app", (url, payload) -> larkUrls.add(url), FIXED_CLOCK)
-                ),
-                null,
-                Runnable::run,
-                Duration.ofMinutes(5));
+                List.of(new DingTalkAlarmChannel(dtProps, "order-app", (url, req) -> dingTalkUrls.add(url), null,
+                                FIXED_CLOCK),
+                        new LarkAlarmChannel(larkProps, "order-app", (url, payload) -> larkUrls.add(url), FIXED_CLOCK)),
+                null, Runnable::run, Duration.ofMinutes(5));
 
         AlarmProperties alarmProperties = new AlarmProperties();
         TableNotifyImpl tableNotify = new TableNotifyImpl(dispatcher, alarmProperties::getBizResourceMappingCode);
@@ -191,28 +182,25 @@ class TableNotifyImplTest {
         assertThat(dingTalkUrls).hasSize(3);
         assertThat(dingTalkUrls.get(1)).contains("access_token=table-map-token");
         assertThat(dingTalkUrls.get(2)).contains("access_token=table-map-token");
-        assertThat(larkUrls).containsExactly(
-                "https://open.larksuite.com/biz",
-                "https://open.larksuite.com/table-map",
-                "https://open.larksuite.com/table-map"
-        );
+        assertThat(larkUrls).containsExactly("https://open.larksuite.com/biz", "https://open.larksuite.com/table-map",
+                "https://open.larksuite.com/table-map");
     }
 
     @Test
     void shouldRejectNullDispatcherAndStripCredentialsInCompactUrl() {
-        assertThatThrownBy(() -> new TableNotifyImpl(null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("alarmDispatcher must not be null");
-        assertThatThrownBy(() -> new TableNotifyImpl(null, () -> "code"))
-                .isInstanceOf(NullPointerException.class)
+        assertThatThrownBy(() -> new TableNotifyImpl(null)).isInstanceOf(NullPointerException.class).hasMessage(
+                "alarmDispatcher must not be null");
+        assertThatThrownBy(() -> new TableNotifyImpl(null, () -> "code")).isInstanceOf(NullPointerException.class)
                 .hasMessage("alarmDispatcher must not be null");
 
-        assertThat(TableNotifyImpl.compactUrl("jdbc:mysql://root:secret123@db.internal:3306/biz?useSSL=false"))
-                .isEqualTo("jdbc:mysql://db.internal:3306/biz");
-        assertThat(TableNotifyImpl.compactUrl("jdbc:postgresql://admin:p@ssword@pg.internal:5432/app?ssl=true"))
-                .isEqualTo("jdbc:postgresql://pg.internal:5432/app");
-        assertThat(TableNotifyImpl.compactUrl("jdbc:mysql://db/biz@v2?useUnicode=true"))
-                .isEqualTo("jdbc:mysql://db/biz@v2");
+        assertThat(
+                TableNotifyImpl.compactUrl("jdbc:mysql://root:secret123@db.internal:3306/biz?useSSL=false")).isEqualTo(
+                "jdbc:mysql://db.internal:3306/biz");
+        assertThat(
+                TableNotifyImpl.compactUrl("jdbc:postgresql://admin:p@ssword@pg.internal:5432/app?ssl=true")).isEqualTo(
+                "jdbc:postgresql://pg.internal:5432/app");
+        assertThat(TableNotifyImpl.compactUrl("jdbc:mysql://db/biz@v2?useUnicode=true")).isEqualTo(
+                "jdbc:mysql://db/biz@v2");
         assertThat(TableNotifyImpl.compactUrl("   ")).isEqualTo("-");
         assertThat(TableNotifyImpl.compactUrl(null)).isEqualTo("-");
     }
@@ -227,8 +215,8 @@ class TableNotifyImplTest {
         info.setDatabase("biz");
         info.setLeftTableName(cur);
         info.setRightTableName(next);
-        info.setDifference(TableSchemaDifference.compare(
-                List.of(nickname, currentAmount), List.of(legacy, nextAmount)));
+        info.setDifference(
+                TableSchemaDifference.compare(List.of(nickname, currentAmount), List.of(legacy, nextAmount)));
         return info;
     }
 
@@ -257,10 +245,10 @@ class TableNotifyImplTest {
             LarkProperties larkProps = new LarkProperties();
             larkProps.setBizResource(new LarkProperties.Properties(true, "https://open.larksuite.com/biz", "biz-sec"));
 
-            AlarmChannel dingTalk = new DingTalkAlarmChannel(
-                    dtProps, "app", (url, req) -> dingTalkRequests.add(req), null, FIXED_CLOCK);
-            AlarmChannel lark = new LarkAlarmChannel(
-                    larkProps, "app", (url, payload) -> larkPayloads.add(payload), FIXED_CLOCK);
+            AlarmChannel dingTalk = new DingTalkAlarmChannel(dtProps, "app", (url, req) -> dingTalkRequests.add(req),
+                    null, FIXED_CLOCK);
+            AlarmChannel lark = new LarkAlarmChannel(larkProps, "app", (url, payload) -> larkPayloads.add(payload),
+                    FIXED_CLOCK);
             AlarmChannel custom = new AlarmChannel() {
                 @Override
                 public String getChannelType() {
@@ -279,11 +267,8 @@ class TableNotifyImplTest {
             };
 
             // 即使传入“总是拒绝”的静默控制，分表巡检因无 dedupKey 也必须正常投递
-            AlarmDispatcher dispatcher = new AlarmDispatcher(
-                    List.of(dingTalk, lark, custom),
-                    (key, window) -> false,
-                    Runnable::run,
-                    Duration.ofMinutes(5));
+            AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(dingTalk, lark, custom), (key, window) -> false,
+                    Runnable::run, Duration.ofMinutes(5));
             this.tableNotify = new TableNotifyImpl(dispatcher);
         }
     }

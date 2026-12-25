@@ -108,7 +108,8 @@ public class DefaultWebSocketHandler extends AbstractWebSocketHandler {
         AuthPrincipal principal = (AuthPrincipal) session.getPrincipal();
         try {
             if (principal == null) {
-                log.warn("afterConnectionClosed principal is null, sessionId={}, CloseStatus={}", session.getId(), status);
+                log.warn("afterConnectionClosed principal is null, sessionId={}, CloseStatus={}", session.getId(),
+                        status);
             } else {
                 log.info("[{}-{}-{}]afterConnectionClosed.....CloseStatus: {}", principal.getLoginType(),
                         principal.getAccessKeyId(), principal.getAuthCode(), status);

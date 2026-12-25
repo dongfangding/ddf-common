@@ -15,7 +15,7 @@
 local ttlSeconds = tonumber(ARGV[5]) or 0
 if ttlSeconds ~= math.floor(ttlSeconds) or ttlSeconds < 0 or ttlSeconds > 2147483647 then
     return redis.error_reply('ERR ttlSeconds must be a non-negative integer within EXPIRE range: '
-        .. tostring(ARGV[5]))
+            .. tostring(ARGV[5]))
 end
 
 -- 读/删路径（ZsetSnapshotRead/Remove、批量读取）都按 member 寻址 hash field，
@@ -23,7 +23,7 @@ end
 -- 因此在首次写入之前直接拒绝，避免留下半写状态
 if ARGV[2] ~= ARGV[1] then
     return redis.error_reply('ERR field must equal member, field: ' .. tostring(ARGV[2])
-        .. ', member: ' .. tostring(ARGV[1]))
+            .. ', member: ' .. tostring(ARGV[1]))
 end
 
 local mode = ARGV[6]

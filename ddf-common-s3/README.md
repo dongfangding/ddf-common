@@ -206,7 +206,7 @@ customizer:
 | Module            | How They Cooperate                                                                                                        |
 |-------------------|---------------------------------------------------------------------------------------------------------------------------|
 | `ddf-common-vps`  | VPS module provides FastDFS file storage; S3 module provides cloud object storage. Choose one by scenario or combine them |
-| `ddf-common-core` | Core utility support (`UploadResult`, `PresignedUrlResult`, and `S3StatObject` are defined directly in `ddf-common-s3`)    |
+| `ddf-common-core` | Core utility support (`UploadResult`, `PresignedUrlResult`, and `S3StatObject` are defined directly in `ddf-common-s3`)   |
 
 ---
 

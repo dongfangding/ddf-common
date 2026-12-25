@@ -10,12 +10,12 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-websocket` solves the **"real-time bidirectional communication in Spring Boot"** problem.
 
-| Scenario               | Typical Problem                                       | What the Module Provides                                            |
-|------------------------|-------------------------------------------------------|---------------------------------------------------------------------|
+| Scenario               | Typical Problem                                       | What the Module Provides                                              |
+|------------------------|-------------------------------------------------------|-----------------------------------------------------------------------|
 | Server-side push       | Order status changes need to notify clients instantly | `WsMessageService.executeCmd` (`SendMode.SINGLE`) point-to-point push |
 | Instant messaging      | Chat messages need to be broadcast to multiple users  | `WsMessageService.executeCmd` (`SendMode.ALL`) cluster-wide broadcast |
-| Online admin dashboard | Admin needs to see current online connection count    | `WsSessionRegistry` for local + cluster session management          |
-| Secure handshake       | WebSocket connections need token validation           | `HandshakeAuth` extension point                                     |
+| Online admin dashboard | Admin needs to see current online connection count    | `WsSessionRegistry` for local + cluster session management            |
+| Secure handshake       | WebSocket connections need token validation           | `HandshakeAuth` extension point                                       |
 
 ---
 
@@ -211,11 +211,11 @@ public class ConnectionListener implements WebSocketHandlerListener {
 
 ## 6. Interplay with Other Modules
 
-| Module                      | How They Cooperate                                                                |
-|-----------------------------|-----------------------------------------------------------------------------------|
-| `ddf-common-redis`          | Cluster online state hash and Redis Pub/Sub topics (`redirect_cmd`, `return_message`) |
-| `ddf-common-distributed-lock` | Optional distributed locking for cross-node session online/offline transitions  |
-| `ddf-common-core`           | JSON serialization, thread pools, and other fundamentals                          |
+| Module                        | How They Cooperate                                                                    |
+|-------------------------------|---------------------------------------------------------------------------------------|
+| `ddf-common-redis`            | Cluster online state hash and Redis Pub/Sub topics (`redirect_cmd`, `return_message`) |
+| `ddf-common-distributed-lock` | Optional distributed locking for cross-node session online/offline transitions        |
+| `ddf-common-core`             | JSON serialization, thread pools, and other fundamentals                              |
 
 ---
 

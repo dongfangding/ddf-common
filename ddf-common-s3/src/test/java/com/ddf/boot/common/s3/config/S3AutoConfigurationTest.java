@@ -17,27 +17,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class S3AutoConfigurationTest {
 
-    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(S3AutoConfiguration.class))
-            .withPropertyValues(
-                    "customizer.infra.s3.enable=true",
-                    "customizer.infra.s3.endpoint=http://localhost:9000",
-                    "customizer.infra.s3.access-key=minioadmin",
-                    "customizer.infra.s3.secret-key=minioadmin",
-                    "customizer.infra.s3.bucket-name=demo-bucket"
-            );
+    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner().withConfiguration(
+            AutoConfigurations.of(S3AutoConfiguration.class)).withPropertyValues("customizer.infra.s3.enable=true",
+            "customizer.infra.s3.endpoint=http://localhost:9000", "customizer.infra.s3.access-key=minioadmin",
+            "customizer.infra.s3.secret-key=minioadmin", "customizer.infra.s3.bucket-name=demo-bucket");
 
     @Test
     @DisplayName("缺少 MultipartFile（未引入 spring-web）时应跳过 FileUploadHelper 且正常装配 S3Api 与 S3Helper")
     void shouldStartCleanlyWithoutSpringWebAndSkipFileUploadHelper() {
-        contextRunner
-                .withClassLoader(new FilteredClassLoader(MultipartFile.class))
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).hasSingleBean(S3Api.class);
-                    assertThat(context).hasSingleBean(S3Helper.class);
-                    assertThat(context).doesNotHaveBean(FileUploadHelper.class);
-                });
+        contextRunner.withClassLoader(new FilteredClassLoader(MultipartFile.class)).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(S3Api.class);
+            assertThat(context).hasSingleBean(S3Helper.class);
+            assertThat(context).doesNotHaveBean(FileUploadHelper.class);
+        });
     }
 
     @Test

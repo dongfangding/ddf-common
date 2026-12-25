@@ -72,10 +72,11 @@ class WsSessionRegistryTest {
 
         WsSessionRegistry node1Old = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
                 null, mutableClock);
-        WsSessionRegistry node2 = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
-                null, mutableClock);
+        WsSessionRegistry node2 = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(), null,
+                mutableClock);
 
-        AuthPrincipal principalA = AuthPrincipal.buildChannelPrincipal("dev-1", "000000", AuthPrincipal.LoginType.DEVICE);
+        AuthPrincipal principalA = AuthPrincipal.buildChannelPrincipal("dev-1", "000000",
+                AuthPrincipal.LoginType.DEVICE);
         WebSocketSession sessionA = mockSession("10.0.0.1", "192.168.1.10");
         node1Old.active(principalA, sessionA);
 
@@ -87,13 +88,14 @@ class WsSessionRegistryTest {
         assertThat(node1Old.isSocketSessionOn(principalA)).isTrue();
 
         // 2. 另一节点注册设备 B；重启后的节点 1（空本地 sessionMap）执行 clearNodeSessions("10.0.0.1", "8080") 只清节点 1，不误删节点 2
-        AuthPrincipal principalB = AuthPrincipal.buildChannelPrincipal("dev-2", "000000", AuthPrincipal.LoginType.DEVICE);
+        AuthPrincipal principalB = AuthPrincipal.buildChannelPrincipal("dev-2", "000000",
+                AuthPrincipal.LoginType.DEVICE);
         WebSocketSession sessionB = mockSession("10.0.0.2", "192.168.1.20");
         nowMillis.addAndGet(1000);
         node2.active(principalB, sessionB);
 
-        WsSessionRegistry node1Restarted = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
-                null, mutableClock);
+        WsSessionRegistry node1Restarted = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate,
+                Map.of(), null, mutableClock);
         node1Restarted.clearNodeSessions("10.0.0.1", "8080", nowMillis.get());
         assertThat(node1Restarted.findRemoteSession(principalA)).isNull();
         assertThat(node2.findRemoteSession(principalB)).isNotNull();
@@ -169,7 +171,8 @@ class WsSessionRegistryTest {
         WsSessionRegistry restartedNode = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
                 null, mutableClock(nowMillis));
 
-        AuthPrincipal staleP = AuthPrincipal.buildChannelPrincipal("dev-stale", "000000", AuthPrincipal.LoginType.DEVICE);
+        AuthPrincipal staleP = AuthPrincipal.buildChannelPrincipal("dev-stale", "000000",
+                AuthPrincipal.LoginType.DEVICE);
         AuthPrincipal localOnlineP = AuthPrincipal.buildChannelPrincipal("dev-local-online", "000000",
                 AuthPrincipal.LoginType.DEVICE);
         AuthPrincipal postStartupP = AuthPrincipal.buildChannelPrincipal("dev-post-startup", "000000",
@@ -207,10 +210,8 @@ class WsSessionRegistryTest {
         Field scriptField = WsSessionRegistry.class.getDeclaredField("CONDITIONAL_HDEL_SCRIPT");
         scriptField.setAccessible(true);
         DefaultRedisScript<?> script = (DefaultRedisScript<?>) scriptField.get(null);
-        assertThat(script.getScriptAsString())
-                .contains("pcall(cjson.decode, v)")
-                .contains("obj['serverAddress'] == ARGV[2]")
-                .contains("statusChangeTime");
+        assertThat(script.getScriptAsString()).contains("pcall(cjson.decode, v)").contains(
+                "obj['serverAddress'] == ARGV[2]").contains("statusChangeTime");
     }
 
     @Test
@@ -236,22 +237,21 @@ class WsSessionRegistryTest {
 
         // Redis 写入抛异常时，也不得在本地 sessionMap 留脏数据
         StringRedisTemplate failingRedis = mock(StringRedisTemplate.class);
-        when(failingRedis.execute(any(RedisScript.class), anyList(), any(), any(), any()))
-                .thenThrow(new RuntimeException("redis unavailable"));
+        when(failingRedis.execute(any(RedisScript.class), anyList(), any(), any(), any())).thenThrow(
+                new RuntimeException("redis unavailable"));
         WsSessionRegistry failingRegistry = new WsSessionRegistry(new WebSocketProperties(), env, failingRedis,
                 Map.of(), null, Clock.fixed(Instant.ofEpochMilli(6_000L), ZoneOffset.UTC));
-        assertThatThrownBy(() -> failingRegistry.active(principal, mockSession("10.0.0.1", "192.168.1.1")))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("redis unavailable");
+        assertThatThrownBy(
+                () -> failingRegistry.active(principal, mockSession("10.0.0.1", "192.168.1.1"))).isInstanceOf(
+                RuntimeException.class).hasMessageContaining("redis unavailable");
         assertThat(failingRegistry.get(principal)).isNull();
     }
 
     @Test
     void shouldDeclareStatusSyncAndStatusChangeTimeAsVolatileOnWrapper() throws Exception {
-        assertThat(Modifier.isVolatile(WebSocketSessionWrapper.class.getDeclaredField("status").getModifiers()))
-                .isTrue();
-        assertThat(Modifier.isVolatile(WebSocketSessionWrapper.class.getDeclaredField("sync").getModifiers()))
-                .isTrue();
+        assertThat(
+                Modifier.isVolatile(WebSocketSessionWrapper.class.getDeclaredField("status").getModifiers())).isTrue();
+        assertThat(Modifier.isVolatile(WebSocketSessionWrapper.class.getDeclaredField("sync").getModifiers())).isTrue();
         assertThat(Modifier.isVolatile(
                 WebSocketSessionWrapper.class.getDeclaredField("statusChangeTime").getModifiers())).isTrue();
     }
@@ -297,8 +297,8 @@ class WsSessionRegistryTest {
         WebSocketSession healthySession = mockSession("127.0.0.1", "127.0.0.1");
         missingKeyRegistry.active(principal, healthySession);
 
-        assertThatThrownBy(() -> missingKeyRegistry.sendMessage(principal, Message.request("CMD_SEC", "app", "data")))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> missingKeyRegistry.sendMessage(principal,
+                Message.request("CMD_SEC", "app", "data"))).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("RSA");
         verify(healthySession, never()).close();
 
@@ -318,8 +318,8 @@ class WsSessionRegistryTest {
         WebSocketSession healthySession2 = mockSession("127.0.0.1", "127.0.0.1");
         nullCipherRegistry.active(principal, healthySession2);
 
-        assertThatThrownBy(() -> nullCipherRegistry.sendMessage(principal, Message.request("CMD_NULL", "app", "data")))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> nullCipherRegistry.sendMessage(principal,
+                Message.request("CMD_NULL", "app", "data"))).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("空密文");
         verify(healthySession2, never()).close();
 
@@ -328,12 +328,13 @@ class WsSessionRegistryTest {
         WsSessionRegistry plainRegistry = new WsSessionRegistry(plainProps, env, redisTemplate, Map.of(), null,
                 Clock.fixed(Instant.ofEpochMilli(4000L), ZoneOffset.UTC));
         WebSocketSession brokenSession = mockSession("127.0.0.1", "127.0.0.1");
-        doThrow(new IllegalStateException("TEXT_PARTIAL_WRITING")).when(brokenSession)
-                .sendMessage(any(TextMessage.class));
+        doThrow(new IllegalStateException("TEXT_PARTIAL_WRITING")).when(brokenSession).sendMessage(
+                any(TextMessage.class));
         plainRegistry.active(principal, brokenSession);
 
-        assertThatThrownBy(() -> plainRegistry.sendMessage(principal, Message.request("CMD_BROKEN", "app", "data")))
-                .isInstanceOf(SocketSendException.class);
+        assertThatThrownBy(
+                () -> plainRegistry.sendMessage(principal, Message.request("CMD_BROKEN", "app", "data"))).isInstanceOf(
+                SocketSendException.class);
         verify(brokenSession).close();
     }
 
@@ -343,14 +344,13 @@ class WsSessionRegistryTest {
         StringRedisTemplate redisTemplate = mockRedisWithLuaScripts(redisHash);
         MockEnvironment env = new MockEnvironment().withProperty("server.port", "8080");
 
-        WsSessionRegistry registry = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate,
-                Map.of(), null, Clock.fixed(Instant.ofEpochMilli(1000L), ZoneOffset.UTC));
+        WsSessionRegistry registry = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
+                null, Clock.fixed(Instant.ofEpochMilli(1000L), ZoneOffset.UTC));
         AuthPrincipal principal = AuthPrincipal.buildChannelPrincipal("u-null", "000000", AuthPrincipal.LoginType.USER);
         WebSocketSession session = mockSession("127.0.0.1", "127.0.0.1");
         registry.active(principal, session);
 
-        assertThatThrownBy(() -> registry.sendMessage(principal, null))
-                .isInstanceOf(NullPointerException.class)
+        assertThatThrownBy(() -> registry.sendMessage(principal, null)).isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("message must not be null");
     }
 
@@ -363,10 +363,10 @@ class WsSessionRegistryTest {
         AtomicLong nowMillis = new AtomicLong(1_000L);
         Clock mutableClock = mutableClock(nowMillis);
 
-        WsSessionRegistry nodeA = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
-                null, mutableClock);
-        WsSessionRegistry nodeB = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
-                null, mutableClock);
+        WsSessionRegistry nodeA = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(), null,
+                mutableClock);
+        WsSessionRegistry nodeB = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(), null,
+                mutableClock);
 
         AuthPrincipal principal = AuthPrincipal.buildChannelPrincipal("dev-cross", "000000",
                 AuthPrincipal.LoginType.DEVICE);
@@ -403,8 +403,8 @@ class WsSessionRegistryTest {
         MockEnvironment env = new MockEnvironment().withProperty("server.port", "8080");
 
         // 模拟旧节点写入 p1、p2，新重启节点（空 sessionMap）执行清理
-        WsSessionRegistry oldNode = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate,
-                Map.of(), null, Clock.fixed(Instant.ofEpochMilli(1000L), ZoneOffset.UTC));
+        WsSessionRegistry oldNode = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(), null,
+                Clock.fixed(Instant.ofEpochMilli(1000L), ZoneOffset.UTC));
         AuthPrincipal p1 = AuthPrincipal.buildChannelPrincipal("dev-clean", "000000", AuthPrincipal.LoginType.DEVICE);
         AuthPrincipal p2 = AuthPrincipal.buildChannelPrincipal("dev-reconnected", "000000",
                 AuthPrincipal.LoginType.DEVICE);
@@ -432,8 +432,8 @@ class WsSessionRegistryTest {
             return cursor;
         });
 
-        WsSessionRegistry restartedNode = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate,
-                Map.of(), null, Clock.fixed(Instant.ofEpochMilli(2000L), ZoneOffset.UTC));
+        WsSessionRegistry restartedNode = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
+                null, Clock.fixed(Instant.ofEpochMilli(2000L), ZoneOffset.UTC));
         restartedNode.clearNodeSessions("10.0.0.1", "8080");
 
         assertThat(restartedNode.findRemoteSession(p1)).isNull();
@@ -460,8 +460,8 @@ class WsSessionRegistryTest {
         });
 
         MockEnvironment env = new MockEnvironment().withProperty("server.port", "8080");
-        WsSessionRegistry registry = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate,
-                Map.of(), null, Clock.fixed(Instant.ofEpochMilli(1000L), ZoneOffset.UTC));
+        WsSessionRegistry registry = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
+                null, Clock.fixed(Instant.ofEpochMilli(1000L), ZoneOffset.UTC));
 
         AuthPrincipal principal = AuthPrincipal.buildChannelPrincipal("dev-lock", "000000",
                 AuthPrincipal.LoginType.DEVICE);
@@ -529,12 +529,11 @@ class WsSessionRegistryTest {
         MockEnvironment env = new MockEnvironment().withProperty("server.port", "8082");
 
         DistributedLock distributedLock = mock(DistributedLock.class);
-        WsSessionRegistry registry = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate,
-                Map.of(), distributedLock, Clock.fixed(Instant.ofEpochMilli(1000L), ZoneOffset.UTC));
+        WsSessionRegistry registry = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate, Map.of(),
+                distributedLock, Clock.fixed(Instant.ofEpochMilli(1000L), ZoneOffset.UTC));
 
         WebSocketSession session = mockSession("10.0.0.1", "127.0.0.1");
-        assertThatThrownBy(() -> registry.active(null, session))
-                .isInstanceOf(NullPointerException.class)
+        assertThatThrownBy(() -> registry.active(null, session)).isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("authPrincipal 不能为空");
 
         AuthPrincipal principal = AuthPrincipal.buildChannelPrincipal("dev/1\u0000\u001F\u007F\u009F/a", "code/2",
@@ -563,8 +562,7 @@ class WsSessionRegistryTest {
         });
         WsSessionRegistry failingRegistry = new WsSessionRegistry(new WebSocketProperties(), env, redisTemplate,
                 Map.of(), failingLock, Clock.fixed(Instant.ofEpochMilli(1000L), ZoneOffset.UTC));
-        assertThatThrownBy(() -> failingRegistry.active(principal, session))
-                .isInstanceOf(RuntimeException.class)
+        assertThatThrownBy(() -> failingRegistry.active(principal, session)).isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("获取会话状态分布式锁失败");
     }
 

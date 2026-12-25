@@ -33,25 +33,19 @@ public class TableSchemaDifference {
     /**
      * 按字段名比较两表结构，产出三类差异：左侧有而右侧无（缺失）、左侧无而右侧有（多余）、同名但定义不同。
      */
-    public static TableSchemaDifference compare(List<TableColumnDefinition> current,
-            List<TableColumnDefinition> next) {
+    public static TableSchemaDifference compare(List<TableColumnDefinition> current, List<TableColumnDefinition> next) {
         Map<String, TableColumnDefinition> currentByName = indexByName(current);
         Map<String, TableColumnDefinition> nextByName = indexByName(next);
 
-        List<TableColumnDefinition> missing = currentByName.entrySet().stream()
-                .filter(entry -> !nextByName.containsKey(entry.getKey()))
-                .map(Map.Entry::getValue)
-                .toList();
-        List<TableColumnDefinition> extra = nextByName.entrySet().stream()
-                .filter(entry -> !currentByName.containsKey(entry.getKey()))
-                .map(Map.Entry::getValue)
-                .toList();
-        List<TableColumnDifference> changed = currentByName.entrySet().stream()
-                .filter(entry -> nextByName.containsKey(entry.getKey()))
-                .filter(entry -> !entry.getValue().equals(nextByName.get(entry.getKey())))
-                .map(entry -> new TableColumnDifference(entry.getValue().getName(), entry.getValue(),
-                        nextByName.get(entry.getKey())))
-                .toList();
+        List<TableColumnDefinition> missing = currentByName.entrySet().stream().filter(
+                entry -> !nextByName.containsKey(entry.getKey())).map(Map.Entry::getValue).toList();
+        List<TableColumnDefinition> extra = nextByName.entrySet().stream().filter(
+                entry -> !currentByName.containsKey(entry.getKey())).map(Map.Entry::getValue).toList();
+        List<TableColumnDifference> changed = currentByName.entrySet().stream().filter(
+                entry -> nextByName.containsKey(entry.getKey())).filter(
+                entry -> !entry.getValue().equals(nextByName.get(entry.getKey()))).map(
+                entry -> new TableColumnDifference(entry.getValue().getName(), entry.getValue(),
+                        nextByName.get(entry.getKey()))).toList();
         return new TableSchemaDifference(missing, extra, changed);
     }
 

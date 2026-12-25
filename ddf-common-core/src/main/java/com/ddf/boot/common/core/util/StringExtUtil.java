@@ -234,8 +234,8 @@ public class StringExtUtil {
         if (list == null || list.isEmpty()) {
             return "";
         }
-        return list.stream().map(v -> v == null ? "" : String.valueOf(v))
-                .collect(Collectors.joining(StringUtils.defaultString(separator)));
+        return list.stream().map(v -> v == null ? "" : String.valueOf(v)).collect(
+                Collectors.joining(StringUtils.defaultString(separator)));
     }
 
     /**

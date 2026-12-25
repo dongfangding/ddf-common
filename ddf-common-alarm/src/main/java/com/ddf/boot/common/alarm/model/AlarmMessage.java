@@ -79,9 +79,8 @@ public class AlarmMessage {
      */
     Duration silenceDuration;
 
-    public AlarmMessage(String title, AlarmScene scene, AlarmLevel level, String routeKey,
-            List<String> lines, List<Field> overview, List<Section> sections,
-            boolean atAll, String dedupKey, Duration silenceDuration) {
+    public AlarmMessage(String title, AlarmScene scene, AlarmLevel level, String routeKey, List<String> lines,
+            List<Field> overview, List<Section> sections, boolean atAll, String dedupKey, Duration silenceDuration) {
         this.title = title;
         this.scene = scene != null ? scene : AlarmScene.CODE_EXCEPTION;
         this.level = level != null ? level : AlarmLevel.CRITICAL;
@@ -98,10 +97,7 @@ public class AlarmMessage {
      * 快速构造简单行式告警消息（默认 CODE_EXCEPTION / CRITICAL / @all）。
      */
     public static AlarmMessage of(String title, List<String> lines) {
-        return AlarmMessage.builder()
-                .title(title)
-                .lines(lines)
-                .build();
+        return AlarmMessage.builder().title(title).lines(lines).build();
     }
 
     /**
@@ -160,6 +156,7 @@ public class AlarmMessage {
             return new Field(label, value);
         }
     }
+
 
     /**
      * 结构化内容区块。

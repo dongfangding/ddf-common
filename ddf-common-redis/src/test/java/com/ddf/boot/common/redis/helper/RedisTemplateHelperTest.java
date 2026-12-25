@@ -129,7 +129,8 @@ class RedisTemplateHelperTest {
     }
 
     @Test
-    @DisplayName("zset 业务查询与写入应校验 scoreFactory（拒绝 null/0/负数/非10倍数）及必填字段并抛 IllegalArgumentException")
+    @DisplayName(
+            "zset 业务查询与写入应校验 scoreFactory（拒绝 null/0/负数/非10倍数）及必填字段并抛 IllegalArgumentException")
     void shouldValidateScoreFactoryForBizRankingOperations() {
         StringRedisTemplate stringRedisTemplate = org.mockito.Mockito.mock(StringRedisTemplate.class);
         RedissonClient redissonClient = org.mockito.Mockito.mock(RedissonClient.class);
@@ -190,8 +191,8 @@ class RedisTemplateHelperTest {
         RedisTemplateHelper helper = new RedisTemplateHelper(stringRedisTemplate, redissonClient);
 
         when(redissonClient.getRateLimiter("rate_limit:api:sms")).thenReturn(limiter);
-        when(limiter.trySetRate(RateType.OVERALL, 5L, Duration.ofSeconds(10L), Duration.ofSeconds(60L)))
-                .thenReturn(true);
+        when(limiter.trySetRate(RateType.OVERALL, 5L, Duration.ofSeconds(10L), Duration.ofSeconds(60L))).thenReturn(
+                true);
         when(limiter.tryAcquire(1L)).thenReturn(true);
 
         LeakyBucketRateLimitRequest request = LeakyBucketRateLimitRequest.builder()
@@ -216,8 +217,8 @@ class RedisTemplateHelperTest {
         RedisTemplateHelper helper = new RedisTemplateHelper(stringRedisTemplate, redissonClient);
 
         when(redissonClient.getRateLimiter("app:api:order")).thenReturn(limiter);
-        when(limiter.trySetRate(RateType.OVERALL, 10L, Duration.ofSeconds(45L), Duration.ofSeconds(90L)))
-                .thenReturn(false);
+        when(limiter.trySetRate(RateType.OVERALL, 10L, Duration.ofSeconds(45L), Duration.ofSeconds(90L))).thenReturn(
+                false);
         when(limiter.getConfig()).thenReturn(new RateLimiterConfig(RateType.OVERALL, 45_000L, 10L));
         when(limiter.tryAcquire(1L)).thenReturn(true, false);
 
@@ -231,8 +232,8 @@ class RedisTemplateHelperTest {
         assertTrue(helper.leakyBucketRateLimitAcquire(request));
         assertFalse(helper.leakyBucketRateLimitAcquire(request));
         // 首次核验配置匹配后命中本地快照缓存，第二次请求不再重复调用 trySetRate / getConfig
-        verify(limiter, org.mockito.Mockito.times(1))
-                .trySetRate(RateType.OVERALL, 10L, Duration.ofSeconds(45L), Duration.ofSeconds(90L));
+        verify(limiter, org.mockito.Mockito.times(1)).trySetRate(RateType.OVERALL, 10L, Duration.ofSeconds(45L),
+                Duration.ofSeconds(90L));
         verify(limiter, org.mockito.Mockito.times(1)).getConfig();
         verify(limiter, never()).setRate(any(RateType.class), anyLong(), any(Duration.class), any(Duration.class));
         verify(limiter, org.mockito.Mockito.times(2)).tryAcquire(1L);
@@ -254,27 +255,27 @@ class RedisTemplateHelperTest {
         when(redissonClient.getRateLimiter("app:api:pay:3")).thenReturn(limiter3);
 
         for (RRateLimiter l : new RRateLimiter[] {limiter1, limiter2, limiter3}) {
-            when(l.trySetRate(RateType.OVERALL, 20L, Duration.ofSeconds(30L), Duration.ofSeconds(60L)))
-                    .thenReturn(false);
+            when(l.trySetRate(RateType.OVERALL, 20L, Duration.ofSeconds(30L), Duration.ofSeconds(60L))).thenReturn(
+                    false);
             when(l.tryAcquire(1L)).thenReturn(true);
         }
         when(limiter1.getConfig()).thenReturn(new RateLimiterConfig(RateType.OVERALL, 30_000L, 10L));
         when(limiter2.getConfig()).thenReturn(new RateLimiterConfig(RateType.OVERALL, 10_000L, 20L));
         when(limiter3.getConfig()).thenReturn(null);
 
-        assertTrue(helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
-                .key("app:api:pay:1").rate(20L).rateIntervalSeconds(30L).ignorePrefix(true).build()));
-        assertTrue(helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
-                .key("app:api:pay:2").rate(20L).rateIntervalSeconds(30L).ignorePrefix(true).build()));
-        assertTrue(helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
-                .key("app:api:pay:3").rate(20L).rateIntervalSeconds(30L).ignorePrefix(true).build()));
+        assertTrue(helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder().key("app:api:pay:1").rate(
+                20L).rateIntervalSeconds(30L).ignorePrefix(true).build()));
+        assertTrue(helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder().key("app:api:pay:2").rate(
+                20L).rateIntervalSeconds(30L).ignorePrefix(true).build()));
+        assertTrue(helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder().key("app:api:pay:3").rate(
+                20L).rateIntervalSeconds(30L).ignorePrefix(true).build()));
 
         // 同 key 后续动态调整 rate，应立刻穿透本地快照触发重新同步
-        when(limiter1.trySetRate(RateType.OVERALL, 40L, Duration.ofSeconds(30L), Duration.ofSeconds(60L)))
-                .thenReturn(false);
+        when(limiter1.trySetRate(RateType.OVERALL, 40L, Duration.ofSeconds(30L), Duration.ofSeconds(60L))).thenReturn(
+                false);
         when(limiter1.getConfig()).thenReturn(new RateLimiterConfig(RateType.OVERALL, 30_000L, 20L));
-        assertTrue(helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
-                .key("app:api:pay:1").rate(40L).rateIntervalSeconds(30L).ignorePrefix(true).build()));
+        assertTrue(helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder().key("app:api:pay:1").rate(
+                40L).rateIntervalSeconds(30L).ignorePrefix(true).build()));
 
         verify(limiter1).setRate(RateType.OVERALL, 20L, Duration.ofSeconds(30L), Duration.ofSeconds(60L));
         verify(limiter1).setRate(RateType.OVERALL, 40L, Duration.ofSeconds(30L), Duration.ofSeconds(60L));
@@ -291,8 +292,8 @@ class RedisTemplateHelperTest {
         RedisTemplateHelper helper = new RedisTemplateHelper(stringRedisTemplate, redissonClient);
 
         when(redissonClient.getRateLimiter("app:api:batch")).thenReturn(limiter);
-        when(limiter.trySetRate(RateType.OVERALL, 10L, Duration.ofSeconds(10L), Duration.ofSeconds(60L)))
-                .thenReturn(true);
+        when(limiter.trySetRate(RateType.OVERALL, 10L, Duration.ofSeconds(10L), Duration.ofSeconds(60L))).thenReturn(
+                true);
         when(limiter.tryAcquire(4L)).thenReturn(true);
 
         LeakyBucketRateLimitRequest request = LeakyBucketRateLimitRequest.builder()
@@ -318,9 +319,9 @@ class RedisTemplateHelperTest {
         long maxSafeSeconds = Long.MAX_VALUE / 2000L;
         Duration expectedSafeDuration = Duration.ofSeconds(maxSafeSeconds);
         when(redissonClient.getRateLimiter("app:api:huge")).thenReturn(limiter);
-        when(limiter.trySetRate(RateType.OVERALL, 5L, expectedSafeDuration, expectedSafeDuration))
-                .thenReturn(false);
-        when(limiter.getConfig()).thenReturn(new RateLimiterConfig(RateType.OVERALL, expectedSafeDuration.toMillis(), 5L));
+        when(limiter.trySetRate(RateType.OVERALL, 5L, expectedSafeDuration, expectedSafeDuration)).thenReturn(false);
+        when(limiter.getConfig()).thenReturn(
+                new RateLimiterConfig(RateType.OVERALL, expectedSafeDuration.toMillis(), 5L));
         when(limiter.tryAcquire(1L)).thenReturn(true);
 
         LeakyBucketRateLimitRequest request = LeakyBucketRateLimitRequest.builder()
@@ -348,9 +349,8 @@ class RedisTemplateHelperTest {
         Duration keepAliveTime = Duration.ofSeconds(60L);
         when(redissonClient.getRateLimiter("app:api:retry")).thenReturn(limiter);
         when(limiter.trySetRate(RateType.OVERALL, 5L, rateInterval, keepAliveTime)).thenReturn(true);
-        when(limiter.tryAcquire(2L))
-                .thenThrow(new RedisException("ERR RateLimiter is not initialized"))
-                .thenReturn(true);
+        when(limiter.tryAcquire(2L)).thenThrow(new RedisException("ERR RateLimiter is not initialized")).thenReturn(
+                true);
 
         LeakyBucketRateLimitRequest request = LeakyBucketRateLimitRequest.builder()
                 .key("app:api:retry")
@@ -361,8 +361,7 @@ class RedisTemplateHelperTest {
                 .build();
 
         assertTrue(helper.leakyBucketRateLimitAcquire(request));
-        verify(limiter, org.mockito.Mockito.times(2))
-                .trySetRate(RateType.OVERALL, 5L, rateInterval, keepAliveTime);
+        verify(limiter, org.mockito.Mockito.times(2)).trySetRate(RateType.OVERALL, 5L, rateInterval, keepAliveTime);
         verify(limiter, org.mockito.Mockito.times(2)).tryAcquire(2L);
 
         // 非未初始化类 RedisException 应直接抛出，不重试
@@ -371,19 +370,16 @@ class RedisTemplateHelperTest {
         when(failingLimiter.trySetRate(RateType.OVERALL, 5L, rateInterval, keepAliveTime)).thenReturn(true);
         when(failingLimiter.tryAcquire(1L)).thenThrow(new RedisException("ERR connection reset"));
 
-        LeakyBucketRateLimitRequest otherRequest = LeakyBucketRateLimitRequest.builder()
-                .key("app:api:other-err")
-                .rate(5L)
-                .rateIntervalSeconds(20L)
-                .ignorePrefix(true)
-                .build();
+        LeakyBucketRateLimitRequest otherRequest = LeakyBucketRateLimitRequest.builder().key("app:api:other-err").rate(
+                5L).rateIntervalSeconds(20L).ignorePrefix(true).build();
         assertThrows(RedisException.class, () -> helper.leakyBucketRateLimitAcquire(otherRequest));
-        verify(failingLimiter, org.mockito.Mockito.times(1))
-                .trySetRate(RateType.OVERALL, 5L, rateInterval, keepAliveTime);
+        verify(failingLimiter, org.mockito.Mockito.times(1)).trySetRate(RateType.OVERALL, 5L, rateInterval,
+                keepAliveTime);
     }
 
     @Test
-    @DisplayName("leakyBucketRateLimitAcquire 与 tokenBucketRateLimitAcquire 非法参数（含默认前缀空 key）均统一抛 IllegalArgumentException")
+    @DisplayName(
+            "leakyBucketRateLimitAcquire 与 tokenBucketRateLimitAcquire 非法参数（含默认前缀空 key）均统一抛 IllegalArgumentException")
     void shouldRejectInvalidLeakyBucketRequestParameters() {
         StringRedisTemplate stringRedisTemplate = org.mockito.Mockito.mock(StringRedisTemplate.class);
         RedissonClient redissonClient = org.mockito.Mockito.mock(RedissonClient.class);
@@ -391,32 +387,63 @@ class RedisTemplateHelperTest {
 
         assertThrows(IllegalArgumentException.class, () -> helper.leakyBucketRateLimitAcquire(null));
         // ignorePrefix=false 时 null/空白 key 不得被拼成 "rate_limit:null" 绕过校验
-        assertThrows(IllegalArgumentException.class, () -> helper.leakyBucketRateLimitAcquire(
-                LeakyBucketRateLimitRequest.builder().key(null).rate(5L).rateIntervalSeconds(10L).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.leakyBucketRateLimitAcquire(
-                LeakyBucketRateLimitRequest.builder().key("   ").rate(5L).rateIntervalSeconds(10L).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.leakyBucketRateLimitAcquire(
-                LeakyBucketRateLimitRequest.builder().key(null).ignorePrefix(true).rate(5L).rateIntervalSeconds(10L).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.leakyBucketRateLimitAcquire(
-                LeakyBucketRateLimitRequest.builder().key("   ").ignorePrefix(true).rate(5L).rateIntervalSeconds(10L).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.leakyBucketRateLimitAcquire(
-                LeakyBucketRateLimitRequest.builder().key("k").rate(0L).rateIntervalSeconds(10L).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.leakyBucketRateLimitAcquire(
-                LeakyBucketRateLimitRequest.builder().key("k").rate(5L).rateIntervalSeconds(0L).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.leakyBucketRateLimitAcquire(
-                LeakyBucketRateLimitRequest.builder().key("k").rate(5L).rateIntervalSeconds(10L).permits(0L).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.leakyBucketRateLimitAcquire(
-                LeakyBucketRateLimitRequest.builder().key("k").rate(5L).rateIntervalSeconds(10L).permits(6L).build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
+                        .key(null)
+                        .rate(5L)
+                        .rateIntervalSeconds(10L)
+                        .build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
+                        .key("   ")
+                        .rate(5L)
+                        .rateIntervalSeconds(10L)
+                        .build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder().key(null).ignorePrefix(
+                        true).rate(5L).rateIntervalSeconds(10L).build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder().key("   ").ignorePrefix(
+                        true).rate(5L).rateIntervalSeconds(10L).build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
+                        .key("k")
+                        .rate(0L)
+                        .rateIntervalSeconds(10L)
+                        .build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
+                        .key("k")
+                        .rate(5L)
+                        .rateIntervalSeconds(0L)
+                        .build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
+                        .key("k")
+                        .rate(5L)
+                        .rateIntervalSeconds(10L)
+                        .permits(0L)
+                        .build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.leakyBucketRateLimitAcquire(LeakyBucketRateLimitRequest.builder()
+                        .key("k")
+                        .rate(5L)
+                        .rateIntervalSeconds(10L)
+                        .permits(6L)
+                        .build()));
 
         // tokenBucketRateLimitAcquire 同样统一校验 null / 空白 key（含默认前缀）/ 非正 max 与 rate
         assertThrows(IllegalArgumentException.class, () -> helper.tokenBucketRateLimitAcquire(null));
-        assertThrows(IllegalArgumentException.class, () -> helper.tokenBucketRateLimitAcquire(
-                RateLimitRequest.builder().key(null).max(10).rate(5).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.tokenBucketRateLimitAcquire(
-                RateLimitRequest.builder().key("   ").max(10).rate(5).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.tokenBucketRateLimitAcquire(
-                RateLimitRequest.builder().key("k").max(0).rate(5).build()));
-        assertThrows(IllegalArgumentException.class, () -> helper.tokenBucketRateLimitAcquire(
-                RateLimitRequest.builder().key("k").max(10).rate(0).build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.tokenBucketRateLimitAcquire(RateLimitRequest.builder().key(null).max(10).rate(5).build()));
+        assertThrows(IllegalArgumentException.class, () -> helper.tokenBucketRateLimitAcquire(RateLimitRequest.builder()
+                .key("   ")
+                .max(10)
+                .rate(5)
+                .build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.tokenBucketRateLimitAcquire(RateLimitRequest.builder().key("k").max(0).rate(5).build()));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.tokenBucketRateLimitAcquire(RateLimitRequest.builder().key("k").max(10).rate(0).build()));
     }
 }

@@ -95,7 +95,8 @@ class CodeExceptionNotifyTest {
         assertThat(delivered.get(0).getDedupKey()).isEqualTo("exception:service-a:E500");
         assertThat(delivered.get(1).getDedupKey()).isEqualTo("exception:service-b:E500");
 
-        String longStack = "java.lang.NullPointerException: boom\n" + "\tat com.example.Foo.bar(Foo.java:42)\n".repeat(50);
+        String longStack = "java.lang.NullPointerException: boom\n" + "\tat com.example.Foo.bar(Foo.java:42)\n".repeat(
+                50);
         GlobalExceptionEventPayload noCode = basePayload("/api/c", null, longStack);
         noCode.setTimestamps(null);
         notify.onApplicationEvent(new GlobalExceptionEvent(this, noCode));
@@ -108,7 +109,8 @@ class CodeExceptionNotifyTest {
     }
 
     @Test
-    @DisplayName("应支持 ignoreUrlList Ant 风格匹配、errorMessage 子串匹配堆栈与 errorCode 精确匹配，且不输出 null 字符串")
+    @DisplayName(
+            "应支持 ignoreUrlList Ant 风格匹配、errorMessage 子串匹配堆栈与 errorCode 精确匹配，且不输出 null 字符串")
     void shouldSupportAntUrlPatternSubstringErrorMessageExactCodeAndNoNullConcatenation() {
         ExceptionAlarmProperties props = new ExceptionAlarmProperties();
         props.setEnabled(true);
@@ -119,10 +121,12 @@ class CodeExceptionNotifyTest {
         CodeExceptionNotify notify = createNotify(props, delivered, null);
 
         // Ant 风格 URL 命中
-        notify.onApplicationEvent(new GlobalExceptionEvent(this, basePayload("/actuator/health/readiness", "E500", "err")));
+        notify.onApplicationEvent(
+                new GlobalExceptionEvent(this, basePayload("/actuator/health/readiness", "E500", "err")));
         notify.onApplicationEvent(new GlobalExceptionEvent(this, basePayload("/api/v1/ping", "E500", "err")));
         // errorMessage 为多行堆栈且包含关键字 -> 应忽略
-        String multilineStack = "com.example.BizException: 触发已知降级错误\n\tat com.example.PayService.pay(PayService.java:42)";
+        String multilineStack =
+                "com.example.BizException: 触发已知降级错误\n\tat com.example.PayService.pay(PayService.java:42)";
         notify.onApplicationEvent(new GlobalExceptionEvent(this, basePayload("/api/pay", "E999", multilineStack)));
         // errorCode 保持精确匹配："E5" 不应误伤 "E500"
         notify.onApplicationEvent(new GlobalExceptionEvent(this, basePayload("/api/pay", "E500", "real db failure")));
@@ -155,11 +159,8 @@ class CodeExceptionNotifyTest {
                 delivered.add(message);
             }
         };
-        AlarmDispatcher dispatcher = new AlarmDispatcher(
-                List.of(inMemoryChannel),
-                seenKeys == null ? null : (key, window) -> seenKeys.add(key),
-                Runnable::run,
-                Duration.ofMinutes(5));
+        AlarmDispatcher dispatcher = new AlarmDispatcher(List.of(inMemoryChannel),
+                seenKeys == null ? null : (key, window) -> seenKeys.add(key), Runnable::run, Duration.ofMinutes(5));
         return new CodeExceptionNotify(props, dispatcher);
     }
 

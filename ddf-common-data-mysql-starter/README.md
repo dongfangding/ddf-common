@@ -11,11 +11,11 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-data-mysql-starter` solves the **"data-layer dependency standardization"** problem.
 
-| Category              | Typical Problem                                                            | What the Module Provides                                  |
-|-----------------------|----------------------------------------------------------------------------|-----------------------------------------------------------|
-| New project bootstrap | Hand-writing jdbc/mysql/druid dependencies every time                      | One starter brings in the entire data-layer foundation    |
-| Tech stack alignment  | Inconsistent Druid / MySQL driver versions across projects                 | Versions centrally managed in `ddf-common-dependency` BOM |
-| Druid compatibility   | `usePingMethod` causing connection validation errors under Spring Boot 3.x | Auto-sets `druid.mysql.usePingMethod=false`               |
+| Category              | Typical Problem                                                            | What the Module Provides                                            |
+|-----------------------|----------------------------------------------------------------------------|---------------------------------------------------------------------|
+| New project bootstrap | Hand-writing jdbc/mysql/druid dependencies every time                      | One starter brings in the entire data-layer foundation              |
+| Tech stack alignment  | Inconsistent Druid / MySQL driver versions across projects                 | Versions centrally managed in `ddf-common-dependency` BOM           |
+| Druid compatibility   | `usePingMethod` causing connection validation errors under Spring Boot 3.x | Auto-sets `druid.mysql.usePingMethod=false`                         |
 | MyBatis integration   | Need to manually add MyBatis / PageHelper Starters                         | Included transitively along with `PageHelperUtil` pagination bridge |
 
 > ⚠️ This module does **not** include ORM mapping, code generation, or sharding capabilities.
@@ -221,13 +221,13 @@ exclude Druid and add HikariCP:
 
 ## 6. Interplay with Other Modules
 
-| Module                          | How They Cooperate                                                             |
-|---------------------------------|--------------------------------------------------------------------------------|
-| `ddf-common-dependency`         | Versions centrally declared in BOM; child modules omit version tags            |
+| Module                          | How They Cooperate                                                                                           |
+|---------------------------------|--------------------------------------------------------------------------------------------------------------|
+| `ddf-common-dependency`         | Versions centrally declared in BOM; child modules omit version tags                                          |
 | `ddf-common-core`               | `BaseDomain` entity base, `PageUtil` common helpers, and this starter's `PageHelperUtil` (PageHelper bridge) |
-| `ddf-common-sharding`           | Add ShardingSphere configuration for sharding scenarios                        |
-| `ddf-common-starter-default`    | This module is already included in the default starter                         |
-| `ddf-common-governance-starter` | If Actuator is enabled, Druid monitoring data can be aggregated and exposed    |
+| `ddf-common-sharding`           | Add ShardingSphere configuration for sharding scenarios                                                      |
+| `ddf-common-starter-default`    | This module is already included in the default starter                                                       |
+| `ddf-common-governance-starter` | If Actuator is enabled, Druid monitoring data can be aggregated and exposed                                  |
 
 ---
 

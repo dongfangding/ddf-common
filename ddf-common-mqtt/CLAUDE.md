@@ -6,15 +6,15 @@
 
 ## 核心类
 
-| 类路径 | 功能 |
-|---|---|
-| `com.ddf.common.boot.mqtt.config.MqttAutoConfiguration` | 自动装配 `MqttAsyncClient`、QoS 线程池、`RetryTemplate` 与 `MqttPublishClient` |
-| `com.ddf.common.boot.mqtt.config.properties.EmqConnectionProperties` | 连接配置属性（前缀 `customizer.infra.mqtt`） |
-| `com.ddf.common.boot.mqtt.client.MqttPublishClient` | 对外暴露的 MQTT 发布客户端门面 |
-| `com.ddf.common.boot.mqtt.client.DefaultMqttPublishImpl` | 发布核心实现（支持同步/异步、重试与监听回调） |
-| `com.ddf.common.boot.mqtt.controller.EmqController` | `/mqtt/proxy` 代理发布、连接信息查询、EMQX HTTP 认证与 ACL 端点 |
-| `com.ddf.common.boot.mqtt.extra.EmqClientAuthenticate` | 普通客户端连接认证扩展点 |
-| `com.ddf.common.boot.mqtt.extra.MqttPublishListener` | 发布前后事件监听扩展点（内置 `MqttPublishCheckerListener`） |
+| 类路径                                                                  | 功能                                                                   |
+|----------------------------------------------------------------------|----------------------------------------------------------------------|
+| `com.ddf.common.boot.mqtt.config.MqttAutoConfiguration`              | 自动装配 `MqttAsyncClient`、QoS 线程池、`RetryTemplate` 与 `MqttPublishClient` |
+| `com.ddf.common.boot.mqtt.config.properties.EmqConnectionProperties` | 连接配置属性（前缀 `customizer.infra.mqtt`）                                   |
+| `com.ddf.common.boot.mqtt.client.MqttPublishClient`                  | 对外暴露的 MQTT 发布客户端门面                                                   |
+| `com.ddf.common.boot.mqtt.client.DefaultMqttPublishImpl`             | 发布核心实现（支持同步/异步、重试与监听回调）                                              |
+| `com.ddf.common.boot.mqtt.controller.EmqController`                  | `/mqtt/proxy` 代理发布、连接信息查询、EMQX HTTP 认证与 ACL 端点                       |
+| `com.ddf.common.boot.mqtt.extra.EmqClientAuthenticate`               | 普通客户端连接认证扩展点                                                         |
+| `com.ddf.common.boot.mqtt.extra.MqttPublishListener`                 | 发布前后事件监听扩展点（内置 `MqttPublishCheckerListener`）                         |
 
 ## 使用说明
 

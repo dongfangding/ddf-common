@@ -63,10 +63,8 @@ class SnowflakeIDGenImplTest {
 
         // 回拨 20ms (>5ms) 应立即抛出 CLOCK_BACK
         now.addAndGet(-20L);
-        assertThatThrownBy(() -> gen.get(null))
-                .isInstanceOf(BusinessException.class)
-                .extracting("code")
-                .isEqualTo(IdsErrorCodeEnum.CLOCK_BACK.getCode());
+        assertThatThrownBy(() -> gen.get(null)).isInstanceOf(BusinessException.class).extracting("code").isEqualTo(
+                IdsErrorCodeEnum.CLOCK_BACK.getCode());
     }
 
     @Test
@@ -76,12 +74,10 @@ class SnowflakeIDGenImplTest {
         AtomicLong now = new AtomicLong(1_700_000_000_000L);
 
         SnowflakeIDGenImpl gen = new SnowflakeIDGenImpl(props, () -> 15L, mutableClock(now));
-        assertThatThrownBy(() -> gen.get(null))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("not initialized");
-        assertThatThrownBy(() -> gen.list(null, 2))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("not initialized");
+        assertThatThrownBy(() -> gen.get(null)).isInstanceOf(IllegalStateException.class).hasMessageContaining(
+                "not initialized");
+        assertThatThrownBy(() -> gen.list(null, 2)).isInstanceOf(IllegalStateException.class).hasMessageContaining(
+                "not initialized");
 
         assertThat(gen.init()).isTrue();
         assertThat(gen.get(null).getId()).isNotBlank();
@@ -93,9 +89,8 @@ class SnowflakeIDGenImplTest {
         props.setBeginTimestamp(null);
         AtomicLong now = new AtomicLong(1_700_000_000_000L);
 
-        assertThatThrownBy(() -> new SnowflakeIDGenImpl(props, () -> 1L, mutableClock(now)))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessageContaining("ids.beginTimestamp 不能为空");
+        assertThatThrownBy(() -> new SnowflakeIDGenImpl(props, () -> 1L, mutableClock(now))).isInstanceOf(
+                NullPointerException.class).hasMessageContaining("ids.beginTimestamp 不能为空");
     }
 
     @Test
@@ -115,9 +110,8 @@ class SnowflakeIDGenImplTest {
         assertThat(assignCount.get()).isEqualTo(1);
 
         // list(key, length <= 0) 应抛出 BATCH_NUMBER_IS_VALID
-        for (int invalidLength : new int[]{0, -1}) {
-            assertThatThrownBy(() -> ownedGen.list(null, invalidLength))
-                    .isInstanceOf(BusinessException.class)
+        for (int invalidLength : new int[] {0, -1}) {
+            assertThatThrownBy(() -> ownedGen.list(null, invalidLength)).isInstanceOf(BusinessException.class)
                     .extracting("code")
                     .isEqualTo(IdsErrorCodeEnum.BATCH_NUMBER_IS_VALID.getCode());
         }
@@ -125,13 +119,13 @@ class SnowflakeIDGenImplTest {
         // 自建 assigner 在 destroy() 时会被释放，且 destroy 后不能再发号
         ownedGen.destroy();
         assertThat(ownedDestroyCount.get()).isEqualTo(1);
-        assertThatThrownBy(() -> ownedGen.get(null))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> ownedGen.get(null)).isInstanceOf(IllegalStateException.class);
 
         // 外部注入的 assigner 不由 SnowflakeIDGenImpl 负责销毁
         AtomicInteger externalAssignCount = new AtomicInteger(0);
         AtomicInteger externalDestroyCount = new AtomicInteger(0);
-        DisposableWorkerIdAssigner externalAssigner = new DisposableWorkerIdAssigner(externalAssignCount, externalDestroyCount);
+        DisposableWorkerIdAssigner externalAssigner = new DisposableWorkerIdAssigner(externalAssignCount,
+                externalDestroyCount);
         SnowflakeIDGenImpl externalGen = new SnowflakeIDGenImpl(props, externalAssigner, mutableClock(now));
         assertThat(externalGen.init()).isTrue();
         externalGen.destroy();

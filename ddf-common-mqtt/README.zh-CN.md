@@ -10,19 +10,20 @@
 
 `ddf-common-mqtt` 解决的是 **「服务端作为超级客户端接入 EMQX / MQTT Broker 进行消息发布，并配合 EMQX HTTP Auth/ACL 完成客户端鉴权」** 问题。
 
-| 场景       | 典型问题                       | 模块提供的能力                                                                 |
-|----------|----------------------------|-------------------------------------------------------------------------|
-| 服务端消息下发  | 多业务线需按 QoS 隔离发送、避免互相阻塞     | `MqttPublishClient` 内置 `qos0Executors` / `qos1Executors` / `qos2Executors` 独立线程池 |
-| 负载与流量保护  | 超大 payload 导致 EMQX 强制踢断连接  | `MqttPublishCheckerListener` 校验 `max-payload-size`（默认 256KB）与 `publish-rate-limit` |
-| 弱网/瞬断容错  | 发送偶发失败需要平滑重试               | 内置 `RetryTemplate`（指数退避 100ms → 5s，最多 3 次）与 Paho 自动重连                  |
-| 多协议地址下发  | 服务端走 TCP，前端走 WS/WSS        | `connection-urls` 按 `MQTTProtocolEnum` 配置多协议地址，由 `/mqtt/proxy/getConnectionInfo` 下发 |
-| EMQX 认证鉴权 | 需统一校验服务端超级账号与普通客户端 Token    | `EmqController` 提供 `/mqtt/proxy/authenticate`、`/acl/superuser`、`/acl` 及 `EmqClientAuthenticate` 扩展点 |
+| 场景        | 典型问题                      | 模块提供的能力                                                                                             |
+|-----------|---------------------------|-----------------------------------------------------------------------------------------------------|
+| 服务端消息下发   | 多业务线需按 QoS 隔离发送、避免互相阻塞    | `MqttPublishClient` 内置 `qos0Executors` / `qos1Executors` / `qos2Executors` 独立线程池                    |
+| 负载与流量保护   | 超大 payload 导致 EMQX 强制踢断连接 | `MqttPublishCheckerListener` 校验 `max-payload-size`（默认 256KB）与 `publish-rate-limit`                  |
+| 弱网/瞬断容错   | 发送偶发失败需要平滑重试              | 内置 `RetryTemplate`（指数退避 100ms → 5s，最多 3 次）与 Paho 自动重连                                               |
+| 多协议地址下发   | 服务端走 TCP，前端走 WS/WSS       | `connection-urls` 按 `MQTTProtocolEnum` 配置多协议地址，由 `/mqtt/proxy/getConnectionInfo` 下发                 |
+| EMQX 认证鉴权 | 需统一校验服务端超级账号与普通客户端 Token  | `EmqController` 提供 `/mqtt/proxy/authenticate`、`/acl/superuser`、`/acl` 及 `EmqClientAuthenticate` 扩展点 |
 
 ---
 
 ## 2. 依赖引入
 
 ```xml
+
 <dependency>
     <groupId>io.github.dongfangding</groupId>
     <artifactId>ddf-common-mqtt</artifactId>
@@ -38,35 +39,35 @@
 
 ```yaml
 customizer:
-  infra:
-    mqtt:
-      enable: true                            # 是否启用 MQTT 自动装配（默认 false）
-      connection-urls:                        # 多协议连接地址列表（服务端启动必须配置 mqtt_tcp）
-        - protocol: mqtt_tcp                  # 对应 MQTTProtocolEnum.MQTT_TCP
-          url: tcp://localhost:1883           # 启用 TLS 时使用 ssl://host:8883
-        - protocol: mqtt_ws                   # 可选：供前端通过 getConnectionInfo 获取
-          url: ws://localhost:8083/mqtt
-        - protocol: mqtt_wss                  # 可选
-          url: wss://mqtt.example.com:8084/mqtt
-      client:                                 # 服务端连接 Broker 使用的客户端凭证（必需）
-        client-id-prefix: DefaultClientId     # 实际 clientId = <prefix>-<localHostAddress>-<server.port>
-        username: admin
-        password: password
-      max-payload-size: 262144                # 单条消息最大 payload 字节数，默认 256KB（需小于 EMQX 自身上限）
-      publish-rate-limit: 5000                # 单机发布限流阈值，默认 5000
-      qos0-executors: qos0Executors           # QoS 0 发送线程池 Bean 名称（默认已自动注册）
-      qos1-executors: qos1Executors           # QoS 1 发送线程池 Bean 名称
-      qos2-executors: qos2Executors           # QoS 2 发送线程池 Bean 名称
+    infra:
+        mqtt:
+            enable: true                            # 是否启用 MQTT 自动装配（默认 false）
+            connection-urls: # 多协议连接地址列表（服务端启动必须配置 mqtt_tcp）
+                -   protocol: mqtt_tcp                  # 对应 MQTTProtocolEnum.MQTT_TCP
+                    url: tcp://localhost:1883           # 启用 TLS 时使用 ssl://host:8883
+                -   protocol: mqtt_ws                   # 可选：供前端通过 getConnectionInfo 获取
+                    url: ws://localhost:8083/mqtt
+                -   protocol: mqtt_wss                  # 可选
+                    url: wss://mqtt.example.com:8084/mqtt
+            client: # 服务端连接 Broker 使用的客户端凭证（必需）
+                client-id-prefix: DefaultClientId     # 实际 clientId = <prefix>-<localHostAddress>-<server.port>
+                username: admin
+                password: password
+            max-payload-size: 262144                # 单条消息最大 payload 字节数，默认 256KB（需小于 EMQX 自身上限）
+            publish-rate-limit: 5000                # 单机发布限流阈值，默认 5000
+            qos0-executors: qos0Executors           # QoS 0 发送线程池 Bean 名称（默认已自动注册）
+            qos1-executors: qos1Executors           # QoS 1 发送线程池 Bean 名称
+            qos2-executors: qos2Executors           # QoS 2 发送线程池 Bean 名称
 ```
 
 ### 协议枚举值（`MQTTProtocolEnum`）
 
-| 枚举常量        | `protocol` 配置值 | 说明                     |
-|-------------|----------------|------------------------|
+| 枚举常量        | `protocol` 配置值 | 说明                       |
+|-------------|----------------|--------------------------|
 | `MQTT_TCP`  | `mqtt_tcp`     | 服务端 `MqttAsyncClient` 必需 |
-| `MQTT_HTTP` | `mqtt_http`    | HTTP 协议地址              |
-| `MQTT_WS`   | `mqtt_ws`      | WebSocket 地址           |
-| `MQTT_WSS`  | `mqtt_wss`     | WebSocket over TLS 地址  |
+| `MQTT_HTTP` | `mqtt_http`    | HTTP 协议地址                |
+| `MQTT_WS`   | `mqtt_ws`      | WebSocket 地址             |
+| `MQTT_WSS`  | `mqtt_wss`     | WebSocket over TLS 地址    |
 
 > 连接参数说明：`MqttAutoConfiguration` 默认以 `MemoryPersistence` 构造 `MqttAsyncClient`，内置连接选项为 `keepAliveInterval=60s`、`connectionTimeout=30s`、`maxReconnectDelay=10000ms`、`cleanStart=true`、`receiveMaximum=10000`、`automaticReconnect=true`。
 
@@ -77,6 +78,7 @@ customizer:
 ### 4.1 同步 / 异步发布消息（`MqttPublishClient`）
 
 ```java
+
 @Autowired
 private MqttPublishClient mqttPublishClient;
 
@@ -107,13 +109,13 @@ public ResponseData<MqttMessageResponse> sendOrderNotice(String userId, Object p
 
 ### 4.3 内置 EMQX 代理端点（`EmqController`，`/mqtt/proxy`）
 
-| 端点                               | 说明                                                       |
-|----------------------------------|----------------------------------------------------------|
-| `POST /mqtt/proxy/publish`       | 接收 `InnerMqttMessageRequest` 调用 `MqttPublishClient` 发布消息 |
-| `GET /mqtt/proxy/getConnectionInfo` | 按 `protocol` 查询 `connection-urls` 中对应的连接地址             |
-| `POST /mqtt/proxy/authenticate`  | EMQX HTTP 认证回调：先匹配服务端 `client` 配置，否则委派 `EmqClientAuthenticate` |
-| `POST /mqtt/proxy/acl/superuser` | EMQX 超级用户回调：校验 `client-id-prefix` 与 `client.username`     |
-| `POST /mqtt/proxy/acl`           | 普通客户端 ACL 回调：禁止通配符订阅与客户端直接发布（`action=2`）                 |
+| 端点                                  | 说明                                                             |
+|-------------------------------------|----------------------------------------------------------------|
+| `POST /mqtt/proxy/publish`          | 接收 `InnerMqttMessageRequest` 调用 `MqttPublishClient` 发布消息       |
+| `GET /mqtt/proxy/getConnectionInfo` | 按 `protocol` 查询 `connection-urls` 中对应的连接地址                     |
+| `POST /mqtt/proxy/authenticate`     | EMQX HTTP 认证回调：先匹配服务端 `client` 配置，否则委派 `EmqClientAuthenticate` |
+| `POST /mqtt/proxy/acl/superuser`    | EMQX 超级用户回调：校验 `client-id-prefix` 与 `client.username`          |
+| `POST /mqtt/proxy/acl`              | 普通客户端 ACL 回调：禁止通配符订阅与客户端直接发布（`action=2`）                       |
 
 ---
 
@@ -124,15 +126,14 @@ public ResponseData<MqttMessageResponse> sendOrderNotice(String userId, Object p
 当 EMQX HTTP 认证请求不是服务端超级客户端时，`EmqController#authenticate` 会委派给业务方注册的 `EmqClientAuthenticate` Bean：
 
 ```java
+
 @Component
 public class BizEmqClientAuthenticate implements EmqClientAuthenticate {
 
     @Override
     public EmqClientAuthenticateResponse authenticate(EmqAuthenticateRequest request) {
         boolean valid = authService.verifyMqttToken(request.getUsername(), request.getPassword());
-        return valid
-            ? EmqClientAuthenticateResponse.success()
-            : EmqClientAuthenticateResponse.failure("invalid mqtt credentials");
+        return valid ? EmqClientAuthenticateResponse.success() : EmqClientAuthenticateResponse.failure("invalid mqtt credentials");
     }
 }
 ```
@@ -142,6 +143,7 @@ public class BizEmqClientAuthenticate implements EmqClientAuthenticate {
 实现 `MqttPublishListener` 并注册为 Spring Bean，可在发送前（`beforePublish`）做拦截/校验，或在发送后（`afterPublish`）异步落库消息记录（模块已内置 `MqttPublishCheckerListener` 做 payload 大小校验）：
 
 ```java
+
 @Component
 public class MessageArchiveListener implements MqttPublishListener {
 
@@ -162,6 +164,7 @@ public class MessageArchiveListener implements MqttPublishListener {
 默认线程池 `qos0Executors` / `qos1Executors` / `qos2Executors` 均带有 `@ConditionalOnMissingBean`，在业务配置中注册同名 `ThreadPoolTaskExecutor` Bean 即可覆盖：
 
 ```java
+
 @Bean(name = "qos1Executors")
 public ThreadPoolTaskExecutor qos1Executors() {
     return ThreadBuilderHelper.buildThreadExecutor("custom-mqtt-qos1-", 16, 2000);
@@ -172,11 +175,11 @@ public ThreadPoolTaskExecutor qos1Executors() {
 
 ## 6. 与其他模块协作
 
-| 模块                       | 协作方式                                                          |
-|--------------------------|---------------------------------------------------------------|
+| 模块                       | 协作方式                                                                    |
+|--------------------------|-------------------------------------------------------------------------|
 | `ddf-common-mqtt-client` | 上层业务封装，提供强类型 `MqttTopicDefine` / `MessageBody` 与 `MqttClientController` |
-| `ddf-common-core`        | 提供 `EnvironmentHelper`、`ThreadBuilderHelper`、`PreconditionUtil` |
-| `ddf-common-api`         | 提供 `ResponseData`、`BusinessException`、`NetUtils`               |
+| `ddf-common-core`        | 提供 `EnvironmentHelper`、`ThreadBuilderHelper`、`PreconditionUtil`         |
+| `ddf-common-api`         | 提供 `ResponseData`、`BusinessException`、`NetUtils`                        |
 
 ---
 

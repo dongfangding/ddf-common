@@ -13,13 +13,13 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-limit` solves **"API traffic throttling and duplicate-submission protection"**.
 
-| Scenario                       | Typical Problem                                            | What This Module Provides                                                              |
-|--------------------------------|------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| Endpoint traffic protection    | Traffic bursts overwhelm downstream services or databases  | `@RateLimit` supporting token-bucket, sliding-window, and leaky-bucket algorithms      |
-| Multi-dimensional throttling   | Need both global QPS limits and per-user/IP quotas         | `@MultiRateLimit` evaluates rules sequentially with isolated per-algorithm Redis keys  |
-| Conditional parameter limits   | Limit only non-VIP callers or specific request parameters  | `@RateLimit(condition = "#req.vip == false")` using sandboxed read-only SpEL           |
-| Duplicate submission defense   | Rapid double-clicks cause duplicate orders or charges      | `@Repeatable` blocks duplicate requests within a configurable millisecond window       |
-| Observability & alerting hooks | Need metrics or alerts when throttling triggers            | Publishes `RateLimitTriggeredEvent` carrying `key` and `algorithm`                     |
+| Scenario                       | Typical Problem                                           | What This Module Provides                                                             |
+|--------------------------------|-----------------------------------------------------------|---------------------------------------------------------------------------------------|
+| Endpoint traffic protection    | Traffic bursts overwhelm downstream services or databases | `@RateLimit` supporting token-bucket, sliding-window, and leaky-bucket algorithms     |
+| Multi-dimensional throttling   | Need both global QPS limits and per-user/IP quotas        | `@MultiRateLimit` evaluates rules sequentially with isolated per-algorithm Redis keys |
+| Conditional parameter limits   | Limit only non-VIP callers or specific request parameters | `@RateLimit(condition = "#req.vip == false")` using sandboxed read-only SpEL          |
+| Duplicate submission defense   | Rapid double-clicks cause duplicate orders or charges     | `@Repeatable` blocks duplicate requests within a configurable millisecond window      |
+| Observability & alerting hooks | Need metrics or alerts when throttling triggers           | Publishes `RateLimitTriggeredEvent` carrying `key` and `algorithm`                    |
 
 ---
 
@@ -67,11 +67,11 @@ public class Application {
 
 ### 4.1 Three Built-in Rate-Limiting Algorithms
 
-| Algorithm (`algorithm`) | Implementation                    | Parameters Used         | Backing Primitive               |
-|-------------------------|-----------------------------------|-------------------------|---------------------------------|
-| `tokenBucket` (default) | `TokenBucketRateLimitAlgorithm`   | `max`, `rate`           | Redis Lua Hash token bucket     |
-| `slidingWindow`         | `SlidingWindowRateLimitAlgorithm` | `max`, `windowSeconds`  | Redis Lua ZSet sliding window   |
-| `leakyBucket`           | `LeakyBucketRateLimitAlgorithm`   | `rate`, `windowSeconds` | Redisson `RRateLimiter`         |
+| Algorithm (`algorithm`) | Implementation                    | Parameters Used         | Backing Primitive             |
+|-------------------------|-----------------------------------|-------------------------|-------------------------------|
+| `tokenBucket` (default) | `TokenBucketRateLimitAlgorithm`   | `max`, `rate`           | Redis Lua Hash token bucket   |
+| `slidingWindow`         | `SlidingWindowRateLimitAlgorithm` | `max`, `windowSeconds`  | Redis Lua ZSet sliding window |
+| `leakyBucket`           | `LeakyBucketRateLimitAlgorithm`   | `rate`, `windowSeconds` | Redisson `RRateLimiter`       |
 
 ```java
 @RestController
@@ -163,11 +163,11 @@ public ResponseData<OrderVO> createOrder(@RequestBody CreateOrderRequest req) {
 
 ### 4.5 Built-in Key Generators
 
-| Bean Name (Constant)            | Scope                                             |
-|---------------------------------|---------------------------------------------------|
-| `globalRateLimitKeyGenerator`   | Application + class + method (default)            |
-| `identityRateLimitKeyGenerator` | Current `userId` / `imei` from `UserContextUtil`  |
-| `ipRateLimitKeyGenerator`       | Client IP via `WebUtil.getHost()`                 |
+| Bean Name (Constant)            | Scope                                            |
+|---------------------------------|--------------------------------------------------|
+| `globalRateLimitKeyGenerator`   | Application + class + method (default)           |
+| `identityRateLimitKeyGenerator` | Current `userId` / `imei` from `UserContextUtil` |
+| `ipRateLimitKeyGenerator`       | Client IP via `WebUtil.getHost()`                |
 
 ---
 
@@ -245,12 +245,12 @@ public class RateLimitAlertListener {
 
 ## 6. Interplay with Other Modules
 
-| Module                               | How They Cooperate                                                                              |
-|--------------------------------------|-------------------------------------------------------------------------------------------------|
+| Module                               | How They Cooperate                                                                                                            |
+|--------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
 | `ddf-common-redis`                   | Supplies `RedisTemplateHelper` (token-bucket Lua, sliding-window Lua, Redisson leaky bucket) & `ApplicationNamedKeyGenerator` |
-| `ddf-common-mvc`                     | Supplies `AopUtil` and `WebUtil` (annotation extraction and client IP resolution)               |
-| `ddf-common-api`                     | Supplies `UserContextUtil` (identity key generation) and `BusinessException`                    |
-| `ddf-common-starter-web` / `default` | Bundles this module; activate with `@EnableRateLimit` / `@EnableRepeatable`                     |
+| `ddf-common-mvc`                     | Supplies `AopUtil` and `WebUtil` (annotation extraction and client IP resolution)                                             |
+| `ddf-common-api`                     | Supplies `UserContextUtil` (identity key generation) and `BusinessException`                                                  |
+| `ddf-common-starter-web` / `default` | Bundles this module; activate with `@EnableRateLimit` / `@EnableRepeatable`                                                   |
 
 ---
 

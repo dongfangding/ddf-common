@@ -43,17 +43,11 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
  * @version 1.0
  * @since 2024/06/04 14:08
  */
-@AutoConfiguration(afterName = {
-        "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
-        "com.ddf.boot.common.redis.config.RedisCustomizeAutoConfiguration"
-})
+@AutoConfiguration(afterName = {"org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
+        "com.ddf.boot.common.redis.config.RedisCustomizeAutoConfiguration"})
 @Import(AlarmThreadConfig.class)
-@EnableConfigurationProperties({
-        AlarmProperties.class,
-        DingTalkProperties.class,
-        ExceptionAlarmProperties.class,
-        LarkProperties.class
-})
+@EnableConfigurationProperties(
+        {AlarmProperties.class, DingTalkProperties.class, ExceptionAlarmProperties.class, LarkProperties.class})
 public class AlarmAutoConfiguration {
 
     @Bean
@@ -81,6 +75,7 @@ public class AlarmAutoConfiguration {
         }
     }
 
+
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(RedisTemplateHelper.class)
     static class RedisChannelQuotaConfiguration {
@@ -98,14 +93,14 @@ public class AlarmAutoConfiguration {
     public DingTalkAlarmChannel dingTalkAlarmChannel(DingTalkProperties dingTalkProperties,
             EnvironmentHelper environmentHelper, DingTalkTransport dingTalkTransport,
             ObjectProvider<ChannelQuotaControl> channelQuotaControlProvider) {
-        return new DingTalkAlarmChannel(dingTalkProperties, environmentHelper.getApplicationName(),
-                dingTalkTransport, channelQuotaControlProvider.getIfAvailable());
+        return new DingTalkAlarmChannel(dingTalkProperties, environmentHelper.getApplicationName(), dingTalkTransport,
+                channelQuotaControlProvider.getIfAvailable());
     }
 
     @Bean
     @ConditionalOnMissingBean(LarkAlarmChannel.class)
-    public LarkAlarmChannel larkAlarmChannel(LarkProperties larkProperties,
-            EnvironmentHelper environmentHelper, LarkTransport larkTransport) {
+    public LarkAlarmChannel larkAlarmChannel(LarkProperties larkProperties, EnvironmentHelper environmentHelper,
+            LarkTransport larkTransport) {
         return new LarkAlarmChannel(larkProperties, environmentHelper.getApplicationName(), larkTransport);
     }
 

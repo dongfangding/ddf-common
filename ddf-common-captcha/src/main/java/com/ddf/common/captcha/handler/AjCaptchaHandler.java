@@ -77,8 +77,8 @@ public class AjCaptchaHandler implements CaptchaHandler {
     }
 
     private BusinessException buildCaptchaException(ResponseModel response) {
-        String msg = response != null && StringUtils.isNotBlank(response.getRepMsg())
-                ? response.getRepMsg() : CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getBizMessage();
+        String msg = response != null && StringUtils.isNotBlank(response.getRepMsg()) ? response.getRepMsg() :
+                CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getBizMessage();
         return new BusinessException(CaptchaErrorCode.VERIFY_CODE_NOT_MAPPING.getCode(), msg);
     }
 }

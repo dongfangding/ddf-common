@@ -13,12 +13,12 @@ English · [简体中文](./README.zh-CN.md)
 `ddf-common-script` is a standalone offline utility module for developers and local media/data workflows.
 It registers **no Spring Boot auto-configuration** and is excluded from all starters and Maven Central publishing.
 
-| Area                             | Core Components                                          | Purpose                                                                               |
-|----------------------------------|----------------------------------------------------------|---------------------------------------------------------------------------------------|
-| JavaFX Desktop File Toolbox      | `DedupApplication` / `Launcher` (6 panels)               | GUI deduplication, photo/surveillance video archiving, folder compression, video validation, and **safe monthly iOS migration** |
-| CLI File Archiving & Renaming    | `FileRestore`, `FileNamePrefixReplacer`                  | Headless CLI monthly archiving, video archiving, folder compression, recursive file/class prefix replacement |
-| Excel i18n Property Generators   | `ExcelLocalTranslatorHelper` / `...ToDeckApi`            | Read `.xlsx` translation workbooks via Apache POI and incrementally generate `messages*.properties` |
-| Local Middleware & Log Templates | `src/main/resources/middleware-compose/`, `log4j/`, `logback/` | Docker Compose stacks (MySQL, Redis, Nacos, MongoDB, ES, RocketMQ, ZK, MinIO, etc.) and log configs |
+| Area                             | Core Components                                                | Purpose                                                                                                                         |
+|----------------------------------|----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------|
+| JavaFX Desktop File Toolbox      | `DedupApplication` / `Launcher` (6 panels)                     | GUI deduplication, photo/surveillance video archiving, folder compression, video validation, and **safe monthly iOS migration** |
+| CLI File Archiving & Renaming    | `FileRestore`, `FileNamePrefixReplacer`                        | Headless CLI monthly archiving, video archiving, folder compression, recursive file/class prefix replacement                    |
+| Excel i18n Property Generators   | `ExcelLocalTranslatorHelper` / `...ToDeckApi`                  | Read `.xlsx` translation workbooks via Apache POI and incrementally generate `messages*.properties`                             |
+| Local Middleware & Log Templates | `src/main/resources/middleware-compose/`, `log4j/`, `logback/` | Docker Compose stacks (MySQL, Redis, Nacos, MongoDB, ES, RocketMQ, ZK, MinIO, etc.) and log configs                             |
 
 > **Note**: Excluded from Maven Central deployment (`excludeArtifacts` in root `pom.xml`). Do **not** add this module as a runtime dependency of production services.
 
@@ -30,13 +30,13 @@ It registers **no Spring Boot auto-configuration** and is excluded from all star
 
 The left navigation sidebar provides **6 panels**:
 
-| Panel             | UI Class                 | Core Service / Capabilities                                                                            |
-|-------------------|--------------------------|--------------------------------------------------------------------------------------------------------|
-| File Dedup        | `ui.DedupPanel`          | `DedupService` / `DedupResult`: content-hash duplicate scan keeping higher-priority copies             |
-| Photo Archive     | `ui.PhotoArchivePanel`   | `FileRestore`: archive photos/media into `yyyyMM` folders by capture/modified date                     |
-| Video Archive     | `ui.VideoArchivePanel`   | `FileRestore`: archive surveillance video files                                                        |
-| Folder Compress   | `ui.FolderCompressPanel` | `FileRestore`: consolidate and compress scattered surveillance video folders                           |
-| Video Detect      | `ui.VideoDetectPanel`    | Inspect video directories for anomalies and structural integrity                                       |
+| Panel             | UI Class                 | Core Service / Capabilities                                                                                                                         |
+|-------------------|--------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
+| File Dedup        | `ui.DedupPanel`          | `DedupService` / `DedupResult`: content-hash duplicate scan keeping higher-priority copies                                                          |
+| Photo Archive     | `ui.PhotoArchivePanel`   | `FileRestore`: archive photos/media into `yyyyMM` folders by capture/modified date                                                                  |
+| Video Archive     | `ui.VideoArchivePanel`   | `FileRestore`: archive surveillance video files                                                                                                     |
+| Folder Compress   | `ui.FolderCompressPanel` | `FileRestore`: consolidate and compress scattered surveillance video folders                                                                        |
+| Video Detect      | `ui.VideoDetectPanel`    | Inspect video directories for anomalies and structural integrity                                                                                    |
 | **iOS Migration** | `ui.IosMigrationPanel`   | `IosMigrationService`: scan & preview by mtime/media type (image/video) → monthly copy → verify physical target & size before batch source deletion |
 
 Supporting utility: `SafeMoveService` (verifies destination existence after moving files).

@@ -27,14 +27,14 @@ English · [简体中文](./README.zh-CN.md)
 Almost every official or third-party Spring Boot starter (`spring-boot-starter-web`, `cache`, `data-redis`, `actuator`, `jdbc`, `test`, etc.) transitively depends on `spring-boot-starter` → `spring-boot-starter-logging` (Logback). Managing logging in a shared library faces three classic pitfalls:
 
 1. **Why not exclude `spring-boot-starter-logging` in every `ddf-common-*` atomic module?**
-   - **Incomplete**: Even if every `ddf-common-*` module excluded it, adding a single direct starter in the business app (e.g. `spring-boot-starter-actuator` or `spring-boot-starter-amqp`) brings Logback right back and triggers `Multiple SLF4J providers`.
-   - **Breaks Logback consumers**: External users who only import `ddf-common-core` or `ddf-common-mvc` expecting Spring Boot's default Logback would lose their SLF4J binding unexpectedly.
-   - Therefore, all atomic `ddf-common-*` modules remain **log-implementation-neutral** and code strictly against `slf4j-api`.
+    - **Incomplete**: Even if every `ddf-common-*` module excluded it, adding a single direct starter in the business app (e.g. `spring-boot-starter-actuator` or `spring-boot-starter-amqp`) brings Logback right back and triggers `Multiple SLF4J providers`.
+    - **Breaks Logback consumers**: External users who only import `ddf-common-core` or `ddf-common-mvc` expecting Spring Boot's default Logback would lose their SLF4J binding unexpectedly.
+    - Therefore, all atomic `ddf-common-*` modules remain **log-implementation-neutral** and code strictly against `slf4j-api`.
 2. **Why isn't depending on `ddf-common-log4j` (or `ddf-common-starter-default`) alone enough?**
-   - Although `ddf-common-log4j` excludes `spring-boot-starter-logging` on its own `spring-boot-starter` and `ddf-common-core` dependencies, under Maven's nearest-definition mediation rule, once an application uses `ddf-common-starter-default` (depth 3 to `spring-boot-starter`) and declares any direct `spring-boot-starter-*` (depth 2), the shallower direct starter wins and resurrects Logback.
+    - Although `ddf-common-log4j` excludes `spring-boot-starter-logging` on its own `spring-boot-starter` and `ddf-common-core` dependencies, under Maven's nearest-definition mediation rule, once an application uses `ddf-common-starter-default` (depth 3 to `spring-boot-starter`) and declares any direct `spring-boot-starter-*` (depth 2), the shallower direct starter wins and resurrects Logback.
 3. **Why not put `<dependencyManagement>` directly inside `ddf-common-log4j/pom.xml`?**
-   - Maven ignores `<dependencyManagement>` from regular `jar` dependencies. Forcing consumers to `<scope>import</scope>` a `packaging=jar` module pulls in the entire `ddf-common` parent chain (hundreds of managed entries), forces consumers to declare the same coordinate twice (`pom` + `jar`), and violates standard Maven/Gradle BOM conventions.
-   - The dedicated pure-POM **`ddf-common-log4j-bom`** inherits directly from `ddf-common-parent` (sibling to `ddf-common-dependency`) and contains **only one rule**: excluding `spring-boot-starter-logging` from `org.springframework.boot:spring-boot-starter` once for the entire project.
+    - Maven ignores `<dependencyManagement>` from regular `jar` dependencies. Forcing consumers to `<scope>import</scope>` a `packaging=jar` module pulls in the entire `ddf-common` parent chain (hundreds of managed entries), forces consumers to declare the same coordinate twice (`pom` + `jar`), and violates standard Maven/Gradle BOM conventions.
+    - The dedicated pure-POM **`ddf-common-log4j-bom`** inherits directly from `ddf-common-parent` (sibling to `ddf-common-dependency`) and contains **only one rule**: excluding `spring-boot-starter-logging` from `org.springframework.boot:spring-boot-starter` once for the entire project.
 
 ---
 
@@ -263,6 +263,7 @@ logging:
 ### 4.1 Asynchronous logging
 
 Includes `disruptor` to enable lock-free async logging via `asyncRoot` / `AsyncAppender`:
+
 - Business threads only push log events into the `RingBuffer`, avoiding disk I/O blocking
 - Background threads flush batches to disk
 
@@ -270,11 +271,11 @@ Includes `disruptor` to enable lock-free async logging via `asyncRoot` / `AsyncA
 
 Routes log levels to separate files via `ThresholdFilter`:
 
-| Appender     | Filter level | Purpose                                    |
-|--------------|--------------|--------------------------------------------|
-| `INFO_FILE`  | `INFO`+      | Full logs, retained for 30 days            |
-| `WARN_FILE`  | `WARN`+      | Warning logs for quick issue localization  |
-| `ERROR_FILE` | `ERROR`+     | Error logs for troubleshooting             |
+| Appender     | Filter level | Purpose                                   |
+|--------------|--------------|-------------------------------------------|
+| `INFO_FILE`  | `INFO`+      | Full logs, retained for 30 days           |
+| `WARN_FILE`  | `WARN`+      | Warning logs for quick issue localization |
+| `ERROR_FILE` | `ERROR`+     | Error logs for troubleshooting            |
 
 ### 4.3 `ErrorInterceptorAppender` (`ERROR`/`FATAL` Event Bridge)
 
@@ -282,13 +283,13 @@ Routes log levels to separate files via `ThresholdFilter`:
 
 - **Decoupled from alarm channels**: No dependency on Redis or IM SDKs. When `ddf-common-alarm` is present, `LogErrorNotify` listens to `LogErrorEvent` and dispatches via `AlarmDispatcher`.
 - **Multi-layer anti-recursion protection**:
-  - Sets both `PUBLISHING` `ThreadLocal` and Log4j2 `ThreadContext` (`ddf.alarm.dispatching=true`) during `append`, blocking both synchronous and `<Async>`/`<asyncRoot>` cross-thread re-entrant loops
-  - Skips logs containing `"全局异常捕获到请求异常"` or `"全局异常捕获到告警异常"` (already handled by `CodeExceptionNotify`)
-  - Skips `ALARM_FILE`, `com.ddf.boot.common.alarm.*`, and `com.ddf.boot.common.log4j.*` loggers
+    - Sets both `PUBLISHING` `ThreadLocal` and Log4j2 `ThreadContext` (`ddf.alarm.dispatching=true`) during `append`, blocking both synchronous and `<Async>`/`<asyncRoot>` cross-thread re-entrant loops
+    - Skips logs containing `"全局异常捕获到请求异常"` or `"全局异常捕获到告警异常"` (already handled by `CodeExceptionNotify`)
+    - Skips `ALARM_FILE`, `com.ddf.boot.common.alarm.*`, and `com.ddf.boot.common.log4j.*` loggers
 - **Startup safety & bounded payloads**:
-  - Short-circuits before formatting message/stack trace or resolving host/application name when the Spring context is not active
-  - Caps formatted stack traces at `16,384` chars with truncation notice without splitting UTF-16 surrogate pairs
-  - Caches `applicationName` once Spring context is active (including empty values) to avoid repeated container lookups
+    - Short-circuits before formatting message/stack trace or resolving host/application name when the Spring context is not active
+    - Caps formatted stack traces at `16,384` chars with truncation notice without splitting UTF-16 surrogate pairs
+    - Caches `applicationName` once Spring context is active (including empty values) to avoid repeated container lookups
 
 ### 4.4 MDC variables
 
@@ -341,12 +342,12 @@ curl -X POST "http://localhost:8080/actuator/loggers/com.ddf.boot.common" \
 
 ## 6. Interplay with Other Modules
 
-| Module                                                  | How They Cooperate                                                                               |
-|---------------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| `ddf-common-core`                                       | Supplies `LogErrorEvent`, `SpringContextHolder`, `EnvironmentHelper`                             |
-| `ddf-common-alarm`                                      | `LogErrorNotify` subscribes to `LogErrorEvent` published by `ErrorInterceptorAppender`           |
-| `ddf-common-mvc`                                        | User ID from `UserContextUtil` can be injected into the log context via MDC                      |
-| `ddf-common-governance-starter`                         | Actuator exposes `/actuator/loggers` endpoint for dynamic level adjustment                       |
+| Module                                                  | How They Cooperate                                                                                                 |
+|---------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| `ddf-common-core`                                       | Supplies `LogErrorEvent`, `SpringContextHolder`, `EnvironmentHelper`                                               |
+| `ddf-common-alarm`                                      | `LogErrorNotify` subscribes to `LogErrorEvent` published by `ErrorInterceptorAppender`                             |
+| `ddf-common-mvc`                                        | User ID from `UserContextUtil` can be injected into the log context via MDC                                        |
+| `ddf-common-governance-starter`                         | Actuator exposes `/actuator/loggers` endpoint for dynamic level adjustment                                         |
 | `ddf-common-log4j-bom`                                  | Optional pure-POM BOM; import before `ddf-common-dependency` to exclude Logback across all `spring-boot-starter-*` |
 | `ddf-common-starter-web` / `ddf-common-starter-default` | Includes this module by default; pair with `ddf-common-log4j-bom` when adding extra Spring Boot starters           |
 
@@ -355,6 +356,7 @@ curl -X POST "http://localhost:8080/actuator/loggers/com.ddf.boot.common" \
 ## 7. FAQ
 
 **Q1: No logs are output or startup warns `Multiple SLF4J providers`?**
+
 1. Confirm `ddf-common-log4j-bom` is imported **before** `ddf-common-dependency` / `spring-boot-dependencies` in `<dependencyManagement>` (or `spring-boot-starter-logging` is excluded manually).
 2. Run `mvn dependency:tree -Dincludes=org.springframework.boot:spring-boot-starter-logging,ch.qos.logback,org.apache.logging.log4j` to verify no third-party jar pulls `logback-classic` or `log4j-to-slf4j` directly.
 3. Confirm `log4j2.xml` is placed under `src/main/resources` and check `Configuration status="warn"` for XML parsing errors.

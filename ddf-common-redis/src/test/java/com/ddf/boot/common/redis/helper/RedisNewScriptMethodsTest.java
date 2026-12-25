@@ -49,12 +49,12 @@ class RedisNewScriptMethodsTest {
     @DisplayName("zsetRecentDaysAggregateIncrease 空结果应返回空响应而非 null")
     void recentDaysAggregateIncreaseShouldReturnEmptyOnBlank() {
         StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
-        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any(), any(), any()))
-                .thenReturn(null);
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any(), any(), any(), any(),
+                any())).thenReturn(null);
         RedisTemplateHelper helper = new RedisTemplateHelper(redisTemplate, mock(RedissonClient.class));
 
-        ZsetRecentDaysAggregateResponse response = helper.zsetRecentDaysAggregateIncrease(
-                "demo:key", 20261118, 1L, 7, true, 30);
+        ZsetRecentDaysAggregateResponse response = helper.zsetRecentDaysAggregateIncrease("demo:key", 20261118, 1L, 7,
+                true, 30);
 
         assertEquals(0L, response.getTotalScore());
         assertEquals(0, response.getActualDayCount());
@@ -76,14 +76,14 @@ class RedisNewScriptMethodsTest {
         RedisTemplateHelper helper = new RedisTemplateHelper(mock(StringRedisTemplate.class),
                 mock(RedissonClient.class));
 
-        assertThrows(IllegalArgumentException.class, () -> helper.zSetAddWithSnapshot("", "m", "m", 1.0, "{}",
-                Duration.ofSeconds(60)));
-        assertThrows(NullPointerException.class, () -> helper.zSetAddWithSnapshot("demo:key", null, "m", 1.0, "{}",
-                Duration.ofSeconds(60)));
-        assertThrows(IllegalArgumentException.class, () -> helper.zSetAddWithSnapshot("demo:key", "m", "m",
-                Double.NaN, "{}", Duration.ofSeconds(60)));
-        assertThrows(IllegalArgumentException.class, () -> helper.zSetAddWithSnapshot("demo:key", "m", "m", 1.0, "{}",
-                Duration.ofMillis(500)));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.zSetAddWithSnapshot("", "m", "m", 1.0, "{}", Duration.ofSeconds(60)));
+        assertThrows(NullPointerException.class,
+                () -> helper.zSetAddWithSnapshot("demo:key", null, "m", 1.0, "{}", Duration.ofSeconds(60)));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.zSetAddWithSnapshot("demo:key", "m", "m", Double.NaN, "{}", Duration.ofSeconds(60)));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.zSetAddWithSnapshot("demo:key", "m", "m", 1.0, "{}", Duration.ofMillis(500)));
     }
 
     @Test
@@ -101,9 +101,8 @@ class RedisNewScriptMethodsTest {
     @DisplayName("zSetSnapshotPageRead 应解析脚本返回的 JSON 契约：快照缺失为 null、空页保留 totalElements")
     void snapshotPageReadShouldParseScriptJsonContract() {
         StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
-        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any()))
-                .thenReturn("{\"totalElements\":2,\"list\":[{\"member\":\"m1\",\"score\":1.5,"
-                        + "\"snapshotJson\":null}]}");
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(), any())).thenReturn(
+                "{\"totalElements\":2,\"list\":[{\"member\":\"m1\",\"score\":1.5," + "\"snapshotJson\":null}]}");
         RedisTemplateHelper helper = new RedisTemplateHelper(redisTemplate, mock(RedissonClient.class));
 
         ZsetSnapshotPageResponse response = helper.zSetSnapshotPageRead("demo:key", 0, 10);
@@ -120,8 +119,8 @@ class RedisNewScriptMethodsTest {
         RedisTemplateHelper helper = new RedisTemplateHelper(mock(StringRedisTemplate.class),
                 mock(RedissonClient.class));
 
-        assertThrows(IllegalArgumentException.class, () -> helper.zSetSnapshotPageRead("demo:key", 0,
-                RedisTemplateHelper.MAX_SNAPSHOT_PAGE_SIZE));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.zSetSnapshotPageRead("demo:key", 0, RedisTemplateHelper.MAX_SNAPSHOT_PAGE_SIZE));
     }
 
     @Test
@@ -153,8 +152,8 @@ class RedisNewScriptMethodsTest {
         RedisTemplateHelper helper = new RedisTemplateHelper(mock(StringRedisTemplate.class),
                 mock(RedissonClient.class));
 
-        assertThrows(IllegalArgumentException.class, () -> helper.zSetAddWithSnapshot("demo:key", "m1", "other", 1.0,
-                "{}", Duration.ofSeconds(60)));
+        assertThrows(IllegalArgumentException.class,
+                () -> helper.zSetAddWithSnapshot("demo:key", "m1", "other", 1.0, "{}", Duration.ofSeconds(60)));
     }
 
     @Test

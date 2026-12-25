@@ -142,6 +142,7 @@ rules:
 Implement the `StandardShardingAlgorithm` interface:
 
 ```java
+
 @Component
 public class CustomShardingAlgorithm implements StandardShardingAlgorithm<Long> {
 

@@ -27,8 +27,7 @@ public interface CaptchaStorage {
      * 校验是否为合法的一次验证码答案 Key（必须带规范前缀、有非空标识且不能是二次校验凭证 Key）。
      */
     static boolean isValidAnswerKey(String tokenKey) {
-        if (tokenKey == null || !tokenKey.startsWith(ANSWER_KEY_PREFIX)
-                || tokenKey.endsWith(VERIFICATION_KEY_SUFFIX)) {
+        if (tokenKey == null || !tokenKey.startsWith(ANSWER_KEY_PREFIX) || tokenKey.endsWith(VERIFICATION_KEY_SUFFIX)) {
             return false;
         }
         return !tokenKey.substring(ANSWER_KEY_PREFIX.length()).isBlank();

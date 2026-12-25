@@ -75,8 +75,7 @@ public class RandomExtUtilTest {
             }
         }
         // 10000 次伯努利(0.5)试验标准差约 50，±300（6σ）兼顾正确性校验与构建确定性
-        Assertions.assertTrue(hitCount >= 4700 && hitCount <= 5300,
-                "50%概率应在4700-5300之间，实际命中: " + hitCount);
+        Assertions.assertTrue(hitCount >= 4700 && hitCount <= 5300, "50%概率应在4700-5300之间，实际命中: " + hitCount);
     }
 
     @Test

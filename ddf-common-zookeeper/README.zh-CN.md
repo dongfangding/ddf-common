@@ -10,12 +10,12 @@
 
 `ddf-common-zookeeper` 解决的是 **「微服务/长连接节点在 ZooKeeper 中的在线注册、心跳上报与掉线事件感知」** 问题。
 
-| 场景        | 典型问题                          | 模块提供的能力                                                                 |
-|-----------|-------------------------------|-------------------------------------------------------------------------|
-| 实例上下线感知   | 节点异常宕机后需及时通知其他节点清理路由或资源       | 创建临时子节点（`CreateMode.EPHEMERAL`）+ `CuratorCache` 事件监听 + 定时巡检补偿       |
-| 多监听器有序扩展  | 多个业务模块都需要响应节点上线/下线事件          | 实现 `NodeEventListener` SPI 并按 `getSort()` 升序依次回调                        |
-| 心跳时间戳上报   | 需要确认节点存活及最近上报时间               | `use-default-time-stamp-upload: true` 每 10 秒自动更新临时节点时间戳，断连重建后自恢复   |
-| 集群掉线巡检防重  | 多实例同时巡检历史掉线节点造成重复回调           | `MonitorRegistryConfig` 依赖 `zookeeperDistributedLock` 抢锁后执行 6 秒周期巡检    |
+| 场景       | 典型问题                    | 模块提供的能力                                                             |
+|----------|-------------------------|---------------------------------------------------------------------|
+| 实例上下线感知  | 节点异常宕机后需及时通知其他节点清理路由或资源 | 创建临时子节点（`CreateMode.EPHEMERAL`）+ `CuratorCache` 事件监听 + 定时巡检补偿       |
+| 多监听器有序扩展 | 多个业务模块都需要响应节点上线/下线事件    | 实现 `NodeEventListener` SPI 并按 `getSort()` 升序依次回调                    |
+| 心跳时间戳上报  | 需要确认节点存活及最近上报时间         | `use-default-time-stamp-upload: true` 每 10 秒自动更新临时节点时间戳，断连重建后自恢复    |
+| 集群掉线巡检防重 | 多实例同时巡检历史掉线节点造成重复回调     | `MonitorRegistryConfig` 依赖 `zookeeperDistributedLock` 抢锁后执行 6 秒周期巡检 |
 
 ---
 
@@ -96,11 +96,11 @@ public class WsNodeOfflineListener implements NodeEventListener {
 
 ## 5. 与其他模块协作
 
-| 模块                            | 协作方式                                                                             |
-|-------------------------------|----------------------------------------------------------------------------------|
+| 模块                            | 协作方式                                                                        |
+|-------------------------------|-----------------------------------------------------------------------------|
 | `ddf-common-distributed-lock` | 必需协作：提供 `zookeeperDistributedLock` Bean，供 `MonitorRegistryConfig` 做集群掉线巡检互斥 |
-| `ddf-common-websocket`        | 通过 `NodeEventListener` 感知集群 WebSocket 服务节点下线并清理离线路由键                         |
-| `ddf-common-core`             | 提供 `EnvironmentHelper` 获取当前服务端口用于 `AUTO` 节点路径拼接                              |
+| `ddf-common-websocket`        | 通过 `NodeEventListener` 感知集群 WebSocket 服务节点下线并清理离线路由键                        |
+| `ddf-common-core`             | 提供 `EnvironmentHelper` 获取当前服务端口用于 `AUTO` 节点路径拼接                             |
 
 ---
 

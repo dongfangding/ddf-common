@@ -22,13 +22,13 @@ class DingTalkTransportTest {
     @Test
     void shouldMaskWebhookUrlQueryParameters() {
         assertThat(DingTalkTransport.maskWebhookUrl(
-                "https://oapi.dingtalk.com/robot/send?sign=secSign123%3D&timestamp=1700000000000&access_token=topSecretToken999"))
-                .isEqualTo("https://oapi.dingtalk.com/robot/send?***");
+                "https://oapi.dingtalk.com/robot/send?sign=secSign123%3D&timestamp=1700000000000&access_token=topSecretToken999")).isEqualTo(
+                "https://oapi.dingtalk.com/robot/send?***");
         assertThat(DingTalkTransport.maskWebhookUrl(
-                "https://user:pass@oapi.dingtalk.com:8443/robot/send?access_token=tok"))
-                .isEqualTo("https://oapi.dingtalk.com:8443/robot/send?***");
-        assertThat(DingTalkTransport.maskWebhookUrl("not a valid url ?access_token=tok"))
-                .isEqualTo("<invalid-webhook-url>");
+                "https://user:pass@oapi.dingtalk.com:8443/robot/send?access_token=tok")).isEqualTo(
+                "https://oapi.dingtalk.com:8443/robot/send?***");
+        assertThat(DingTalkTransport.maskWebhookUrl("not a valid url ?access_token=tok")).isEqualTo(
+                "<invalid-webhook-url>");
         assertThat(DingTalkTransport.maskWebhookUrl("   ")).isEmpty();
         assertThat(DingTalkTransport.maskWebhookUrl(null)).isEmpty();
     }
@@ -37,15 +37,15 @@ class DingTalkTransportTest {
     void shouldSanitizeSensitiveCredentialsAndStripCauseWhenCauseContainsSecrets() {
         String token = "secret-dingtalk-token-888";
         String sign = "signedValue%2Bxyz%3D";
-        String url = "https://oapi.dingtalk.com/robot/send?sign=" + sign
-                + "&timestamp=1700000000000&access_token=" + token;
+        String url =
+                "https://oapi.dingtalk.com/robot/send?sign=" + sign + "&timestamp=1700000000000&access_token=" + token;
         RuntimeException root = new RuntimeException("connect failed to " + url);
-        RuntimeException wrapper = new RuntimeException("request error for access_token=" + token + " and sign=" + sign, root);
+        RuntimeException wrapper = new RuntimeException("request error for access_token=" + token + " and sign=" + sign,
+                root);
 
         AlarmSendException ex = DingTalkTransport.wrapException(url, wrapper);
 
-        assertThat(ex.getMessage())
-                .contains("https://oapi.dingtalk.com/robot/send?***")
+        assertThat(ex.getMessage()).contains("https://oapi.dingtalk.com/robot/send?***")
                 .doesNotContain(token)
                 .doesNotContain(sign)
                 .doesNotContain("signedValue+xyz=");
@@ -54,13 +54,13 @@ class DingTalkTransportTest {
 
     @Test
     void shouldPreserveCauseWhenNoSensitiveInfoPresent() {
-        String url = "https://oapi.dingtalk.com/robot/send?sign=secSign123&timestamp=1700000000000&access_token=secretToken999";
+        String url =
+                "https://oapi.dingtalk.com/robot/send?sign=secSign123&timestamp=1700000000000&access_token=secretToken999";
         RuntimeException cause = new RuntimeException("Read timed out");
 
         AlarmSendException ex = DingTalkTransport.wrapException(url, cause);
 
-        assertThat(ex.getMessage())
-                .contains("https://oapi.dingtalk.com/robot/send?***")
+        assertThat(ex.getMessage()).contains("https://oapi.dingtalk.com/robot/send?***")
                 .contains("Read timed out")
                 .doesNotContain("secretToken999")
                 .doesNotContain("secSign123");
@@ -90,14 +90,12 @@ class DingTalkTransportTest {
         OapiRobotSendResponse nullErrCode = new OapiRobotSendResponse();
         nullErrCode.setBody("<html>502 Bad Gateway access_token=secretToken999</html>");
         assertThat(nullErrCode.isSuccess()).isTrue();
-        assertThatThrownBy(() -> DingTalkTransport.validateResponse(nullErrCode, url, maskedUrl))
-                .isInstanceOf(AlarmSendException.class)
-                .hasMessageContaining("errcode=null")
-                .hasMessageNotContaining("secretToken999");
+        assertThatThrownBy(() -> DingTalkTransport.validateResponse(nullErrCode, url, maskedUrl)).isInstanceOf(
+                AlarmSendException.class).hasMessageContaining("errcode=null").hasMessageNotContaining(
+                "secretToken999");
 
-        assertThatThrownBy(() -> DingTalkTransport.validateResponse(null, url, maskedUrl))
-                .isInstanceOf(AlarmSendException.class)
-                .hasMessageContaining("errcode=null");
+        assertThatThrownBy(() -> DingTalkTransport.validateResponse(null, url, maskedUrl)).isInstanceOf(
+                AlarmSendException.class).hasMessageContaining("errcode=null");
     }
 
     @Test
@@ -112,8 +110,8 @@ class DingTalkTransportTest {
         failed.setErrmsg("failed for " + userInfo);
         failed.setBody("prefix " + userInfo + " access_token=" + token + " " + "x".repeat(900));
 
-        assertThatThrownBy(() -> DingTalkTransport.validateResponse(failed, url, maskedUrl))
-                .isInstanceOf(AlarmSendException.class)
+        assertThatThrownBy(() -> DingTalkTransport.validateResponse(failed, url, maskedUrl)).isInstanceOf(
+                        AlarmSendException.class)
                 .hasMessageContaining("...(truncated)")
                 .hasMessageNotContaining(userInfo)
                 .hasMessageNotContaining(token)
@@ -161,11 +159,9 @@ class DingTalkTransportTest {
                     + "/robot/send?sign=secSign&timestamp=1700000000000&access_token=" + missingCodeToken;
             OapiRobotSendRequest req = new OapiRobotSendRequest();
             req.setMsgtype("text");
-            assertThatThrownBy(() -> DingTalkTransport.defaultTransport().send(url, req))
-                    .isInstanceOf(AlarmSendException.class)
-                    .hasMessageContaining("errcode=null")
-                    .hasMessageContaining("...(truncated)")
-                    .hasMessageNotContaining(missingCodeToken);
+            assertThatThrownBy(() -> DingTalkTransport.defaultTransport().send(url, req)).isInstanceOf(
+                    AlarmSendException.class).hasMessageContaining("errcode=null").hasMessageContaining(
+                    "...(truncated)").hasMessageNotContaining(missingCodeToken);
         } finally {
             missingCodeServer.stop(0);
         }
@@ -179,12 +175,10 @@ class DingTalkTransportTest {
                     + "/robot/send?sign=secSign&timestamp=1700000000000&access_token=" + secretToken;
             OapiRobotSendRequest req = new OapiRobotSendRequest();
             req.setMsgtype("text");
-            assertThatThrownBy(() -> DingTalkTransport.defaultTransport().send(url, req))
-                    .isInstanceOf(AlarmSendException.class)
-                    .hasMessageContaining("...(truncated)")
-                    .hasMessageNotContaining(secretToken)
-                    .satisfies(ex -> assertThat(ex.getMessage().length())
-                            .isLessThan(DingTalkTransport.MAX_ERROR_BODY_LENGTH + 150));
+            assertThatThrownBy(() -> DingTalkTransport.defaultTransport().send(url, req)).isInstanceOf(
+                    AlarmSendException.class).hasMessageContaining("...(truncated)").hasMessageNotContaining(
+                    secretToken).satisfies(ex -> assertThat(ex.getMessage().length()).isLessThan(
+                    DingTalkTransport.MAX_ERROR_BODY_LENGTH + 150));
         } finally {
             htmlServer.stop(0);
         }
@@ -196,8 +190,9 @@ class DingTalkTransportTest {
         String sign = "super-secret-sign-666";
         String invalidUrl = "https://oapi.dingtalk.com/robot/send?sign=" + sign + "&access_token=" + token + " invalid";
 
-        assertThatThrownBy(() -> DingTalkTransport.defaultTransport().send(invalidUrl, new OapiRobotSendRequest()))
-                .isInstanceOf(AlarmSendException.class)
+        assertThatThrownBy(
+                () -> DingTalkTransport.defaultTransport().send(invalidUrl, new OapiRobotSendRequest())).isInstanceOf(
+                        AlarmSendException.class)
                 .hasMessageContaining("<invalid-webhook-url>")
                 .hasMessageNotContaining(token)
                 .hasMessageNotContaining(sign)

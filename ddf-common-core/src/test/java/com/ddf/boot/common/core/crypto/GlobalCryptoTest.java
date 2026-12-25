@@ -63,11 +63,9 @@ class GlobalCryptoTest {
         GlobalProperties empty = new GlobalProperties();
         GlobalCrypto crypto = new GlobalCrypto(empty);
 
-        assertThatThrownBy(() -> crypto.aesEncryptHex(DATA))
-                .isInstanceOf(SecureException.class)
-                .hasMessageContaining("AES secret");
-        assertThatThrownBy(() -> crypto.rsaPrivateEncryptHex(DATA))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.aesEncryptHex(DATA)).isInstanceOf(SecureException.class).hasMessageContaining(
+                "AES secret");
+        assertThatThrownBy(() -> crypto.rsaPrivateEncryptHex(DATA)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA");
     }
 
@@ -122,11 +120,9 @@ class GlobalCryptoTest {
         };
 
         GlobalCrypto crypto = new GlobalCrypto(props);
-        assertThatThrownBy(() -> crypto.rsaPublicEncryptHex(DATA))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.rsaPublicEncryptHex(DATA)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 公钥");
-        assertThatThrownBy(() -> crypto.rsaPrivateEncryptHex(DATA))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.rsaPrivateEncryptHex(DATA)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 私钥");
     }
 
@@ -139,12 +135,12 @@ class GlobalCryptoTest {
         GlobalCrypto crypto = new GlobalCrypto(props);
 
         String publicEncryptedHex = crypto.rsaPublicEncryptHex(DATA);
-        assertThat(pair.decryptStr(publicEncryptedHex, cn.hutool.crypto.asymmetric.KeyType.PrivateKey))
-                .isEqualTo(DATA);
+        assertThat(pair.decryptStr(publicEncryptedHex, cn.hutool.crypto.asymmetric.KeyType.PrivateKey)).isEqualTo(DATA);
 
         String publicEncryptedBcd = crypto.publicEncryptBcd(DATA);
-        assertThat(pair.decryptStrFromBcd(publicEncryptedBcd, cn.hutool.crypto.asymmetric.KeyType.PrivateKey))
-                .isEqualTo(DATA);
+        assertThat(
+                pair.decryptStrFromBcd(publicEncryptedBcd, cn.hutool.crypto.asymmetric.KeyType.PrivateKey)).isEqualTo(
+                DATA);
 
         String privateEncryptedHex = pair.encryptHex(DATA, cn.hutool.crypto.asymmetric.KeyType.PrivateKey);
         assertThat(crypto.rsaPublicDecryptStr(privateEncryptedHex)).isEqualTo(DATA);
@@ -152,17 +148,13 @@ class GlobalCryptoTest {
         String privateEncryptedBcd = pair.encryptBcd(DATA, cn.hutool.crypto.asymmetric.KeyType.PrivateKey);
         assertThat(crypto.publicDecryptFromBcd(privateEncryptedBcd)).isEqualTo(DATA);
 
-        assertThatThrownBy(() -> crypto.rsaPrivateEncryptHex(DATA))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.rsaPrivateEncryptHex(DATA)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 私钥");
-        assertThatThrownBy(() -> crypto.rsaPrivateDecryptStr(publicEncryptedHex))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.rsaPrivateDecryptStr(publicEncryptedHex)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 私钥");
-        assertThatThrownBy(() -> crypto.privateEncryptBcd(DATA))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.privateEncryptBcd(DATA)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 私钥");
-        assertThatThrownBy(() -> crypto.privateDecryptFromBcd(publicEncryptedBcd))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.privateDecryptFromBcd(publicEncryptedBcd)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 私钥");
     }
 
@@ -175,12 +167,12 @@ class GlobalCryptoTest {
         GlobalCrypto crypto = new GlobalCrypto(props);
 
         String privateEncryptedHex = crypto.rsaPrivateEncryptHex(DATA);
-        assertThat(pair.decryptStr(privateEncryptedHex, cn.hutool.crypto.asymmetric.KeyType.PublicKey))
-                .isEqualTo(DATA);
+        assertThat(pair.decryptStr(privateEncryptedHex, cn.hutool.crypto.asymmetric.KeyType.PublicKey)).isEqualTo(DATA);
 
         String privateEncryptedBcd = crypto.privateEncryptBcd(DATA);
-        assertThat(pair.decryptStrFromBcd(privateEncryptedBcd, cn.hutool.crypto.asymmetric.KeyType.PublicKey))
-                .isEqualTo(DATA);
+        assertThat(
+                pair.decryptStrFromBcd(privateEncryptedBcd, cn.hutool.crypto.asymmetric.KeyType.PublicKey)).isEqualTo(
+                DATA);
 
         String publicEncryptedHex = pair.encryptHex(DATA, cn.hutool.crypto.asymmetric.KeyType.PublicKey);
         assertThat(crypto.rsaPrivateDecryptStr(publicEncryptedHex)).isEqualTo(DATA);
@@ -188,17 +180,13 @@ class GlobalCryptoTest {
         String publicEncryptedBcd = pair.encryptBcd(DATA, cn.hutool.crypto.asymmetric.KeyType.PublicKey);
         assertThat(crypto.privateDecryptFromBcd(publicEncryptedBcd)).isEqualTo(DATA);
 
-        assertThatThrownBy(() -> crypto.rsaPublicEncryptHex(DATA))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.rsaPublicEncryptHex(DATA)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 公钥");
-        assertThatThrownBy(() -> crypto.rsaPublicDecryptStr(privateEncryptedHex))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.rsaPublicDecryptStr(privateEncryptedHex)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 公钥");
-        assertThatThrownBy(() -> crypto.publicEncryptBcd(DATA))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.publicEncryptBcd(DATA)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 公钥");
-        assertThatThrownBy(() -> crypto.publicDecryptFromBcd(privateEncryptedBcd))
-                .isInstanceOf(SecureException.class)
+        assertThatThrownBy(() -> crypto.publicDecryptFromBcd(privateEncryptedBcd)).isInstanceOf(SecureException.class)
                 .hasMessageContaining("RSA 公钥");
     }
 }

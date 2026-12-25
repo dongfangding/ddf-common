@@ -2,6 +2,7 @@ package com.ddf.boot.common.mvc.exception200;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.exceptions.ExceptionUtil;
+import com.ddf.boot.common.api.consts.AlarmLog;
 import com.ddf.boot.common.api.exception.AlarmException;
 import com.ddf.boot.common.api.exception.BaseErrorCallbackCode;
 import com.ddf.boot.common.api.model.common.SupportedLanguage;
@@ -13,7 +14,6 @@ import com.ddf.boot.common.core.config.GlobalProperties;
 import com.ddf.boot.common.core.event.GlobalExceptionEvent;
 import com.ddf.boot.common.core.event.GlobalExceptionEventPayload;
 import com.ddf.boot.common.core.helper.EnvironmentHelper;
-import com.ddf.boot.common.api.consts.AlarmLog;
 import com.ddf.boot.common.mvc.i18n.I18nMessageResolver;
 import com.ddf.boot.common.mvc.util.WebUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -65,8 +65,7 @@ public class GlobalExceptionProcessor {
      * @param applicationEventPublisher 可选 Spring 事件发布器
      */
     public GlobalExceptionProcessor(GlobalProperties globalProperties, I18nMessageResolver i18nMessageResolver,
-            @Nullable ExceptionHandlerMapping exceptionHandlerMapping,
-            @Nullable EnvironmentHelper environmentHelper,
+            @Nullable ExceptionHandlerMapping exceptionHandlerMapping, @Nullable EnvironmentHelper environmentHelper,
             @Nullable ApplicationEventPublisher applicationEventPublisher) {
         this(globalProperties, i18nMessageResolver, exceptionHandlerMapping, environmentHelper,
                 applicationEventPublisher, DateUtils.CLOCK);
@@ -83,8 +82,7 @@ public class GlobalExceptionProcessor {
      * @param clock 时钟实例，不能为空
      */
     public GlobalExceptionProcessor(GlobalProperties globalProperties, I18nMessageResolver i18nMessageResolver,
-            @Nullable ExceptionHandlerMapping exceptionHandlerMapping,
-            @Nullable EnvironmentHelper environmentHelper,
+            @Nullable ExceptionHandlerMapping exceptionHandlerMapping, @Nullable EnvironmentHelper environmentHelper,
             @Nullable ApplicationEventPublisher applicationEventPublisher, Clock clock) {
         this.globalProperties = Objects.requireNonNull(globalProperties, "globalProperties");
         this.i18nMessageResolver = Objects.requireNonNull(i18nMessageResolver, "i18nMessageResolver");
@@ -135,19 +133,11 @@ public class GlobalExceptionProcessor {
         }
 
         String finalMessage = i18nMessageResolver.getMessage(
-                StringUtils.defaultIfBlank(resolveResult.formatCode(), exceptionCode),
-                resolveResult.formatParams(),
-                formatDefaultMessage,
-                locale,
-                true,
-                formatDefault);
+                StringUtils.defaultIfBlank(resolveResult.formatCode(), exceptionCode), resolveResult.formatParams(),
+                formatDefaultMessage, locale, true, formatDefault);
         if (StringUtils.isBlank(finalMessage)) {
-            finalMessage = i18nMessageResolver.getMessage(
-                    BaseErrorCallbackCode.SERVER_ERROR.getCode(),
-                    null,
-                    BaseErrorCallbackCode.SERVER_ERROR.getBizMessage(),
-                    locale,
-                    false);
+            finalMessage = i18nMessageResolver.getMessage(BaseErrorCallbackCode.SERVER_ERROR.getCode(), null,
+                    BaseErrorCallbackCode.SERVER_ERROR.getBizMessage(), locale, false);
             if (StringUtils.isBlank(finalMessage)) {
                 finalMessage = BaseErrorCallbackCode.SERVER_ERROR.getBizMessage();
             }
@@ -157,8 +147,8 @@ public class GlobalExceptionProcessor {
         payload.setErrorMessage(ExceptionUtil.stacktraceToString(exception));
         publishEventIfNeeded(shouldTriggerExceptionEvent, payload);
 
-        return ResponseData.failure(exceptionCode, finalMessage, resolveResult.subMessage(),
-                resolveResult.extra(), resolveResult.formatParams());
+        return ResponseData.failure(exceptionCode, finalMessage, resolveResult.subMessage(), resolveResult.extra(),
+                resolveResult.formatParams());
     }
 
     private void publishEventIfNeeded(boolean shouldPublish, GlobalExceptionEventPayload payload) {
@@ -171,8 +161,8 @@ public class GlobalExceptionProcessor {
             Map<String, String> clientHeaderMap, String body) {
         List<String> ignoreLogExceptionClassName = globalProperties.getIgnoreLogExceptionClassName();
         String exceptionClassName = exception.getClass().getName();
-        if (CollUtil.isEmpty(ignoreLogExceptionClassName)
-                || !ignoreLogExceptionClassName.contains(exceptionClassName)) {
+        if (CollUtil.isEmpty(ignoreLogExceptionClassName) || !ignoreLogExceptionClassName.contains(
+                exceptionClassName)) {
             log.error(
                     "全局异常捕获到请求异常， url = {}, 请求参数: queryString = {}, body = {}, clientHeaders = {}, 异常堆栈: ",
                     uri, queryString, maskBody(body), maskHeaders(clientHeaderMap), exception);

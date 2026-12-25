@@ -453,15 +453,15 @@ spring:
 
 ## 6. 与其他模块协作
 
-| 模块                          | 协作方式                                                                                                                                      |
-|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| `ddf-common-api`            | 提供 `RedisKeyConstraint` 接口与 `BusinessException`                                                                                           |
-| `ddf-common-core`           | 提供 `SpringContextHolder`（`ApplicationNamedKeyGenerator` 动态读取 `spring.application.name`）                                                 |
-| `ddf-common-limit`          | `@RateLimit` 三种内置算法分别调用 `tokenBucketRateLimitAcquire`、`sliderWindowAccess`、`leakyBucketRateLimitAcquire`                                |
-| `ddf-common-alarm`          | 告警静默去重（`ALARM_SILENCE_WINDOW` / `setIfAbsent`）与渠道每日配额（`CHANNEL_DAILY_QUOTA` / `stringIncrWithLimit`）                                 |
-| `ddf-common-captcha`        | `cache-type: redis` 时提供 `RedisTemplateHelper` 执行原子 Lua 核销                                                                                |
-| `ddf-common-stomp`          | 跨实例 STOMP 广播通过 `RedisTopic` + `ApplicationNamedKeyGenerator` 隔离多应用 Topic，认证仓储使用 `RedisCommandHelper`                                |
-| `ddf-common-distributed-lock` | 为 Redis 分布式锁提供 `RedissonClient` Bean                                                                                                     |
+| 模块                            | 协作方式                                                                                                     |
+|-------------------------------|----------------------------------------------------------------------------------------------------------|
+| `ddf-common-api`              | 提供 `RedisKeyConstraint` 接口与 `BusinessException`                                                          |
+| `ddf-common-core`             | 提供 `SpringContextHolder`（`ApplicationNamedKeyGenerator` 动态读取 `spring.application.name`）                  |
+| `ddf-common-limit`            | `@RateLimit` 三种内置算法分别调用 `tokenBucketRateLimitAcquire`、`sliderWindowAccess`、`leakyBucketRateLimitAcquire` |
+| `ddf-common-alarm`            | 告警静默去重（`ALARM_SILENCE_WINDOW` / `setIfAbsent`）与渠道每日配额（`CHANNEL_DAILY_QUOTA` / `stringIncrWithLimit`）     |
+| `ddf-common-captcha`          | `cache-type: redis` 时提供 `RedisTemplateHelper` 执行原子 Lua 核销                                                |
+| `ddf-common-stomp`            | 跨实例 STOMP 广播通过 `RedisTopic` + `ApplicationNamedKeyGenerator` 隔离多应用 Topic，认证仓储使用 `RedisCommandHelper`     |
+| `ddf-common-distributed-lock` | 为 Redis 分布式锁提供 `RedissonClient` Bean                                                                     |
 
 ---
 

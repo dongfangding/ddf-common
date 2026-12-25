@@ -4,15 +4,15 @@
 
 ## 核心能力
 
-| 能力     | 说明                                          | 关键类 / 入口                                    |
-|--------|---------------------------------------------|---------------------------------------------|
-| 统一 API | 单个 / 批量 / 组合 / 解析 ID                        | `api.IdsApi`                                |
-| 生成器接口   | 顶层策略，`supportsKey()` / `supports(String key)` 路由 | `service.IDGen`                               |
-| 策略注册表   | 收集 key-based 实现并按 `supports(key)` 精准分发         | `service.IdGenRegistry`                       |
-| 节点标识分配器 | 雪花 `workerId` 分配接缝（默认 ZK 实现，可替换）              | `service.impl.snowflake.WorkerIdAssigner` / `ZkWorkerIdAssigner` |
-| 雪花算法    | 10 位 `workerId`（0..1023），keyless              | `service.impl.snowflake.SnowflakeIDGenImpl`   |
-| 号段模式    | 双 Segment 缓存 + 数据库分配，key-based                | `service.impl.segment.SegmentIDGenImpl`       |
-| 配置属性    | 雪花 / 号段开关与参数                                   | `config.properties.IdsProperties`             |
+| 能力      | 说明                                               | 关键类 / 入口                                                         |
+|---------|--------------------------------------------------|------------------------------------------------------------------|
+| 统一 API  | 单个 / 批量 / 组合 / 解析 ID                             | `api.IdsApi`                                                     |
+| 生成器接口   | 顶层策略，`supportsKey()` / `supports(String key)` 路由 | `service.IDGen`                                                  |
+| 策略注册表   | 收集 key-based 实现并按 `supports(key)` 精准分发           | `service.IdGenRegistry`                                          |
+| 节点标识分配器 | 雪花 `workerId` 分配接缝（默认 ZK 实现，可替换）                 | `service.impl.snowflake.WorkerIdAssigner` / `ZkWorkerIdAssigner` |
+| 雪花算法    | 10 位 `workerId`（0..1023），keyless                 | `service.impl.snowflake.SnowflakeIDGenImpl`                      |
+| 号段模式    | 双 Segment 缓存 + 数据库分配，key-based                   | `service.impl.segment.SegmentIDGenImpl`                          |
+| 配置属性    | 雪花 / 号段开关与参数                                     | `config.properties.IdsProperties`                                |
 
 ## 接入方式
 
@@ -112,11 +112,11 @@ public class RedisIDGen implements IDGen {
 
 `IdGenRegistry` 提供三个方法：
 
-| 方法                                   | 说明                                                   |
-|--------------------------------------|------------------------------------------------------|
+| 方法                                   | 说明                                                |
+|--------------------------------------|---------------------------------------------------|
 | `get(String key)`                    | 按 `supports(key)` 路由至首个匹配实现，无匹配抛 `KEY_NOT_EXISTS` |
-| `list(String key, int number)`       | 按 `supports(key)` 路由批量生成，无匹配抛 `KEY_NOT_EXISTS`     |
-| `<T extends IDGen> T find(Class<T>)` | 按类型查找实现（如 `find(SegmentIDGenImpl.class)`）          |
+| `list(String key, int number)`       | 按 `supports(key)` 路由批量生成，无匹配抛 `KEY_NOT_EXISTS`    |
+| `<T extends IDGen> T find(Class<T>)` | 按类型查找实现（如 `find(SegmentIDGenImpl.class)`）         |
 
 ## 注意事项
 

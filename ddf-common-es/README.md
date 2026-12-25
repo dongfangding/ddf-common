@@ -12,11 +12,11 @@ English · [简体中文](./README.zh-CN.md)
 
 `ddf-common-es` solves **"centralized Elasticsearch starter dependency alignment across modules"**.
 
-| Scenario                     | Typical Problem                                        | What This Module Provides                                                       |
-|------------------------------|--------------------------------------------------------|---------------------------------------------------------------------------------|
-| Multi-module ES adoption     | Each module declares ES starters with drifting versions | Single dependency pulling `spring-boot-starter-data-elasticsearch` from the BOM |
+| Scenario                     | Typical Problem                                            | What This Module Provides                                                       |
+|------------------------------|------------------------------------------------------------|---------------------------------------------------------------------------------|
+| Multi-module ES adoption     | Each module declares ES starters with drifting versions    | Single dependency pulling `spring-boot-starter-data-elasticsearch` from the BOM |
 | Full-text search & analytics | Need `ElasticsearchOperations` / `ElasticsearchRepository` | Standard Spring Data Elasticsearch auto-configuration and APIs                  |
-| Logging stack freedom        | Hard-coded logging exclusions break Logback users      | Leaves logging choice open; pair with `ddf-common-log4j-bom` for global Log4j2  |
+| Logging stack freedom        | Hard-coded logging exclusions break Logback users          | Leaves logging choice open; pair with `ddf-common-log4j-bom` for global Log4j2  |
 
 ---
 
@@ -104,9 +104,9 @@ public class ProductSearchService {
 
 ## 5. Interplay with Other Modules
 
-| Module                  | How They Cooperate                                                                              |
-|-------------------------|-------------------------------------------------------------------------------------------------|
-| `ddf-common-dependency` | Manages Spring Boot and Elasticsearch client versions centrally                                 |
+| Module                  | How They Cooperate                                                                                |
+|-------------------------|---------------------------------------------------------------------------------------------------|
+| `ddf-common-dependency` | Manages Spring Boot and Elasticsearch client versions centrally                                   |
 | `ddf-common-log4j-bom`  | Pair in `<dependencyManagement>` when using Log4j2 globally to drop `spring-boot-starter-logging` |
 
 ---

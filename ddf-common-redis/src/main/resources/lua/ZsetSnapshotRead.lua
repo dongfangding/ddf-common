@@ -25,7 +25,7 @@ end
 local maxPageSize = 10000
 if endIdx - startIdx + 1 > maxPageSize then
     return redis.error_reply('ERR page size exceeds limit: ' .. tostring(endIdx - startIdx + 1)
-        .. ', max: ' .. tostring(maxPageSize))
+            .. ', max: ' .. tostring(maxPageSize))
 end
 
 local rawList = redis.call('ZREVRANGE', KEYS[1], startIdx, endIdx, 'WITHSCORES')

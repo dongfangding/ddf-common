@@ -10,13 +10,13 @@
 
 `ddf-common-alarm` 解决的是 **"如何把系统异常、错误日志、巡检漂移与业务关键事件可靠地路由到多告警渠道，同时避免告警风暴"** 问题。
 
-| 场景       | 典型问题                   | 模块提供的能力                                                          |
-|----------|------------------------|------------------------------------------------------------------|
-| 全局代码异常告警 | 接口抛出未捕获异常无人感知          | `CodeExceptionNotify` 监听 `GlobalExceptionEvent`，支持错误码/消息/Ant URL 过滤 |
-| 日志错误告警   | 异步线程或定时任务中的 ERROR/FATAL 日志无法被 Web 异常拦截 | `LogErrorNotify` 监听 `ddf-common-log4j` 发布的 `LogErrorEvent`      |
-| 分表巡检告警   | 下月分表缺失或表结构漂移引发月切故障     | `TableScan` + `TableNotifyImpl` 产出结构化 `BIZ_RESOURCE` 告警          |
-| 业务自定义告警  | 订单积压、支付超时等关键事件需即时触达    | 注入 `AlarmDispatcher` 发送平台无关不可变 `AlarmMessage`                    |
-| 多渠道与防风暴  | 重复报错刷屏或单渠道超时影响其他渠道     | 统一 `AlarmDispatcher` 静默窗口、单渠道异常隔离与机器人维度配额                         |
+| 场景       | 典型问题                                   | 模块提供的能力                                                             |
+|----------|----------------------------------------|---------------------------------------------------------------------|
+| 全局代码异常告警 | 接口抛出未捕获异常无人感知                          | `CodeExceptionNotify` 监听 `GlobalExceptionEvent`，支持错误码/消息/Ant URL 过滤 |
+| 日志错误告警   | 异步线程或定时任务中的 ERROR/FATAL 日志无法被 Web 异常拦截 | `LogErrorNotify` 监听 `ddf-common-log4j` 发布的 `LogErrorEvent`          |
+| 分表巡检告警   | 下月分表缺失或表结构漂移引发月切故障                     | `TableScan` + `TableNotifyImpl` 产出结构化 `BIZ_RESOURCE` 告警             |
+| 业务自定义告警  | 订单积压、支付超时等关键事件需即时触达                    | 注入 `AlarmDispatcher` 发送平台无关不可变 `AlarmMessage`                       |
+| 多渠道与防风暴  | 重复报错刷屏或单渠道超时影响其他渠道                     | 统一 `AlarmDispatcher` 静默窗口、单渠道异常隔离与机器人维度配额                           |
 
 ---
 
@@ -124,6 +124,7 @@ public class OrderMonitorService {
 ### 4.2 富结构消息与安全截断
 
 当消息包含 `overview`（`List<AlarmMessage.Field>`）或 `sections`（`List<AlarmMessage.Section>`）时：
+
 - `DingTalkAlarmChannel` 渲染为结构化 Markdown，按 16,000 字节 UTF-8 预算安全截断（不拆分 UTF-16 代理对）。
 - `LarkAlarmChannel` 渲染为交互卡片（标题色卡映射：`INFO` 绿松石 / `WARNING` 橙色 / `CRITICAL` 红色），限制最多 40 个元素、单块 6,000 UTF-8 字节、卡片累计 20,000 UTF-8 字节；普通行式消息渲染为 Post 富文本，限制 16,000 UTF-8 字节。
 
@@ -163,6 +164,7 @@ public class WeComAlarmChannel implements AlarmChannel {
 ### 5.2 覆盖默认 Bean
 
 `AlarmAutoConfiguration` 与 `AlarmThreadConfig` 中的全部默认 Bean 均标注 `@ConditionalOnMissingBean`，支持按需替换：
+
 - `AlarmFrequencyControl` / `ChannelQuotaControl`：自定义静默窗口或渠道配额存储策略
 - `DingTalkTransport` / `LarkTransport`：替换底层传输实现（单测中可直接注入内存 lambda）
 - `DingTalkAlarmChannel` / `LarkAlarmChannel` / `AlarmDispatcher` / `CodeExceptionNotify` / `LogErrorNotify` / `TableNotify` / `TableScan` / `globalExceptionExecutor`
@@ -171,12 +173,12 @@ public class WeComAlarmChannel implements AlarmChannel {
 
 ## 6. 与其他模块协作
 
-| 模块                | 协作方式                                                          |
-|-------------------|---------------------------------------------------------------|
-| `ddf-common-core` | 提供 `GlobalExceptionEvent`、`LogErrorEvent`、`EnvironmentHelper`、`GlobalAntMatcher` |
-| `ddf-common-log4j`| `ErrorInterceptorAppender` 发布 `LogErrorEvent`，由 `LogErrorNotify` 消费 |
-| `ddf-common-redis`| 可选依赖，存在时装配 `RedisAlarmFrequencyControl` 与 `RedisChannelQuotaControl` |
-| `ddf-common-mvc`  | `GlobalExceptionProcessor` 发布 `GlobalExceptionEvent`，由 `CodeExceptionNotify` 消费 |
+| 模块                 | 协作方式                                                                             |
+|--------------------|----------------------------------------------------------------------------------|
+| `ddf-common-core`  | 提供 `GlobalExceptionEvent`、`LogErrorEvent`、`EnvironmentHelper`、`GlobalAntMatcher` |
+| `ddf-common-log4j` | `ErrorInterceptorAppender` 发布 `LogErrorEvent`，由 `LogErrorNotify` 消费              |
+| `ddf-common-redis` | 可选依赖，存在时装配 `RedisAlarmFrequencyControl` 与 `RedisChannelQuotaControl`             |
+| `ddf-common-mvc`   | `GlobalExceptionProcessor` 发布 `GlobalExceptionEvent`，由 `CodeExceptionNotify` 消费  |
 
 ---
 
