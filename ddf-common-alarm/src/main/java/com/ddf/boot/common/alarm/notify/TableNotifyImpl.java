@@ -142,7 +142,7 @@ public class TableNotifyImpl implements TableNotify {
                 break;
             }
             sections.add(AlarmMessage.Section.heading(
-                    info.getCurrentMonthTableName() + " → " + info.getNextMonthTableName()));
+                    info.getLeftTableName() + " → " + info.getRightTableName()));
             appendDifferenceSections(sections, info.getDifference());
             shownTables++;
         }
@@ -151,7 +151,7 @@ public class TableNotifyImpl implements TableNotify {
         }
 
         return AlarmMessage.builder()
-                .title("月分表结构不一致")
+                .title("分表结构不一致")
                 .scene(AlarmScene.BIZ_RESOURCE)
                 .level(AlarmLevel.WARNING)
                 .routeKey(resolveMappingCode())
@@ -200,8 +200,8 @@ public class TableNotifyImpl implements TableNotify {
             TableColumnDifference col = columns.get(i);
             rows.add(List.of(
                     AlarmMessage.Field.of("字段", col.getName()),
-                    AlarmMessage.Field.of("当月定义", col.getCurrentDefinition().summary()),
-                    AlarmMessage.Field.of("下月定义", col.getNextDefinition().summary())));
+                    AlarmMessage.Field.of("左侧定义", col.getCurrentDefinition().summary()),
+                    AlarmMessage.Field.of("右侧定义", col.getNextDefinition().summary())));
         }
         sections.add(AlarmMessage.Section.ofFieldRows(title, rows));
         if (columns.size() > limit) {

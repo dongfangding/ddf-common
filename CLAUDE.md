@@ -124,3 +124,17 @@ responseData.requireSuccess();                               // 调用方强制�
 ## 模块级文档
 
 每个子模块根目录都有自己的 `CLAUDE.md`，记录其核心类、配置示例、注意事项。**修改某模块前先读对应文件**，避免重复探索。
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as markdown files in `.scratch/`. Write merge request (MR) descriptions with the `pr` skill. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical roles, unchanged: needs-triage / needs-info / ready-for-agent / ready-for-human / wontfix. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.

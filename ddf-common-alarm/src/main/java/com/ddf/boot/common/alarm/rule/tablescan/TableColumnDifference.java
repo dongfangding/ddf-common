@@ -3,7 +3,7 @@ package com.ddf.boot.common.alarm.rule.tablescan;
 import lombok.Value;
 
 /**
- * 同名字段在当月表和下月表中的定义差异。
+ * 同名字段在两张对比表中的定义差异。
  *
  * @author Snowball
  * @since 2026/12/11
@@ -17,12 +17,12 @@ public class TableColumnDifference {
     String name;
 
     /**
-     * 当月表的字段定义
+     * 基准侧（左侧表）的字段定义
      */
     TableColumnDefinition currentDefinition;
 
     /**
-     * 下月表的字段定义
+     * 对比侧（右侧表）的字段定义
      */
     TableColumnDefinition nextDefinition;
 }

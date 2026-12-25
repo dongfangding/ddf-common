@@ -3,7 +3,10 @@ package com.ddf.boot.common.alarm.rule.tablescan;
 import lombok.Data;
 
 /**
- * 月分表字段结构不一致通知。
+ * 分表字段结构不一致通知。
+ * <p>
+ * 左侧表始终为基准侧：基础表（不带月份后缀）与当月分表比较时左侧为基础表，
+ * 当月分表与下月分表比较时左侧为当月分表。
  *
  * @author Snowball
  * @since 2026/12/11
@@ -22,14 +25,14 @@ public class TableSchemaMismatchNotifyInfo {
     private String database;
 
     /**
-     * 当月分表名
+     * 基准侧表名（基础表或当月分表）
      */
-    private String currentMonthTableName;
+    private String leftTableName;
 
     /**
-     * 下月分表名
+     * 对比侧表名（当月分表或下月分表）
      */
-    private String nextMonthTableName;
+    private String rightTableName;
 
     /**
      * 两侧字段结构差异

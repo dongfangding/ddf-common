@@ -56,8 +56,42 @@ class TableScanTest {
 
         // 全部差异表合并为一条通知下发
         verify(notify).notifySchemaMismatch(argThat(infos -> infos.size() == 1
-                && infos.get(0).getCurrentMonthTableName().equals("history_202607")
-                && infos.get(0).getNextMonthTableName().equals("history_202608")
+                && infos.get(0).getLeftTableName().equals("history_202607")
+                && infos.get(0).getRightTableName().equals("history_202608")
+                && infos.get(0).getDifference().hasDifference()));
+    }
+
+    @Test
+    void notifiesWhenBaseTableDiffersFromCurrentMonthTable() throws SQLException {
+        TableNotify notify = mock(TableNotify.class);
+        DatabaseMetaData metaData = mock(DatabaseMetaData.class);
+        DataSource dataSource = mock(DataSource.class);
+        Connection connection = mock(Connection.class);
+        when(connection.getMetaData()).thenReturn(metaData);
+        when(dataSource.getConnection()).thenReturn(connection);
+        TableScan scan = new TableScan(mock(Environment.class), Optional.empty(), Optional.of(notify),
+                Optional.of(dataSource));
+        // 基础表 id 长度与当月分表不同；当月与下月结构一致，只有基础表一条差异告警
+        ResultSet baseColumns = columnResultSet("history", "id", Types.BIGINT, "BIGINT", 20, 0,
+                DatabaseMetaData.columnNoNulls, null, "YES");
+        // history_202607 会被读两次（基础表对比、下月对比），每次返回独立的 ResultSet
+        ResultSet currentColumnsForBase = columnResultSet("history_202607", "id", Types.BIGINT, "BIGINT", 19, 0,
+                DatabaseMetaData.columnNoNulls, null, "YES");
+        ResultSet currentColumnsForNext = columnResultSet("history_202607", "id", Types.BIGINT, "BIGINT", 19, 0,
+                DatabaseMetaData.columnNoNulls, null, "YES");
+        ResultSet nextColumns = columnResultSet("history_202608", "id", Types.BIGINT, "BIGINT", 19, 0,
+                DatabaseMetaData.columnNoNulls, null, "YES");
+        when(metaData.getColumns("biz", null, "history", null)).thenReturn(baseColumns);
+        when(metaData.getColumns("biz", null, "history_202607", null))
+                .thenReturn(currentColumnsForBase, currentColumnsForNext);
+        when(metaData.getColumns("biz", null, "history_202608", null)).thenReturn(nextColumns);
+
+        scan.scanExistingTableSchemas("jdbc:mysql://db/biz", "biz",
+                Set.of("history", "history_202607", "history_202608"), "_202607", "_202608");
+
+        verify(notify).notifySchemaMismatch(argThat(infos -> infos.size() == 1
+                && infos.get(0).getLeftTableName().equals("history")
+                && infos.get(0).getRightTableName().equals("history_202607")
                 && infos.get(0).getDifference().hasDifference()));
     }
 
@@ -84,7 +118,7 @@ class TableScanTest {
                 "_202607", "_202608");
 
         verify(notify).notifySchemaMismatch(argThat(infos -> infos.size() == 1
-                && infos.get(0).getCurrentMonthTableName().equals("history_202607")));
+                && infos.get(0).getLeftTableName().equals("history_202607")));
     }
 
     private ResultSet columnResultSet(String tableName, String name, int jdbcType, String typeName, int size, int scale,

@@ -101,7 +101,7 @@ class TableNotifyImplTest {
                 "DECIMAL(12,2)", "DECIMAL(10,2)");
 
         String interactive = String.valueOf(harness.larkPayloads.get(0));
-        assertThat(interactive).contains("月分表结构不一致", "orange", "fields",
+        assertThat(interactive).contains("分表结构不一致", "orange", "fields",
                 "缺失字段(1)", "多余字段(1)", "定义不一致字段(1)");
     }
 
@@ -225,8 +225,8 @@ class TableNotifyImplTest {
         TableSchemaMismatchNotifyInfo info = new TableSchemaMismatchNotifyInfo();
         info.setUrl("jdbc:mysql://db/biz");
         info.setDatabase("biz");
-        info.setCurrentMonthTableName(cur);
-        info.setNextMonthTableName(next);
+        info.setLeftTableName(cur);
+        info.setRightTableName(next);
         info.setDifference(TableSchemaDifference.compare(
                 List.of(nickname, currentAmount), List.of(legacy, nextAmount)));
         return info;

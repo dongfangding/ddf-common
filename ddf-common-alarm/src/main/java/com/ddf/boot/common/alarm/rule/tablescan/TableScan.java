@@ -210,7 +210,11 @@ public class TableScan {
     }
 
     /**
-     * 扫描当月与下月同名分表的结构一致性，存在差异时触发告警
+     * 扫描表结构一致性，存在差异时触发告警：
+     * <ul>
+     *     <li>基础表（不带月份后缀）vs 当月分表：基础表是生成数据库字段等场景的基准，结构不能失真；</li>
+     *     <li>当月分表 vs 下月分表：表都存在时也可能结构漂移。</li>
+     * </ul>
      *
      * @param url 数据库连接
      * @param databaseName 数据库名
@@ -233,26 +237,14 @@ public class TableScan {
                 }
                 String baseTableName = currentMonthTable.substring(
                         0, currentMonthTable.length() - currentMonthSuffix.length());
-                String nextMonthTable = baseTableName + nextMonthSuffix;
-                if (!tables.contains(nextMonthTable)) {
-                    continue;
+                // 基础表与当月分表的结构一致性
+                if (tables.contains(baseTableName)) {
+                    collectMismatch(alerts, metaData, databaseName, url, baseTableName, currentMonthTable);
                 }
-                try {
-                    TableSchemaDifference difference = TableSchemaDifference.compare(
-                            readColumns(metaData, databaseName, currentMonthTable),
-                            readColumns(metaData, databaseName, nextMonthTable));
-                    if (difference.hasDifference()) {
-                        TableSchemaMismatchNotifyInfo info = new TableSchemaMismatchNotifyInfo();
-                        info.setUrl(url);
-                        info.setDatabase(databaseName);
-                        info.setCurrentMonthTableName(currentMonthTable);
-                        info.setNextMonthTableName(nextMonthTable);
-                        info.setDifference(difference);
-                        alerts.add(info);
-                    }
-                } catch (SQLException | RuntimeException e) {
-                    log.error("分表扫描告警-读取表结构失败, url = {}, database = {}, currentTable = {}, nextTable = {}",
-                            url, databaseName, currentMonthTable, nextMonthTable, e);
+                // 当月分表与下月分表的结构一致性
+                String nextMonthTable = baseTableName + nextMonthSuffix;
+                if (tables.contains(nextMonthTable)) {
+                    collectMismatch(alerts, metaData, databaseName, url, currentMonthTable, nextMonthTable);
                 }
             }
         } catch (SQLException | RuntimeException e) {
@@ -261,6 +253,30 @@ public class TableScan {
         // 全部差异表合并为一条通知下发：逐表发送会撞上机器人限流，
         // 反而在最需要告警的大面积漂移场景把消息丢掉
         tableNotify.notifySchemaMismatch(alerts);
+    }
+
+    /**
+     * 比较两张表的字段结构，存在差异时收集一条告警信息
+     */
+    private void collectMismatch(List<TableSchemaMismatchNotifyInfo> alerts, DatabaseMetaData metaData,
+            String databaseName, String url, String leftTable, String rightTable) {
+        try {
+            TableSchemaDifference difference = TableSchemaDifference.compare(
+                    readColumns(metaData, databaseName, leftTable),
+                    readColumns(metaData, databaseName, rightTable));
+            if (difference.hasDifference()) {
+                TableSchemaMismatchNotifyInfo info = new TableSchemaMismatchNotifyInfo();
+                info.setUrl(url);
+                info.setDatabase(databaseName);
+                info.setLeftTableName(leftTable);
+                info.setRightTableName(rightTable);
+                info.setDifference(difference);
+                alerts.add(info);
+            }
+        } catch (SQLException | RuntimeException e) {
+            log.error("分表扫描告警-读取表结构失败, url = {}, database = {}, leftTable = {}, rightTable = {}",
+                    url, databaseName, leftTable, rightTable, e);
+        }
     }
 
     static List<TableColumnDefinition> readColumns(DatabaseMetaData metaData, String databaseName, String tableName)

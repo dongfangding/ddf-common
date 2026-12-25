@@ -7,7 +7,7 @@ import java.util.Map;
 import lombok.Value;
 
 /**
- * 当月表和下月表的字段结构差异。
+ * 两张对比表的字段结构差异。
  *
  * @author Snowball
  * @since 2026/12/11
@@ -16,12 +16,12 @@ import lombok.Value;
 public class TableSchemaDifference {
 
     /**
-     * 下月表缺失的字段（当月表有、下月表没有）
+     * 右侧表缺失的字段（左侧表有、右侧表没有）
      */
     List<TableColumnDefinition> missingColumns;
 
     /**
-     * 下月表多余的字段（下月表有、当月表没有）
+     * 右侧表多余的字段（右侧表有、左侧表没有）
      */
     List<TableColumnDefinition> extraColumns;
 
@@ -31,7 +31,7 @@ public class TableSchemaDifference {
     List<TableColumnDifference> changedColumns;
 
     /**
-     * 按字段名比较两表结构，产出三类差异：当月有而下月无（缺失）、当月无而下月有（多余）、同名但定义不同。
+     * 按字段名比较两表结构，产出三类差异：左侧有而右侧无（缺失）、左侧无而右侧有（多余）、同名但定义不同。
      */
     public static TableSchemaDifference compare(List<TableColumnDefinition> current,
             List<TableColumnDefinition> next) {
